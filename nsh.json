@@ -1,0 +1,11 @@
+{
+  "name": "devgc",
+  "id": "com.example.devgc",
+  "version": "0.1.0",
+  "build": 1,
+  "dependencies": {
+    "devgc-native": {
+      "path": "ext/devgc-native"
+    }
+  }
+}

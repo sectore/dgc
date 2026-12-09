@@ -1,0 +1,55 @@
+# devgc: TSX UI (App.tsx) with Rust scanning/cleaning (ext/devgc-native)
+
+crate := "ext/devgc-native"
+
+# Verbose nsh in every recipe (also in CI, which runs these recipes): all log lines, Cargo's
+# full output and the hosts' own, as they come. Same as `nsh -v`.
+export NSH_VERBOSE := "1"
+
+default:
+    @just --list
+
+alias r := run
+# Run in a GTK window (TSX hot reloads, Rust edits rebuild)
+[group('dev')]
+run:
+    nsh run App.tsx
+
+alias b := build
+# Bundle and compile the app (.nsh/out)
+[group('release')]
+build:
+    nsh build App.tsx
+
+alias p := package
+# Package for Linux (.nsh/out/<Name>, .tar.gz)
+[group('release')]
+package:
+    nsh package App.tsx --target linux
+
+alias t := test
+# Run the TSX tests and the crate's tests
+[group('dev')]
+test:
+    nsh test App.tsx
+    cd {{crate}} && cargo test
+
+alias f := fmt
+# Format Rust and Nix
+[group('dev')]
+fmt:
+    cd {{crate}} && cargo fmt
+    alejandra flake.nix
+
+# Check formatting of Rust and Nix (CI)
+[group('dev')]
+fmt-check:
+    cd {{crate}} && cargo fmt --check
+    alejandra --check flake.nix
+
+alias l := lint
+# Lint Rust (clippy) and type check TSX
+[group('dev')]
+lint:
+    cd {{crate}} && cargo clippy --all-targets -- -D warnings
+    nsh check App.tsx

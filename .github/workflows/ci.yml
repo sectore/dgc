@@ -1,0 +1,56 @@
+name: format, lint, test, build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# A new push to a PR cancels its older run; runs on main always finish,
+# since they save the cache.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  # Smaller target dir and cache, and no incremental state, which CI never reuses.
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_INCREMENTAL: 0
+
+# One job: the cache is restored and the dev shell set up once, and all steps
+# share one target dir.
+jobs:
+  ci:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      # The flake takes GTK, WebKitGTK and the C compiler from the system
+      # (see flake.nix); clang/libclang build QuickJS's bindings.
+      - name: Install GTK 4, WebKitGTK and clang
+        run: sudo apt-get update && sudo apt-get install -y clang libclang-dev libgtk-4-dev libwebkitgtk-6.0-dev
+
+      - uses: DeterminateSystems/nix-installer-action@v23
+
+      # The dev shell sets CARGO_TARGET_DIR to `<repo>/target` (flake.nix):
+      # nsh's builds and `cargo test`/`clippy` in ext/ share it.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          # The toolchain and nsh come from the dev shell, not the runner;
+          # a new nsh, crate set or dependency version means new builds.
+          key: ${{ hashFiles('rust-toolchain.toml', 'flake.lock', 'nsh.lock', '.nsh/rust/Cargo.lock', 'ext/devgc-native/Cargo.lock') }}
+          # The crate's manifest; its builds go to the shared target dir.
+          workspaces: ext/devgc-native -> ../../target
+          # Only main saves; PRs restore main's cache, so they never crowd it
+          # out of the repository's 10 GB cache limit.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Format
+        run: nix develop --command just fmt-check
+      - name: Lint
+        run: nix develop --command just lint
+      - name: Test
+        run: nix develop --command just test
+      - name: Build
+        run: nix develop --command just build
