@@ -1,0 +1,8 @@
+# NSH (what nsh init writes)
+.nsh/
+target/
+
+# direnv / Nix
+.direnv/
+result
+result-*

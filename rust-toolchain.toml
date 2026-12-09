@@ -1,0 +1,7 @@
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["rustfmt", "clippy", "rust-analyzer", "rust-src"]
+# Add targets here when running beyond the Linux desktop, e.g.
+# "wasm32-unknown-unknown" (web) or "aarch64-linux-android" (Android).
+targets = []
