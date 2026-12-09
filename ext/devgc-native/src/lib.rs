@@ -87,3 +87,10 @@ impl Counter {
         self.count
     }
 }
+
+// Rust only (not exported to TSX): clippy's `new_without_default`.
+impl Default for Counter {
+    fn default() -> Self {
+        Self::new()
+    }
+}
