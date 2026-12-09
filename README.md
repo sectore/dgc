@@ -31,5 +31,9 @@ just           # lists the commands
 | `just test` | `just t` | dev | TSX tests and the crate's tests |
 | `just lint` | `just l` | dev | clippy and TSX type check |
 | `just fmt` | `just f` | dev | format Rust and Nix |
+| `just fmt-check` | | dev | check formatting (used by CI) |
 | `just build` | `just b` | release | bundle and compile the app (`.nsh/out`) |
 | `just package` | `just p` | release | package for Linux (`.nsh/out/<Name>`, `.tar.gz`) |
+
+CI (`.github/workflows/ci.yml`) runs `fmt-check`, `lint`, `test` and `build` in the same Nix
+dev shell, and caches the Rust builds (saved on `main`, restored on pull requests).

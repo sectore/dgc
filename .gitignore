@@ -1,5 +1,9 @@
-# NSH (what nsh init writes)
-.nsh/
+# NSH (what nsh init writes), except the generated workspace's Cargo.lock:
+# it pins the versions of the app's Rust dependencies.
+.nsh/*
+!.nsh/rust/
+.nsh/rust/*
+!.nsh/rust/Cargo.lock
 target/
 
 # direnv / Nix

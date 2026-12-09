@@ -64,6 +64,10 @@
             __EGL_VENDOR_LIBRARY_FILENAMES LIBGL_DRIVERS_PATH LIBVA_DRIVERS_PATH GBM_BACKENDS_PATH \
             VK_ICD_FILENAMES VK_LAYER_PATH
           export CC=/usr/bin/cc CXX=/usr/bin/c++ AR=/usr/bin/ar
+          # One target dir for nsh's builds (it honors CARGO_TARGET_DIR) and for `cargo test`/`clippy`
+          # in ext/: dependencies compile once, one folder to cache in CI. From the repo root, so it
+          # also holds when the shell starts in a subfolder.
+          export CARGO_TARGET_DIR="$(git rev-parse --show-toplevel 2>/dev/null || pwd)/target"
         '';
       };
     });

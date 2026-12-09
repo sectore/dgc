@@ -2,6 +2,10 @@
 
 crate := "ext/devgc-native"
 
+# Verbose nsh in every recipe (also in CI, which runs these recipes): all log lines, Cargo's
+# full output and the hosts' own, as they come. Same as `nsh -v`.
+export NSH_VERBOSE := "1"
+
 default:
     @just --list
 
@@ -9,7 +13,7 @@ alias r := run
 # Run in a GTK window (TSX hot reloads, Rust edits rebuild)
 [group('dev')]
 run:
-    nsh run -v App.tsx
+    nsh run App.tsx
 
 alias b := build
 # Bundle and compile the app (.nsh/out)
@@ -36,6 +40,12 @@ alias f := fmt
 fmt:
     cd {{crate}} && cargo fmt
     alejandra flake.nix
+
+# Check formatting of Rust and Nix (CI)
+[group('dev')]
+fmt-check:
+    cd {{crate}} && cargo fmt --check
+    alejandra --check flake.nix
 
 alias l := lint
 # Lint Rust (clippy) and type check TSX
