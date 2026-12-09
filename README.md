@@ -17,8 +17,9 @@ Plan and open decisions: [`PLAN.md`](PLAN.md).
 
 ## Development
 
-Tools come from the Nix flake (`nsh`, Rust). GTK and WebKitGTK come from the system's package manager
-(e.g. `libgtk-4-dev libwebkitgtk-6.0-dev` with apt). The flake expects an FHS distribution, not NixOS. Developed and tested on Ubuntu.
+Tools come from the Nix flake (`nsh`, Rust, `just`). The C compiler, GTK, WebKitGTK and clang come from
+the system's package manager (e.g. `build-essential clang libclang-dev libgtk-4-dev libwebkitgtk-6.0-dev`
+with apt; libclang builds QuickJS's bindings). The flake expects an FHS distribution, not NixOS. Developed and tested on Ubuntu.
 
 ```sh
 direnv allow   # once per folder: loads the devShell
