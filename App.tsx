@@ -1,27 +1,24 @@
-import { mount, signal, Text, View } from "nsh";
+import { mount, View } from "nsh";
 import { Window } from "nsh/desktop";
-import { Badge, Counter, Format } from "devgc-native";
-
-// Its count lives in Rust (`ext/devgc-native/src/lib.rs`).
-const counter = new Counter();
+import { Projects, Totals } from "./src/results";
+import { Sidebar } from "./src/sidebar";
+import { createStore } from "./src/store";
 
 function App() {
-  const count = signal(counter.count);
+  const store = createStore();
   return (
-    <View
-      style={{
-        flex: 1,
-        paddingTop: "env(safe-area-inset-top)",
-        paddingRight: "env(safe-area-inset-right)",
-        paddingBottom: "env(safe-area-inset-bottom)",
-        paddingLeft: "env(safe-area-inset-left)",
-        alignItems: "center", justifyContent: "center", gap: 16,
-      }}
-    >
-      <Text class="text-foreground" style={{ fontSize: 22 }}>{count() ? `Pressed ${Format.times(count())}` : "Not pressed yet"}</Text>
-      <Badge label="Press me" onPress={() => count.set(counter.increment())} />
+    <View class="flex-1 flex-row gap-3 bg-background p-3 text-foreground">
+      <Sidebar store={store} class="w-72" />
+      <View class="min-w-0 flex-1 gap-3">
+        <Totals store={store} />
+        <Projects store={store} class="flex-1" />
+      </View>
     </View>
   );
 }
 
-mount(() => <Window id="main">{App}</Window>);
+mount(() => (
+  <Window id="main" title="devgc" defaultSize={{ width: 1100, height: 760 }} minSize={{ width: 820, height: 520 }}>
+    <App />
+  </Window>
+));
