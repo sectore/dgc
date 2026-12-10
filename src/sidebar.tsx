@@ -1,7 +1,7 @@
 import { inputModality, keymap, LayoutAnimation, signal, Text, View } from "nsh";
 import type { Store } from "./store";
 import { KINDS } from "./model";
-import { Button, Checkbox, Icon, ListRow, Section, SizeBar } from "./ui";
+import { Button, Checkbox, hint, Icon, ListRow, Section, SizeBar } from "./ui";
 
 type Box = "folders" | "kinds";
 
@@ -89,12 +89,29 @@ function FolderList(props: { store: Store }) {
             <View class="min-w-0 flex-1 gap-1">
               <View class="w-full flex-row items-center gap-2">
                 <View class="min-w-0 flex-1">
-                  <Checkbox
-                    checked={folder().selected}
-                    disabled={folder().missing}
-                    label={folder().path}
-                    onChange={(on) => s.setFolderSelected(folder().path, on)}
-                  />
+                  <If
+                    when={folder().missing}
+                    else={
+                      <Checkbox
+                        checked={folder().selected}
+                        label={folder().path}
+                        onChange={(on) => s.setFolderSelected(folder().path, on)}
+                      />
+                    }
+                  >
+                    <View class="flex-row items-center gap-2">
+                      <Checkbox
+                        checked={false}
+                        disabled
+                        accessibilityLabel={`${folder().path} (folder not found)`}
+                        onChange={() => {}}
+                      />
+                      <View tooltip={hint("Folder not found")} accessibilityLabel="Folder not found">
+                        <Icon name="triangle-alert" size={14} tint="warning" />
+                      </View>
+                      <Text class="min-w-0 flex-1 truncate text-sm text-muted-foreground">{folder().path}</Text>
+                    </View>
+                  </If>
                 </View>
                 <If when={!folder().home}>
                   <Button
@@ -107,20 +124,18 @@ function FolderList(props: { store: Store }) {
                   />
                 </If>
               </View>
-              <If
-                when={folder().missing}
-                else={
-                  <View class="flex-row items-center gap-2">
-                    <View class="min-w-0 flex-1">
-                      <SizeBar track parts={s.folderParts(folder().path)} scale={s.folderScale()} />
-                    </View>
-                    <Text class="w-8 text-right text-xs text-muted-foreground">{s.folderPercent(folder().path)}</Text>
+              <If when={!folder().missing}>
+                <View class="flex-row items-center gap-2">
+                  <View class="min-w-0 flex-1">
+                    <SizeBar track parts={s.folderParts(folder().path)} scale={s.folderScale()} />
                   </View>
-                }
-              >
-                <View class="flex-row items-center gap-1.5">
-                  <Icon name="triangle-alert" size={14} tint="warning" />
-                  <Text class="text-xs text-warning">Folder not found</Text>
+                  <Text
+                    class="w-8 text-right text-xs text-muted-foreground"
+                    tooltip={hint(s.folderShare(folder().path))}
+                    accessibilityHint={s.folderShare(folder().path)}
+                  >
+                    {s.folderPercent(folder().path)}
+                  </Text>
                 </View>
               </If>
             </View>

@@ -1,9 +1,10 @@
 import { Text } from "nsh";
 import { Button as BaseButton } from "nsh/base";
 import { Icon, type IconName, type Tint } from "./icon";
+import { hint } from "./tooltip";
 
-export type ButtonVariant = "primary" | "secondary" | "destructive" | "outline" | "ghost";
-export type ButtonSize = "default" | "sm" | "icon";
+export type ButtonVariant = "primary" | "secondary" | "destructive" | "outline" | "ghost" | "link";
+export type ButtonSize = "default" | "sm" | "icon" | "inline";
 
 const BASE =
   "flex-row items-center justify-center gap-1.5 rounded-md transition-colors " +
@@ -30,16 +31,22 @@ const VARIANTS: Record<ButtonVariant, { class: string; tint: Tint }> = {
     class: "text-foreground hover:bg-accent active:bg-accent/70",
     tint: "foreground",
   },
+  link: {
+    class: "text-muted-foreground hover:text-foreground active:text-foreground",
+    tint: "muted-foreground",
+  },
 };
 
 const SIZES: Record<ButtonSize, string> = {
   default: "h-8 px-3",
   sm: "h-7 px-2.5",
   icon: "size-7",
+  inline: "",
 };
 
 /**
- * A button with a label, an icon or both. An icon-only button needs
+ * A button with a label, an icon or both. A text link is `variant="link"` with
+ * `size="inline"`. An icon-only button needs
  * `accessibilityLabel`. `class` is for layout only (width, flex, margin).
  */
 export function Button(props: {
@@ -59,14 +66,18 @@ export function Button(props: {
       onPress={props.onPress}
       disabled={props.disabled}
       accessibilityLabel={props.accessibilityLabel}
-      tooltip={props.tooltip}
+      tooltip={props.tooltip ? hint(props.tooltip) : undefined}
       class={`${BASE} ${variant().class} ${SIZES[props.size ?? "default"]} ${props.class ?? ""}`}
     >
       <If when={props.icon}>
         {(name) => <Icon name={name()} size={props.size === "default" || !props.size ? 16 : 14} tint={variant().tint} />}
       </If>
       <If when={props.label}>
-        <Text class={props.size === "sm" ? "text-xs font-medium" : "text-sm font-medium"}>{props.label}</Text>
+        <Text
+          class={`${props.variant === "link" ? "underline" : "font-medium"} ${props.size === "sm" || props.size === "inline" ? "text-xs" : "text-sm"}`}
+        >
+          {props.label}
+        </Text>
       </If>
     </BaseButton>
   );

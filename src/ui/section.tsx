@@ -2,6 +2,7 @@ import { Scroll, Text, View } from "nsh";
 import { Button as BaseButton } from "nsh/base";
 import type { JSX } from "nsh/jsx-runtime";
 import { Icon } from "./icon";
+import { hint } from "./tooltip";
 
 /**
  * A card with an optional title and an action on the right. `class` and
@@ -52,7 +53,7 @@ export function Section(props: {
             <BaseButton
               ref={props.titleRef}
               onPress={() => props.onTitlePress?.()}
-              tooltip={props.titleTooltip}
+              tooltip={props.titleTooltip ? hint(props.titleTooltip) : undefined}
               expanded={props.expanded}
               class="group -mx-1 rounded-sm px-1 focus-visible:ring-2 focus-visible:ring-ring"
             >

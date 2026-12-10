@@ -6,7 +6,7 @@ test("shows folders, kinds, totals and projects", async () => {
   const texts = app.texts();
   expect(texts).toContain("Folders");
   expect(texts).toContain("Rescan");
-  expect(texts).toContain("9 Projects total");
+  expect(texts).toContain("9 projects");
   expect(texts).toContain("billing");
   expect(texts).toContain("docs-site");
 });
@@ -20,13 +20,13 @@ test("a removed folder hides its projects", async () => {
   expect(texts).toContain("docs-site");
 });
 
-test("Clean is disabled without a selection and shows the size with one", async () => {
+test("Clean shows only with a selection, with its size", async () => {
   const app = await open("./App.tsx");
-  await expect(app.press("Clean")).rejects.toMatchObject({ code: "ERR_NSH_TEST_DISABLED" });
+  expect(app.texts().some((t) => t.startsWith("Clean"))).toBe(false);
   await app.press("label:Select billing (Rust)");
   const texts = app.texts();
   expect(texts).toContain("Clean 21.7 GB");
-  expect(texts).toContain("1 of 9 Projects selected");
+  expect(texts).toContain("1 of 9 projects");
 });
 
 test("folder bars show their share of the total", async () => {
@@ -35,4 +35,28 @@ test("folder bars show their share of the total", async () => {
   expect(texts).toContain("52%");
   expect(texts).toContain("48%");
   expect(texts).toContain("1%");
+});
+
+test("a missing folder shows its path, without a warning text", async () => {
+  const app = await open("./App.tsx");
+  const texts = app.texts();
+  expect(texts).toContain("/mnt/old-disk/src");
+  expect(texts).not.toContain("Folder not found");
+});
+
+test("a press on a bar segment selects its kind", async () => {
+  const app = await open("./App.tsx");
+  await app.press("label:Show Rust");
+  expect(app.texts()).toContain("Rust 44.7 GB");
+  expect(app.texts()).toContain("4 projects");
+});
+
+test("Clean counts only selected projects in the list", async () => {
+  const app = await open("./App.tsx");
+  const clean = () => app.texts().filter((t) => t.startsWith("Clean"));
+  await app.press("label:Select billing (Rust)");
+  await app.press("label:Show Node");
+  expect(clean()).toEqual([]);
+  await app.press("label:Show Rust");
+  expect(clean()).toEqual(["Clean 21.7 GB"]);
 });

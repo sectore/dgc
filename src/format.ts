@@ -1,7 +1,7 @@
 const UNITS = ["B", "kB", "MB", "GB", "TB"];
 
-/** Bytes in decimal units with one decimal (1 GB = 1000³ bytes; "21.7 GB", as GNOME Files). An estimate gets "~". */
-export function formatBytes(bytes: number, estimate = false): string {
+/** Bytes in decimal units with one decimal (1 GB = 1000³ bytes; "21.7 GB", as GNOME Files). */
+export function formatBytes(bytes: number): string {
   let value = bytes;
   let unit = 0;
   while (value >= 1000 && unit < UNITS.length - 1) {
@@ -9,7 +9,7 @@ export function formatBytes(bytes: number, estimate = false): string {
     unit += 1;
   }
   const digits = unit === 0 ? 0 : 1;
-  return `${estimate ? "~" : ""}${value.toFixed(digits)} ${UNITS[unit]}`;
+  return `${value.toFixed(digits)} ${UNITS[unit]}`;
 }
 
 /** "1 project", "3 projects". */

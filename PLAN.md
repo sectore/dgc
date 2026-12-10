@@ -29,7 +29,7 @@ A list of folders. Each has a checkbox; only selected folders are scanned.
 - Removing or deselecting a folder changes only the scan. Nothing on disk is touched.
 - **Nested folders:** a folder inside another selected folder is scanned once. A project counts
   in the most specific selected folder only (`~/code`, not also `~`).
-- A missing folder stays in the list with a warning until the user removes it (e.g. an
+- A missing folder stays in the list with a warning icon before its path until the user removes it (e.g. an
   unmounted drive comes back with its selection). Its checkbox is disabled; it is not scanned.
 
 ### Kinds
@@ -63,28 +63,39 @@ default. A deselected kind is not searched for and not shown.
 
 **Totals:** a summary at the top, from the last scan: **Total**, then one row per selected kind,
 each with size and project count. Click a kind to filter the list. **Clean X** shows what the
-selection frees. **Keep** projects count in the totals, not in **Clean X**.
+selection frees. **Clean acts only on selected projects in the list:** a filter keeps the
+selection, but hidden projects don't count in **Clean X** or the dark bar parts, and are not
+cleaned. So nothing is removed unseen, and no dark part is without its row. **Keep** projects count in the totals, not in **Clean X**.
 
 **Size bars** (horizontal, stacked):
 
 - One segment per kind, never per project or folder. The order of kinds is fixed everywhere.
-- **Three grays**, light to dark: base; a highlighted kind (under the mouse, or selected in
-  the totals) and folder shares; bytes of selected projects. Dark means "selected" only.
+- **Three grays**, light to dark: base; highlighted and folder shares; bytes of selected
+  projects. Dark means "selected" only. The top bar highlights the kind in the headline (under
+  the mouse, else selected in the totals), or all kinds for "Total". A press on a segment
+  selects its kind. The cursor does not change (desktop convention: a pointing hand is for
+  links).
 - **Top bar:** "Total", large. **Folder bars:** thin, a percent of the total (the track is
   100%), with the number; with a kind selected, the share of that kind. Folder shares add up
   to 100% (see "Nested folders").
 - With more than 3 kinds, if bars get hard to read: merge small kinds into "Other".
 
-**Sizes:** human-readable, decimal units (1 GB = 1000³ bytes, as GNOME Files). An estimate gets
-"~": outputs with hard-linked files (pnpm, bun), and Nix roots. "Total" gets "~" if a part has one.
+**Sizes:** human-readable, decimal units (1 GB = 1000³ bytes, as GNOME Files). No "~" for
+estimates (hard-linked files of pnpm and bun, Nix roots): it adds noise and does not say how
+far off a number is. The clean confirmation says in words when a clean frees less.
 
 **Project list**, one row per project and kind:
 
-- name and path, kind, restore hint (e.g. "pnpm install")
+- name and path, kind
 - size of its outputs
-- last build (newest change inside the outputs)
+- created: birth time of the project folder (`Metadata::created()`, as GNOME Files); "—" if
+  the file system has none. A copy or a clone gives a new date.
+- last build: newest change inside the outputs (the size scan reads these files anyway). Not
+  the project folder's date: it does not change on edits deeper inside.
 - last commit, uncommitted changes
 - **Keep** mark
+- a press anywhere on a row selects or deselects it
+- no restore hint column (too wide for its value); the clean confirmation shows the hint
 - sorting and filters, e.g. "not built in 60 days and > 1 GB"
 
 ### Clean
@@ -104,9 +115,11 @@ selection frees. **Keep** projects count in the totals, not in **Clean X**.
 Simple, shadcn-like: black and white, light and dark theme, color only with a meaning.
 
 - NSH's default theme (shadcn `neutral`). Theme tokens only, no literal colors.
-- **Disable, don't hide** an action that is unavailable for now (e.g. **Clean** without a
-  selection): no layout jump, and users see the action exists (GNOME and Apple HIG).
-- **One `primary` button per view:** the next step stands out (**Clean X** over **Rescan**).
+- **Disable, don't hide** an action that is unavailable for now: no layout jump, and users see
+  the action exists (GNOME and Apple HIG). Exception: **Clean X** shows only with a selection,
+  in the title row of the projects box (next to what it acts on; the row has a fixed height).
+- **One `primary` button per view:** the next step stands out (**Clean X**; **Rescan** is a
+  text link after "Last scan: …").
 - **Counts as words:** "1 of 3", not "1/3" (no fraction or date reading, screen readers say it
   well).
 - **Shortcuts:** Alt+letter moves to a section (GTK convention: **Alt+F** Folders, **Alt+K**
@@ -216,7 +229,7 @@ project, sizes other than "sum a folder", logic. Those need a code kind.
   (Cargo or npm workspace members) are added to it. A marker without outputs (e.g. a
   `package.json` with no `node_modules/`) is not a project and swallows nothing.
 - **Sizes are hard-link aware:** links are not followed; a file with more than one hard link
-  (`nlink > 1`) counts as shared. The size shows "~X frees" next to the full size. Matters for
+  (`nlink > 1`) counts as shared. The clean confirmation says how much a clean frees. Matters for
   pnpm (links into `~/.local/share/pnpm/store`) and bun (hard links from `~/.bun/install/cache`);
   their folders free almost nothing until the store is pruned.
 - **Global stores and caches** (pnpm store, bun cache, npm cache, Cargo registry) are ignored:
@@ -286,7 +299,7 @@ gc      = "ask"                # after removing roots: ask | never
   | stale (link gone) | an `auto/` entry pointing to `/tmp/...` | show as "stale"; Nix drops it on the next GC |
   | profile generations | `~/.local/state/nix/profiles/home-manager-<n>-link` | show only; use `home-manager expire-generations` / `nix-collect-garbage --delete-older-than` |
 
-- **Size:** always an estimate ("~"); roots share most store paths (glibc, toolchains). Method
+- **Size:** always an estimate; roots share most store paths (glibc, toolchains). Method
   is open (see "Open questions").
 - **GC:** after unlinking, `nix-store --gc` (or `nix store gc`) with its own confirmation. It
   deletes **all** dead store paths, not only those of the removed roots; the confirmation says
@@ -384,7 +397,7 @@ Each step ends with an app that runs. The user builds and checks it (`just r`, `
    confirmation, trash or delete, log, **Reveal**.
 6. **More rule kinds:** Node, Python, Haskell (TOML). README examples, JSON Schema.
 7. **Nix roots, the first code kind:** roots from `gcroots/auto`, size estimate, unlink, GC.
-8. **Project details:** last build, Git state, **Keep**, sorting, filters.
+8. **Project details:** created, last build, Git state, **Keep**, sorting, filters.
 9. **Package:** real app `id` (now `com.example.devgc`), `nsh package`, desktop entry.
 
 ## Future features (optional, discuss before building)

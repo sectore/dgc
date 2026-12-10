@@ -1,4 +1,5 @@
 import { computed, signal } from "nsh";
+import { formatBytes } from "./format";
 import type { BarPart } from "./ui";
 import { KINDS, type Kind, type KindId, type Project, projectKey, SAMPLE_FOLDERS, SAMPLE_LAST_SCAN, SAMPLE_PROJECTS } from "./model";
 
@@ -6,10 +7,9 @@ import { KINDS, type Kind, type KindId, type Project, projectKey, SAMPLE_FOLDERS
 export interface KindTotal {
   kind: Kind;
   bytes: number;
-  /** Bytes of the selected projects ("Clean frees"). */
+  /** Bytes of the selected projects in the list ("Clean frees"): 0 if the filter hides the kind. */
   selected: number;
   count: number;
-  estimate: boolean;
 }
 
 const sum = (list: Project[]) => list.reduce((n, p) => n + p.bytes, 0);
@@ -42,19 +42,16 @@ export function createStore() {
       return {
         kind,
         bytes: sum(list),
-        selected: sum(list.filter((p) => selection().has(projectKey(p)))),
+        selected: sum(list.filter((p) => visible().includes(p) && selection().has(projectKey(p)))),
         count: list.length,
-        estimate: list.some((p) => p.estimate),
       };
     }),
   );
 
   const all = computed(() => ({
     bytes: totals().reduce((n, t) => n + t.bytes, 0),
-    estimate: totals().some((t) => t.estimate),
     count: new Set(results().map((p) => p.path)).size,
     selected: totals().reduce((n, t) => n + t.selected, 0),
-    selectedEstimate: results().some((p) => p.estimate && selection().has(projectKey(p))),
   }));
 
   /** Selected rows of the project list. */
@@ -73,9 +70,17 @@ export function createStore() {
   /** 100% of a folder bar: the total of `barKinds` over all folders. */
   const folderScale = computed(() => sum(results().filter((p) => barKinds().some((k) => k.id === p.kind))));
 
+  const folderBytes = (path: string) => folderParts(path).reduce((n, p) => n + p.bytes, 0);
+
+  /** What a folder's percent stands for, e.g. "27.3 GB of 52.5 GB total". */
+  const folderShare = (path: string) => {
+    const of = barKinds().find((k) => k.id === filter())?.name ?? "total";
+    return `${formatBytes(folderBytes(path))} of ${formatBytes(folderScale())} ${of}`;
+  };
+
   /** A folder's share of `folderScale`, e.g. "77%"; "<1%" for a small non-zero share. */
   const folderPercent = (path: string) => {
-    const bytes = folderParts(path).reduce((n, p) => n + p.bytes, 0);
+    const bytes = folderBytes(path);
     const scale = folderScale();
     if (bytes === 0 || scale === 0) return "0%";
     const pct = Math.round((bytes / scale) * 100);
@@ -95,6 +100,7 @@ export function createStore() {
     folderParts,
     folderScale,
     folderPercent,
+    folderShare,
     lastScan: SAMPLE_LAST_SCAN,
 
     setFolderSelected(path: string, selected: boolean) {
