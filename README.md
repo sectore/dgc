@@ -13,8 +13,6 @@ devgc is built and tested on **Linux** first. NSH also targets macOS and Windows
 keeps platform-specific parts small and separate. Ports to other platforms are welcome as
 contributions.
 
-Plan and open decisions: [`PLAN.md`](PLAN.md).
-
 ## Development
 
 Tools come from the Nix flake (`nsh`, Rust, `just`). The C compiler, GTK, WebKitGTK and clang come from
