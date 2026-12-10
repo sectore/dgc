@@ -37,11 +37,14 @@ jobs:
       # nsh's builds and `cargo test`/`clippy` in ext/ share it.
       - uses: Swatinem/rust-cache@v2
         with:
-          # The toolchain and nsh come from the dev shell, not the runner;
-          # a new nsh, crate set or dependency version means new builds.
-          key: ${{ hashFiles('rust-toolchain.toml', 'flake.lock', 'nsh.lock', '.nsh/rust/Cargo.lock', 'ext/devgc-native/Cargo.lock') }}
-          # The crate's manifest; its builds go to the shared target dir.
-          workspaces: ext/devgc-native -> ../../target
+          # No `key`: rust-cache hashes the toolchain and lockfiles itself. A
+          # `key` is part of the restore prefix, so a change to it finds no
+          # older cache.
+          # nsh's generated workspace: it has all dependencies, also those of
+          # ext/devgc-native. List only this one: rust-cache cleans the target
+          # dir once per workspace and removes what that workspace does not have.
+          # Its manifest exists only after nsh ran.
+          workspaces: .nsh/rust -> ../../target
           # Only main saves; PRs restore main's cache, so they never crowd it
           # out of the repository's 10 GB cache limit.
           save-if: ${{ github.ref == 'refs/heads/main' }}
