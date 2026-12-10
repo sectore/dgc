@@ -41,12 +41,11 @@ jobs:
           # toolchain and lockfiles itself, so after a lockfile change it still
           # restores the older cache. Keep them out of this key.
           key: ${{ hashFiles('flake.lock') }}
-          # Before it saves, rust-cache removes all dependencies that no listed
-          # workspace has. .nsh/rust is nsh's generated workspace (test runner,
-          # dev host); it has its manifest only after nsh ran.
-          workspaces: |
-            ext/devgc-native -> ../../target
-            .nsh/rust -> ../../target
+          # nsh's generated workspace: it has all dependencies, also those of
+          # ext/devgc-native. List only this one: rust-cache cleans the target
+          # dir once per workspace and removes what that workspace does not have.
+          # Its manifest exists only after nsh ran.
+          workspaces: .nsh/rust -> ../../target
           # Only main saves; PRs restore main's cache, so they never crowd it
           # out of the repository's 10 GB cache limit.
           # TEMP, drop before merge: this PR saves too, to measure a cached run.
