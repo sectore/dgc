@@ -37,10 +37,9 @@ jobs:
       # nsh's builds and `cargo test`/`clippy` in ext/ share it.
       - uses: Swatinem/rust-cache@v2
         with:
-          # The toolchain and nsh come from the dev shell. rust-cache hashes the
-          # toolchain and lockfiles itself, so after a lockfile change it still
-          # restores the older cache. Keep them out of this key.
-          key: ${{ hashFiles('flake.lock') }}
+          # No `key`: rust-cache hashes the toolchain and lockfiles itself. A
+          # `key` is part of the restore prefix, so a change to it finds no
+          # older cache.
           # nsh's generated workspace: it has all dependencies, also those of
           # ext/devgc-native. List only this one: rust-cache cleans the target
           # dir once per workspace and removes what that workspace does not have.
