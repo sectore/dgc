@@ -1,14 +1,14 @@
 import { Image, token } from "nsh";
 import check from "./icons/check.svg";
 import plus from "./icons/plus.svg";
-import triangleAlert from "./icons/triangle-alert.svg";
+import warning from "./icons/warning.svg";
 import x from "./icons/x.svg";
 
-// Lucide icons (ISC, see `icons/LICENSE`), drawn in black and recolored by `tintColor`.
+// Phosphor icons, Regular (MIT, see `icons/LICENSE`), filled black and recolored by `tintColor`.
 const ICONS = {
   check,
   plus,
-  "triangle-alert": triangleAlert,
+  warning,
   x,
 };
 
@@ -18,17 +18,17 @@ export type IconName = keyof typeof ICONS;
 export type Tint = Parameters<typeof token>[0];
 
 /**
- * One line icon in a theme color. `tintClass` takes `tint-*` classes instead
+ * One 16 pt icon in a theme color (the only size). `tintClass` takes `tint-*` classes instead
  * of `tint`, for colors that follow a state (e.g. `group-hover:tint-foreground`).
  */
-export function Icon(props: { name: IconName; size?: number; tint?: Tint; tintClass?: string }) {
+export function Icon(props: { name: IconName; tint?: Tint; tintClass?: string }) {
   return (
     <Image
       src={ICONS[props.name]}
       class={props.tintClass}
       style={{
-        width: props.size ?? 16,
-        height: props.size ?? 16,
+        width: 16,
+        height: 16,
         // An inline tint would win over the classes.
         ...(props.tintClass ? {} : { tintColor: token(props.tint ?? "foreground") as string }),
         pointerEvents: "none",

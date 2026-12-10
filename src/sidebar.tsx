@@ -55,7 +55,7 @@ function FolderList(props: { store: Store }) {
                         onChange={() => {}}
                       />
                       <View tooltip={hint("Folder not found")} accessibilityLabel="Folder not found">
-                        <Icon name="triangle-alert" size={14} tint="warning" />
+                        <Icon name="warning" tint="warning" />
                       </View>
                       <Text class="min-w-0 flex-1 truncate text-sm text-muted-foreground">{folder().path}</Text>
                     </View>

@@ -70,7 +70,7 @@ export function Button(props: {
       class={`${BASE} ${variant().class} ${SIZES[props.size ?? "default"]} ${props.class ?? ""}`}
     >
       <If when={props.icon}>
-        {(name) => <Icon name={name()} size={props.size === "default" || !props.size ? 16 : 14} tint={variant().tint} />}
+        {(name) => <Icon name={name()} tint={variant().tint} />}
       </If>
       <If when={props.label}>
         <Text
