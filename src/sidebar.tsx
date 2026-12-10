@@ -10,7 +10,7 @@ export function Sidebar(props: { store: Store }) {
       <ResizablePanel minSize={120}>
         <Section
           title="Folders"
-          action={<Button icon="plus" size="icon" variant="ghost" accessibilityLabel="Add folder" onPress={() => {}} />}
+          action={<Button icon="plus" size="icon" variant="ghost" accessibilityLabel="Add folder" tooltip="Add folder" onPress={() => {}} />}
           class="flex-1"
           scroll
         >
@@ -67,6 +67,7 @@ function FolderList(props: { store: Store }) {
                     size="icon"
                     variant="ghost"
                     accessibilityLabel={`Remove ${folder().path}`}
+                    tooltip="Remove from list"
                     class="-my-1.5 -mr-2"
                     onPress={() => s.removeFolder(folder().path)}
                   />

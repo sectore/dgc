@@ -29,7 +29,7 @@ A list of folders. Each has a checkbox; only selected folders are scanned.
 - Removing or deselecting a folder changes only the scan. Nothing on disk is touched.
 - **Nested folders:** a folder inside another selected folder is scanned once. A project counts
   in the most specific selected folder only (`~/code`, not also `~`).
-- A missing folder stays in the list with a warning icon before its path until the user removes it (e.g. an
+- A missing folder stays in the list with a warning until the user removes it (e.g. an
   unmounted drive comes back with its selection). Its checkbox is disabled; it is not scanned.
 
 ### Kinds
@@ -71,10 +71,7 @@ cleaned. So nothing is removed unseen, and no dark part is without its row. **Ke
 
 - One segment per kind, never per project or folder. The order of kinds is fixed everywhere.
 - **Three grays**, light to dark: base; highlighted and folder shares; bytes of selected
-  projects. Dark means "selected" only. The top bar highlights the kind in the headline (under
-  the mouse, else selected in the totals), or all kinds for "Total". A press on a segment
-  selects its kind. The cursor does not change (desktop convention: a pointing hand is for
-  links).
+  projects. Dark means "selected" only.
 - **Top bar:** "Total", large. **Folder bars:** thin, a percent of the total (the track is
   100%), with the number; with a kind selected, the share of that kind. Folder shares add up
   to 100% (see "Nested folders").
@@ -94,8 +91,7 @@ far off a number is. The clean confirmation says in words when a clean frees les
   the project folder's date: it does not change on edits deeper inside.
 - last commit, uncommitted changes
 - **Keep** mark
-- a press anywhere on a row selects or deselects it
-- no restore hint column (too wide for its value); the clean confirmation shows the hint
+- the restore hint is not in the list: the clean confirmation shows it
 - sorting and filters, e.g. "not built in 60 days and > 1 GB"
 
 ### Clean
@@ -115,16 +111,9 @@ far off a number is. The clean confirmation says in words when a clean frees les
 Simple, shadcn-like: black and white, light and dark theme, color only with a meaning.
 
 - NSH's default theme (shadcn `neutral`). Theme tokens only, no literal colors.
-- Headlines, column labels, buttons, links and "Last scan" are uppercase (by style, the text keeps its case). Data (paths,
-  names, kinds) is never transformed: paths are case-sensitive.
-- Icons: [Phosphor](https://phosphoricons.com/), Regular, 16 pt (the only size).
-- Boxes have no frame: one hairline between neighbors. The user drags these
-  lines to resize; boxes never resize by themselves.
 - **Disable, don't hide** an action that is unavailable for now: no layout jump, and users see
-  the action exists (GNOME and Apple HIG). Exception: **Clean X** shows only with a selection,
-  in the title row of the projects box (next to what it acts on; the row has a fixed height).
-- **One `primary` button per view:** the next step stands out (**Clean X**; **Rescan** is a
-  text link after "Last scan: …").
+  the action exists (GNOME and Apple HIG). Exception: **Clean X** shows only with a selection.
+- **One `primary` button per view:** the next step stands out (**Clean X** over **Rescan**).
 - **Counts as words:** "1 of 3", not "1/3" (no fraction or date reading, screen readers say it
   well).
 - **Shortcuts:** none yet. Ctrl+F stays free for a search.
@@ -411,7 +400,8 @@ Each step ends with an app that runs. The user builds and checks it (`just r`, `
 6. **More rule kinds:** Node, Python, Haskell (TOML). README examples, JSON Schema.
 7. **Nix roots, the first code kind:** roots from `gcroots/auto`, size estimate, unlink, GC.
 8. **Project details:** created, last build, Git state, **Keep**, sorting, filters.
-9. **Package:** real app `id` (now `com.example.devgc`), `nsh package`, desktop entry.
+9. **Package:** real app `id` (now `com.example.devgc`), `nsh package`, desktop entry. With releases:
+   the version in the footer links to the release page.
 
 ## Future features (optional, discuss before building)
 

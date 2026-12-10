@@ -5,7 +5,8 @@ test("shows folders, kinds, totals and projects", async () => {
   const app = await open("./App.tsx");
   const texts = app.texts();
   expect(texts).toContain("Folders");
-  expect(texts).toContain("Rescan");
+  expect(texts).toContain("v0.1.0");
+  await app.press("label:Rescan");
   expect(texts).toContain("9 projects");
   expect(texts).toContain("billing");
   expect(texts).toContain("docs-site");

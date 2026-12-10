@@ -1,12 +1,16 @@
 import { Image, token } from "nsh";
+import arrowsClockwise from "./icons/arrows-clockwise.svg";
 import check from "./icons/check.svg";
+import githubLogo from "./icons/github-logo.svg";
 import plus from "./icons/plus.svg";
 import warning from "./icons/warning.svg";
 import x from "./icons/x.svg";
 
 // Phosphor icons, Regular (MIT, see `icons/LICENSE`), filled black and recolored by `tintColor`.
 const ICONS = {
+  "arrows-clockwise": arrowsClockwise,
   check,
+  "github-logo": githubLogo,
   plus,
   warning,
   x,

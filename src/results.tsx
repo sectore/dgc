@@ -6,8 +6,7 @@ import { Button, CheckRow, PressRow, Section, SizeBar } from "./ui";
 
 /**
  * The headline ("Total", or the kind under the mouse or the filtered kind), the bar,
- * the scan state with Rescan, then one filter row per selected kind (these scroll).
- * Rescan (step 3) does nothing yet.
+ * then one filter row per selected kind (these scroll).
  */
 export function Totals(props: { store: Store }) {
   const s = props.store;
@@ -30,10 +29,6 @@ export function Totals(props: { store: Store }) {
           onSelect={(i) => s.filter.set(s.totals()[i]?.kind.id ?? null)}
           segmentLabel={(i) => `Show ${s.totals()[i]?.kind.name}`}
         />
-        <View class="flex-row items-center gap-3">
-          <Text class="text-xs uppercase text-muted-foreground">{`Last scan: ${s.lastScan}`}</Text>
-          <Button label="Rescan" variant="link" size="inline" onPress={() => {}} />
-        </View>
       </View>
       <Scroll class="flex-1">
         <PressRow selected={s.filter() === null} onPress={() => s.filter.set(null)}>
@@ -77,7 +72,7 @@ export function Projects(props: { store: Store }) {
     <Section
       title={projectsTitle(s.selectedVisible(), s.visible().length)}
       large
-      class="flex-1"
+      class="flex-1 pb-0"
       action={
         <If when={s.all().selected > 0}>
           <Button label={`Clean ${formatBytes(s.all().selected)}`} variant="primary" size="sm" onPress={() => {}} />
@@ -95,7 +90,7 @@ export function Projects(props: { store: Store }) {
       <Scroll class="flex-1">
         <If
           when={s.visible().length > 0}
-          else={<Text class="px-2 py-6 text-center text-sm text-muted-foreground">No projects. Select folders and kinds, then press Scan.</Text>}
+          else={<Text class="px-2 py-6 text-center text-sm text-muted-foreground">No projects. Select folders and kinds, then rescan.</Text>}
         >
           <Each of={s.visible()} key={projectKey}>
             {(p, index) => (

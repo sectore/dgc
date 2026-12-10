@@ -3,8 +3,8 @@ import { Button as BaseButton } from "nsh/base";
 import { Icon, type IconName, type Tint } from "./icon";
 import { hint } from "./tooltip";
 
-export type ButtonVariant = "primary" | "secondary" | "destructive" | "outline" | "ghost" | "link";
-export type ButtonSize = "default" | "sm" | "icon" | "inline";
+export type ButtonVariant = "primary" | "secondary" | "destructive" | "outline" | "ghost";
+export type ButtonSize = "default" | "sm" | "icon";
 
 const BASE =
   "flex-row items-center justify-center gap-1.5 rounded-md transition-colors " +
@@ -31,22 +31,16 @@ const VARIANTS: Record<ButtonVariant, { class: string; tint: Tint }> = {
     class: "text-foreground hover:bg-accent active:bg-accent/70",
     tint: "foreground",
   },
-  link: {
-    class: "text-muted-foreground hover:text-foreground active:text-foreground",
-    tint: "muted-foreground",
-  },
 };
 
 const SIZES: Record<ButtonSize, string> = {
   default: "h-8 px-3",
   sm: "h-7 px-2.5",
   icon: "size-7",
-  inline: "",
 };
 
 /**
- * A button with a label, an icon or both. A text link is `variant="link"` with
- * `size="inline"`. An icon-only button needs
+ * A button with a label, an icon or both. An icon-only button needs
  * `accessibilityLabel`. `class` is for layout only (width, flex, margin).
  */
 export function Button(props: {
@@ -74,7 +68,7 @@ export function Button(props: {
       </If>
       <If when={props.label}>
         <Text
-          class={`uppercase ${props.variant === "link" ? "underline" : "font-medium"} ${props.size === "sm" || props.size === "inline" ? "text-xs" : "text-sm"}`}
+          class={`font-medium uppercase ${props.size === "sm" ? "text-xs" : "text-sm"}`}
         >
           {props.label}
         </Text>
