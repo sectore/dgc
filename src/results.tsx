@@ -6,7 +6,7 @@ import { Button, CheckRow, PressRow, Section, SizeBar } from "./ui";
 
 /**
  * The headline ("Total", or the kind under the mouse or the filtered kind), the bar,
- * the scan state with Rescan, then one filter row per selected kind.
+ * the scan state with Rescan, then one filter row per selected kind (these scroll).
  * Rescan (step 3) does nothing yet.
  */
 export function Totals(props: { store: Store }) {
@@ -19,7 +19,7 @@ export function Totals(props: { store: Store }) {
     return t ? `${t.kind.name} ${formatBytes(t.bytes)}` : `Total ${formatBytes(s.all().bytes)}`;
   };
   return (
-    <Section>
+    <Section class="flex-1">
       <View class="gap-2 px-2 pt-1">
         <Text class="text-2xl font-semibold text-foreground">{headline()}</Text>
         <SizeBar
@@ -35,7 +35,7 @@ export function Totals(props: { store: Store }) {
           <Button label="Rescan" variant="link" size="inline" onPress={() => {}} />
         </View>
       </View>
-      <View>
+      <Scroll class="flex-1">
         <PressRow selected={s.filter() === null} onPress={() => s.filter.set(null)}>
           <TotalRow name="Total" count={s.all().count} bytes={s.all().bytes} />
         </PressRow>
@@ -46,7 +46,7 @@ export function Totals(props: { store: Store }) {
             </PressRow>
           )}
         </Each>
-      </View>
+      </Scroll>
     </Section>
   );
 }
@@ -71,12 +71,12 @@ const kindName = (id: string) => KINDS.find((k) => k.id === id)?.name ?? id;
 
 /** One row per project and kind, largest first. A press anywhere on a row (de)selects it.
  * With a selection, the title row has Clean (step 5: does nothing yet). */
-export function Projects(props: { store: Store; class?: string }) {
+export function Projects(props: { store: Store }) {
   const s = props.store;
   return (
     <Section
       title={projectsTitle(s.selectedVisible(), s.visible().length)}
-      class={props.class}
+      class="flex-1"
       action={
         <If when={s.all().selected > 0}>
           <Button label={`Clean ${formatBytes(s.all().selected)}`} variant="primary" size="sm" onPress={() => {}} />

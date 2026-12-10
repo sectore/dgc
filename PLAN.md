@@ -115,6 +115,8 @@ far off a number is. The clean confirmation says in words when a clean frees les
 Simple, shadcn-like: black and white, light and dark theme, color only with a meaning.
 
 - NSH's default theme (shadcn `neutral`). Theme tokens only, no literal colors.
+- Boxes have no frame: one hairline between neighbors. The user drags these
+  lines to resize; boxes never resize by themselves.
 - **Disable, don't hide** an action that is unavailable for now: no layout jump, and users see
   the action exists (GNOME and Apple HIG). Exception: **Clean X** shows only with a selection,
   in the title row of the projects box (next to what it acts on; the row has a fixed height).
@@ -122,8 +124,7 @@ Simple, shadcn-like: black and white, light and dark theme, color only with a me
   text link after "Last scan: …").
 - **Counts as words:** "1 of 3", not "1/3" (no fraction or date reading, screen readers say it
   well).
-- **Shortcuts:** Alt+letter moves to a section (GTK convention: **Alt+F** Folders, **Alt+K**
-  Kinds). Ctrl+F stays free for a search.
+- **Shortcuts:** none yet. Ctrl+F stays free for a search.
 - Color only for: `destructive` (red) on a confirmation's action without undo ("Delete
   permanently", the Nix GC), not on **Clean X** or "Move to trash"; a `warning` token for a
   missing folder, an incomplete scan, unreadable folders.
@@ -317,14 +318,23 @@ action after a clean (Nix: GC). Built in step 3 with all of this, so step 7 need
 | What | Where | Format |
 |---|---|---|
 | Kinds, skip list | `~/.config/devgc/kinds.toml` (user) + built-in | TOML |
-| Scan folders, selections, Keep marks, rule approvals, last scan | app data folder (`sys.data_dir`) | SQLite |
-| Removal log | app data folder | SQLite table or text file |
+| Settings: box sizes, appearance (theme), scan folders, selected folders and kinds; the last scan | NSH `Storage` (`storage.json` in the app data folder, 5 MB) | key-value, JSON strings |
+| Keep marks, rule approvals | app data folder (`sys.data_dir`), written by Rust | open, see below |
+| Removal log | app data folder | text file |
+
+- **Not saved:** the selection of projects to clean. A new start means a new selection.
+- **Keep the app light and simple: re-think SQLite before using it.** The data is small (a few
+  hundred projects at most) and is sorted and filtered in memory, so `Storage` and plain files
+  should be enough. SQLite pays off only with much more data (e.g. a size index of all folders
+  or a history to query).
+- Rust writes Keep marks and approvals, so the remover reads them itself. Write a temporary
+  file, then rename it. A damaged file blocks cleaning with a warning.
 
 ## Implementation
 
 - **TSX** (`App.tsx`, `src/`): everything you see. `src/ui/` holds the app's own components.
 - **Rust** (`ext/devgc-native`, `#[native_module]`): config and rules, scan, sizes, Git state
-  (`gix` or `git`), the remover, SQLite.
+  (`gix` or `git`), the remover, its files (see "Data and files").
 - Long work as `async fn` with `blocking(...)`; unwrap its `JoinError` too.
 - Data folder from a `sys: System` parameter (`sys.data_dir`), read before `blocking(...)`.
 - **Linux only for now**, open for other platforms: keep platform-specific code in one small
@@ -386,8 +396,8 @@ Each step ends with an app that runs. The user builds and checks it (`just r`, `
    not override it. Check that the window keeps `minimizable` and `maximizable`. A title bar of
    our own (with the `⋯` menu button) draws them with `desktop={{ windowControl }}`: decide with
    the menu.
-2. **Settings:** SQLite in the data folder. Scan folder list (add, remove, select,
-   deselect; home fixed). Kind checkboxes. Appearance. Values survive a restart.
+2. **Settings:** NSH `Storage` (see "Data and files"). Scan folder list (add, remove, select,
+   deselect; home fixed). Kind checkboxes. Appearance. Box sizes. Values survive a restart.
 3. **Scan engine, Rust as the first rule kind:** `trait Kind`, TOML rules (built-in + user
    file, checks, approval), one walk, skip list, hard-link aware sizes, "Safety" layer 2.
    **Rescan** / **Stop**, progress, results in the list, last scan saved,

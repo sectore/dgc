@@ -1,7 +1,5 @@
 import { Image, token } from "nsh";
 import check from "./icons/check.svg";
-import chevronsUpDown from "./icons/chevrons-up-down.svg";
-import minus from "./icons/minus.svg";
 import plus from "./icons/plus.svg";
 import triangleAlert from "./icons/triangle-alert.svg";
 import x from "./icons/x.svg";
@@ -9,8 +7,6 @@ import x from "./icons/x.svg";
 // Lucide icons (ISC, see `icons/LICENSE`), drawn in black and recolored by `tintColor`.
 const ICONS = {
   check,
-  "chevrons-up-down": chevronsUpDown,
-  minus,
   plus,
   "triangle-alert": triangleAlert,
   x,

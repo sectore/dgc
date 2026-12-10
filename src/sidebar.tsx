@@ -1,80 +1,28 @@
-import { inputModality, keymap, LayoutAnimation, signal, Text, View } from "nsh";
+import { Text, View } from "nsh";
 import type { Store } from "./store";
 import { KINDS } from "./model";
-import { Button, Checkbox, hint, Icon, ListRow, Section, SizeBar } from "./ui";
+import { Button, Checkbox, hint, Icon, ListRow, Resizable, ResizablePanel, Section, SizeBar } from "./ui";
 
-type Box = "folders" | "kinds";
-
-/** The swap: a soft start and a long, gentle settle (Material's standard curve). */
-const SWAP = { duration: 320, update: { type: "bezier" as const, bezier: [0.4, 0, 0.2, 1] as [number, number, number, number] } };
-
-/**
- * Folders and Kinds, one above the other. The active box gets 2/3 of the
- * height, the other 1/3 (users add kinds, so Kinds needs room too); each list
- * scrolls below its header. Nothing moves unless the user asks:
- *
- * - Click (or Space / Enter) on a title toggles: the small box grows, the
- *   large one shrinks. The title's icon says which (− shrinks, ⇕ grows).
- * - Keyboard: the focus coming into a box from the keyboard grows it (Tab,
- *   Alt+F, Alt+K: GTK's Alt+letter convention). A click does not: it would
- *   grow a box before its title's toggle runs.
- *
- * The swap animates.
- */
-export function Sidebar(props: { store: Store; class?: string }) {
-  const active = signal<Box>("folders");
-  const activate = (box: Box) => {
-    if (active() === box) return;
-    LayoutAnimation.configureNext(SWAP);
-    active.set(box);
-  };
-  const other = (box: Box): Box => (box === "folders" ? "kinds" : "folders");
-
-  const toggle = (box: Box) => activate(active() === box ? other(box) : box);
-  const focusIn = (box: Box) => {
-    if (inputModality() === "keyboard") activate(box);
-  };
-
-  const titles: Partial<Record<Box, { focus(): void }>> = {};
-  const jump = (box: Box) => {
-    activate(box);
-    titles[box]?.focus();
-  };
-  keymap.bind({
-    "alt+f": () => jump("folders"),
-    "alt+k": () => jump("kinds"),
-  });
-
-  const share = (box: Box) => ({ flexGrow: active() === box ? 2 : 1, flexBasis: 0 });
-
+/** Folders above Kinds; the user drags the line between them. Each list scrolls below its header. */
+export function Sidebar(props: { store: Store }) {
   return (
-    <View class={`gap-3 ${props.class ?? ""}`}>
-      <Section
-        title="Folders"
-        action={<Button icon="plus" size="icon" variant="ghost" accessibilityLabel="Add folder" onPress={() => {}} />}
-        style={share("folders")}
-        scroll
-        onTitlePress={() => toggle("folders")}
-        titleRef={(node) => (titles.folders = node)}
-        titleTooltip="Alt+F"
-        expanded={active() === "folders"}
-        onFocusIn={() => focusIn("folders")}
-      >
-        <FolderList store={props.store} />
-      </Section>
-      <Section
-        title="Kinds"
-        style={share("kinds")}
-        scroll
-        onTitlePress={() => toggle("kinds")}
-        titleRef={(node) => (titles.kinds = node)}
-        titleTooltip="Alt+K"
-        expanded={active() === "kinds"}
-        onFocusIn={() => focusIn("kinds")}
-      >
-        <KindList store={props.store} />
-      </Section>
-    </View>
+    <Resizable vertical label="Resize Folders and Kinds">
+      <ResizablePanel minSize={120}>
+        <Section
+          title="Folders"
+          action={<Button icon="plus" size="icon" variant="ghost" accessibilityLabel="Add folder" onPress={() => {}} />}
+          class="flex-1"
+          scroll
+        >
+          <FolderList store={props.store} />
+        </Section>
+      </ResizablePanel>
+      <ResizablePanel size={250} minSize={100}>
+        <Section title="Kinds" class="flex-1" scroll>
+          <KindList store={props.store} />
+        </Section>
+      </ResizablePanel>
+    </Resizable>
   );
 }
 

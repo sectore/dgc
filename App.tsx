@@ -3,16 +3,27 @@ import { Window } from "nsh/desktop";
 import { Projects, Totals } from "./src/results";
 import { Sidebar } from "./src/sidebar";
 import { createStore } from "./src/store";
+import { Resizable, ResizablePanel } from "./src/ui";
 
 function App() {
   const store = createStore();
   return (
-    <View class="flex-1 flex-row gap-3 bg-background p-3 text-foreground">
-      <Sidebar store={store} class="w-72" />
-      <View class="min-w-0 flex-1 gap-3">
-        <Totals store={store} />
-        <Projects store={store} class="flex-1" />
-      </View>
+    <View class="flex-1 bg-background text-foreground">
+      <Resizable label="Resize the left column">
+        <ResizablePanel size={288} minSize={220} maxSize={480}>
+          <Sidebar store={store} />
+        </ResizablePanel>
+        <ResizablePanel minSize={540}>
+          <Resizable vertical label="Resize Total and Projects">
+            <ResizablePanel size={252} minSize={160}>
+              <Totals store={store} />
+            </ResizablePanel>
+            <ResizablePanel minSize={160}>
+              <Projects store={store} />
+            </ResizablePanel>
+          </Resizable>
+        </ResizablePanel>
+      </Resizable>
     </View>
   );
 }
