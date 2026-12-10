@@ -17,7 +17,7 @@ export function Section(props: {
   return (
     <View class={`gap-2 bg-card p-4 ${props.class ?? ""}`}>
       <If when={props.title}>
-        <View class={`flex-row items-center justify-between ${props.large ? "mb-2 h-8 px-2" : "h-7"}`}>
+        <View class={`h-8 flex-row items-center justify-between ${props.large ? "mb-2 px-2" : ""}`}>
           <Text class={`font-semibold uppercase text-card-foreground ${props.large ? "text-2xl" : "text-sm"}`}>{props.title}</Text>
           {props.action}
         </View>

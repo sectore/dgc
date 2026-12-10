@@ -19,7 +19,7 @@ export function Totals(props: { store: Store }) {
   };
   return (
     <Section class="flex-1">
-      <View class="gap-2 px-2 pt-1">
+      <View class="gap-2 px-2">
         <Text class="text-2xl font-semibold uppercase text-foreground">{headline()}</Text>
         <SizeBar
           large
@@ -30,7 +30,7 @@ export function Totals(props: { store: Store }) {
           segmentLabel={(i) => `Show ${s.totals()[i]?.kind.name}`}
         />
       </View>
-      <Scroll class="flex-1">
+      <Scroll class="mx-2 flex-1">
         <PressRow selected={s.filter() === null} onPress={() => s.filter.set(null)}>
           <TotalRow name="Total" count={s.all().count} bytes={s.all().bytes} />
         </PressRow>
