@@ -1,5 +1,5 @@
 import { computed, signal } from "nsh";
-import { formatBytes } from "./format";
+import { formatBytes, formatShare } from "./utils/format";
 import type { BarPart } from "./ui";
 import { KINDS, type Kind, type KindId, type Project, projectKey, SAMPLE_FOLDERS, SAMPLE_LAST_SCAN, SAMPLE_PROJECTS } from "./model";
 
@@ -78,14 +78,8 @@ export function createStore() {
     return `${formatBytes(folderBytes(path))} of ${formatBytes(folderScale())} ${of}`;
   };
 
-  /** A folder's share of `folderScale`, e.g. "77%"; "<1%" for a small non-zero share. */
-  const folderPercent = (path: string) => {
-    const bytes = folderBytes(path);
-    const scale = folderScale();
-    if (bytes === 0 || scale === 0) return "0%";
-    const pct = Math.round((bytes / scale) * 100);
-    return pct === 0 ? "<1%" : `${pct}%`;
-  };
+  /** A folder's share of `folderScale`. */
+  const folderPercent = (path: string) => formatShare(folderBytes(path), folderScale());
 
   return {
     folders,

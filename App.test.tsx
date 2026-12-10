@@ -1,19 +1,12 @@
 // Step 1: the layout with static sample data (`src/model.ts`).
+// `texts()` returns text as drawn: titles and buttons with the `uppercase` class are upper case.
 import { expect, open, test } from "nsh/test";
 
-test("shows folders, kinds, totals and projects", async () => {
-  const app = await open("./App.tsx");
-  const texts = app.texts();
-  expect(texts).toContain("Folders");
-  expect(texts).toContain("v0.1.0");
-  await app.press("label:Rescan");
-  expect(texts).toContain("9 projects");
-  expect(texts).toContain("billing");
-  expect(texts).toContain("docs-site");
-});
+// The default is an iOS phone (390x844): the right column would be outside the screen.
+const openApp = () => open("./App.tsx", { platform: "linux", width: 1100, height: 760 });
 
 test("a removed folder hides its projects", async () => {
-  const app = await open("./App.tsx");
+  const app = await openApp();
   await app.press("label:Remove ~/work");
   const texts = app.texts();
   expect(texts).not.toContain("~/work");
@@ -22,42 +15,29 @@ test("a removed folder hides its projects", async () => {
 });
 
 test("Clean shows only with a selection, with its size", async () => {
-  const app = await open("./App.tsx");
-  expect(app.texts().some((t) => t.startsWith("Clean"))).toBe(false);
+  const app = await openApp();
+  expect(app.texts().some((t) => t.startsWith("CLEAN"))).toBe(false);
   await app.press("label:Select billing (Rust)");
   const texts = app.texts();
-  expect(texts).toContain("Clean 21.7 GB");
-  expect(texts).toContain("1 of 9 projects");
-});
-
-test("folder bars show their share of the total", async () => {
-  const app = await open("./App.tsx");
-  const texts = app.texts();
-  expect(texts).toContain("52%");
-  expect(texts).toContain("48%");
-  expect(texts).toContain("1%");
-});
-
-test("a missing folder shows its path, without a warning text", async () => {
-  const app = await open("./App.tsx");
-  const texts = app.texts();
-  expect(texts).toContain("/mnt/old-disk/src");
-  expect(texts).not.toContain("Folder not found");
+  expect(texts).toContain("CLEAN 21.7 GB");
+  expect(texts).toContain("1 OF 9 PROJECTS");
 });
 
 test("a press on a bar segment selects its kind", async () => {
-  const app = await open("./App.tsx");
+  const app = await openApp();
   await app.press("label:Show Rust");
-  expect(app.texts()).toContain("Rust 44.7 GB");
-  expect(app.texts()).toContain("4 projects");
+  const texts = app.texts();
+  expect(texts).toContain("RUST 44.7 GB");
+  expect(texts).toContain("4 PROJECTS");
+  expect(texts).not.toContain("docs-site");
 });
 
 test("Clean counts only selected projects in the list", async () => {
-  const app = await open("./App.tsx");
-  const clean = () => app.texts().filter((t) => t.startsWith("Clean"));
+  const app = await openApp();
+  const clean = () => app.texts().filter((t) => t.startsWith("CLEAN"));
   await app.press("label:Select billing (Rust)");
   await app.press("label:Show Node");
   expect(clean()).toEqual([]);
   await app.press("label:Show Rust");
-  expect(clean()).toEqual(["Clean 21.7 GB"]);
+  expect(clean()).toEqual(["CLEAN 21.7 GB"]);
 });

@@ -1,5 +1,5 @@
 import { Scroll, signal, Text, View } from "nsh";
-import { formatBytes, projectCount } from "./format";
+import { formatBytes, projectCount } from "./utils/format";
 import { KINDS, projectKey } from "./model";
 import type { Store } from "./store";
 import { Button, CheckRow, PressRow, Section, SizeBar } from "./ui";
@@ -19,7 +19,7 @@ export function Totals(props: { store: Store }) {
   };
   return (
     <Section class="flex-1">
-      <View class="gap-2 px-2 pt-1">
+      <View class="gap-2 px-2">
         <Text class="text-2xl font-semibold uppercase text-foreground">{headline()}</Text>
         <SizeBar
           large
@@ -30,7 +30,7 @@ export function Totals(props: { store: Store }) {
           segmentLabel={(i) => `Show ${s.totals()[i]?.kind.name}`}
         />
       </View>
-      <Scroll class="flex-1">
+      <Scroll class="mx-2 flex-1">
         <PressRow selected={s.filter() === null} onPress={() => s.filter.set(null)}>
           <TotalRow name="Total" count={s.all().count} bytes={s.all().bytes} />
         </PressRow>
@@ -57,10 +57,8 @@ function TotalRow(props: { name: string; count: number; bytes: number }) {
 }
 
 /** "9 projects", or with a selection "1 of 9 projects". */
-const projectsTitle = (selected: number, shown: number) => {
-  const count = selected > 0 ? `${selected} of ${shown}` : `${shown}`;
-  return `${count} ${shown === 1 ? "project" : "projects"}`;
-};
+const projectsTitle = (selected: number, shown: number) =>
+  selected > 0 ? `${selected} of ${projectCount(shown)}` : projectCount(shown);
 
 const kindName = (id: string) => KINDS.find((k) => k.id === id)?.name ?? id;
 
