@@ -3,6 +3,7 @@
   "id": "com.example.devgc",
   "version": "0.1.0",
   "build": 1,
+  "theme": "theme.json",
   "dependencies": {
     "devgc-native": {
       "path": "ext/devgc-native"

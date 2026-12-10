@@ -5,8 +5,7 @@ much space it takes, and cleans the parts you pick. Built-in kinds: **Rust** (`t
 **Node** (`node_modules/`), **Nix roots** (`result` links, direnv devShells). Users add more
 kinds in a config file.
 
-Status (2026-12-09): step 0 done (setup, nsh 0.9.0; first `just r` of the template started, result not confirmed). Next: step 1.
-No app code yet.
+Status (2026-12-09): step 0 done. Step 1 (UI skeleton) in review.
 
 ## Why
 
@@ -24,14 +23,14 @@ A list of folders. Each has a checkbox; only selected folders are scanned.
 | Action | Home (`~`) | Other folders |
 |---|---|---|
 | Add | always in the list (default) | folder picker |
-| Edit path | no | yes (folder picker) |
 | Remove | no | yes |
 | Select / deselect | yes | yes |
 
 - Removing or deselecting a folder changes only the scan. Nothing on disk is touched.
 - **Nested folders:** a folder inside another selected folder is scanned once. A project counts
   in the most specific selected folder only (`~/code`, not also `~`).
-- A missing folder stays in the list with a warning until the user removes it.
+- A missing folder stays in the list with a warning until the user removes it (e.g. an
+  unmounted drive comes back with its selection). Its checkbox is disabled; it is not scanned.
 
 ### Kinds
 
@@ -40,12 +39,20 @@ default. A deselected kind is not searched for and not shown.
 
 ### Scan
 
-- **No automatic scan.** The user presses **Scan**. On the first start: no results, only the
-  folders, kinds and **Scan**.
-- During a scan: progress (current folder, projects found, size so far). **Scan** changes to
+- **No full scan by itself.** The user presses **Rescan**. On the first start: no results, only
+  the folders, kinds and **Rescan**.
+- During a scan: progress (current folder, projects found, size so far). **Rescan** changes to
   **Stop**. A stopped scan keeps its results, marked "incomplete".
-- The last results are saved with date and time and shown on the next start ("last scan: …").
-- A change to folders or kinds marks the results "out of date". It does not start a scan.
+- The last results are saved with date and time and shown on the next start ("Last scan: …").
+- **Changes to folders or kinds update the results by themselves**, with no warning. Scanning
+  only reads, so a scan the app starts is safe ("Safety" layer 5 is about removing).
+  - Remove or deselect a folder or kind: recalculate from the stored results, no scan.
+  - Select one again whose results are stored: use them, no scan.
+  - Add a folder: scan only that folder. A folder inside a scan folder needs no scan; its
+    projects move to the more specific folder.
+  - Add or enable a kind, or change its rule in `kinds.toml`: walk all selected folders in the
+    background, with progress.
+  - **Rescan** stays for results that got old (builds outside the app).
 - **One walk** for all rule kinds. The walk does not descend into outputs of any kind, `.git/`,
   links, or the **skip list**.
 - **Skip list** (default, editable in the config): `~/.cache`, `~/.local/share/Trash`, `~/.cargo`,
@@ -54,31 +61,37 @@ default. A deselected kind is not searched for and not shown.
 
 ### Results
 
-**Totals:** a summary at the top, from the last scan: **All**, then one row per selected kind,
-each with size and project count. Click a kind to filter the list. A second number shows what
-the selection would free ("Clean frees X"). **Keep** projects count in the totals, not in
-"Clean frees X".
+**Totals:** a summary at the top, from the last scan: **Total**, then one row per selected kind,
+each with size and project count. Click a kind to filter the list. **Clean X** shows what the
+selection frees. **Clean acts only on selected projects in the list:** a filter keeps the
+selection, but hidden projects don't count in **Clean X** or the dark bar parts, and are not
+cleaned. So nothing is removed unseen, and no dark part is without its row. **Keep** projects count in the totals, not in **Clean X**.
 
 **Size bars** (horizontal, stacked):
 
 - One segment per kind, never per project or folder. The order of kinds is fixed everywhere.
-- **One gray** for all segments (`bg-muted-foreground`), a gap of about 2 px between them.
-- A legend carries the meaning: "Rust 40 GB · Node 8 GB · Nix roots ~3 GB" (sample values).
-- **Top bar:** "All", large. **Folder bars:** thin (4–6 px), in each scan folder row; width
-  relative to the largest folder. Folder bars add up to the top bar (see "Nested folders").
-- "Clean frees X": an outline (`border-foreground`) around that part of the bar.
+- **Three grays**, light to dark: base; highlighted and folder shares; bytes of selected
+  projects. Dark means "selected" only.
+- **Top bar:** "Total", large. **Folder bars:** thin, a percent of the total (the track is
+  100%), with the number; with a kind selected, the share of that kind. Folder shares add up
+  to 100% (see "Nested folders").
 - With more than 3 kinds, if bars get hard to read: merge small kinds into "Other".
 
-**Sizes:** human-readable, decimal units (1 GB = 1000³ bytes, as GNOME Files). An estimate gets
-"~": outputs with hard-linked files (pnpm, bun), and Nix roots. "All" gets "~" if a part has one.
+**Sizes:** human-readable, decimal units (1 GB = 1000³ bytes, as GNOME Files). No "~" for
+estimates (hard-linked files of pnpm and bun, Nix roots): it adds noise and does not say how
+far off a number is. The clean confirmation says in words when a clean frees less.
 
 **Project list**, one row per project and kind:
 
-- name and path, kind, restore hint (e.g. "pnpm install")
+- name and path, kind
 - size of its outputs
-- last build (newest change inside the outputs)
+- created: birth time of the project folder (`Metadata::created()`, as GNOME Files); "—" if
+  the file system has none. A copy or a clone gives a new date.
+- last build: newest change inside the outputs (the size scan reads these files anyway). Not
+  the project folder's date: it does not change on edits deeper inside.
 - last commit, uncommitted changes
 - **Keep** mark
+- the restore hint is not in the list: the clean confirmation shows it
 - sorting and filters, e.g. "not built in 60 days and > 1 GB"
 
 ### Clean
@@ -98,9 +111,15 @@ the selection would free ("Clean frees X"). **Keep** projects count in the total
 Simple, shadcn-like: black and white, light and dark theme, color only with a meaning.
 
 - NSH's default theme (shadcn `neutral`). Theme tokens only, no literal colors.
-- Color only for: `destructive` (red) on **Clean** and its confirmation; a `warning` token for a
-  missing folder, an incomplete or out-of-date scan, unreadable folders.
-- Own small `src/ui/` components on top of `nsh/base` (see "NSH notes").
+- **Disable, don't hide** an action that is unavailable for now: no layout jump, and users see
+  the action exists (GNOME and Apple HIG). Exception: **Clean X** shows only with a selection.
+- **One `primary` button per view:** the next step stands out (**Clean X** over **Rescan**).
+- **Counts as words:** "1 of 3", not "1/3" (no fraction or date reading, screen readers say it
+  well).
+- **Shortcuts:** none yet. Ctrl+F stays free for a search.
+- Color only for: `destructive` (red) on a confirmation's action without undo ("Delete
+  permanently", the Nix GC), not on **Clean X** or "Move to trash"; a `warning` token for a
+  missing folder, an incomplete scan, unreadable folders.
 
 ## Safety
 
@@ -203,7 +222,7 @@ project, sizes other than "sum a folder", logic. Those need a code kind.
   (Cargo or npm workspace members) are added to it. A marker without outputs (e.g. a
   `package.json` with no `node_modules/`) is not a project and swallows nothing.
 - **Sizes are hard-link aware:** links are not followed; a file with more than one hard link
-  (`nlink > 1`) counts as shared. The size shows "~X frees" next to the full size. Matters for
+  (`nlink > 1`) counts as shared. The clean confirmation says how much a clean frees. Matters for
   pnpm (links into `~/.local/share/pnpm/store`) and bun (hard links from `~/.bun/install/cache`);
   their folders free almost nothing until the store is pruned.
 - **Global stores and caches** (pnpm store, bun cache, npm cache, Cargo registry) are ignored:
@@ -273,7 +292,7 @@ gc      = "ask"                # after removing roots: ask | never
   | stale (link gone) | an `auto/` entry pointing to `/tmp/...` | show as "stale"; Nix drops it on the next GC |
   | profile generations | `~/.local/state/nix/profiles/home-manager-<n>-link` | show only; use `home-manager expire-generations` / `nix-collect-garbage --delete-older-than` |
 
-- **Size:** always an estimate ("~"); roots share most store paths (glibc, toolchains). Method
+- **Size:** always an estimate; roots share most store paths (glibc, toolchains). Method
   is open (see "Open questions").
 - **GC:** after unlinking, `nix-store --gc` (or `nix store gc`) with its own confirmation. It
   deletes **all** dead store paths, not only those of the removed roots; the confirmation says
@@ -291,14 +310,23 @@ action after a clean (Nix: GC). Built in step 3 with all of this, so step 7 need
 | What | Where | Format |
 |---|---|---|
 | Kinds, skip list | `~/.config/devgc/kinds.toml` (user) + built-in | TOML |
-| Scan folders, selections, Keep marks, rule approvals, last scan | app data folder (`sys.data_dir`) | SQLite |
-| Removal log | app data folder | SQLite table or text file |
+| Settings: box sizes, appearance (theme), scan folders, selected folders and kinds; the last scan | NSH `Storage` (`storage.json` in the app data folder, 5 MB) | key-value, JSON strings |
+| Keep marks, rule approvals | app data folder (`sys.data_dir`), written by Rust | open, see below |
+| Removal log | app data folder | text file |
+
+- **Not saved:** the selection of projects to clean. A new start means a new selection.
+- **Keep the app light and simple: re-think SQLite before using it.** The data is small (a few
+  hundred projects at most) and is sorted and filtered in memory, so `Storage` and plain files
+  should be enough. SQLite pays off only with much more data (e.g. a size index of all folders
+  or a history to query).
+- Rust writes Keep marks and approvals, so the remover reads them itself. Write a temporary
+  file, then rename it. A damaged file blocks cleaning with a warning.
 
 ## Implementation
 
 - **TSX** (`App.tsx`, `src/`): everything you see. `src/ui/` holds the app's own components.
 - **Rust** (`ext/devgc-native`, `#[native_module]`): config and rules, scan, sizes, Git state
-  (`gix` or `git`), the remover, SQLite.
+  (`gix` or `git`), the remover, its files (see "Data and files").
 - Long work as `async fn` with `blocking(...)`; unwrap its `JoinError` too.
 - Data folder from a `sys: System` parameter (`sys.data_dir`), read before `blocking(...)`.
 - **Linux only for now**, open for other platforms: keep platform-specific code in one small
@@ -314,7 +342,7 @@ action after a clean (Nix: GC). Built in step 3 with all of this, so step 7 need
 - Own theme: `"theme": "theme.json"` in `nsh.json`, shadcn `cssVars` format, applied over the
   default. Own tokens (e.g. `"warning"`) become classes (`text-warning`).
 - No styled components ship with NSH; `nsh/base` gives behavior only.
-- Unknown classes or tokens fail the build.
+- Unknown classes or tokens are build warnings (`unknown class`), not errors.
 
 ### NSH APIs to check in 0.9.0
 
@@ -340,21 +368,40 @@ Each step ends with an app that runs. The user builds and checks it (`just r`, `
 
 0. **Setup** (done): flake with nsh 0.9.0, `nsh init` (mixed template), `justfile`, rename to
    `devgc`.
-1. **UI skeleton:** replace the template's example code. Layout: scan folders, kinds, **Scan**,
-   totals with bars, project list. `src/ui/` components (Button, Checkbox, list row, size bar)
-   with theme tokens. Static sample data.
-2. **Settings:** SQLite in the data folder. Scan folder list (add, edit, remove, select,
-   deselect; home fixed). Kind checkboxes. Values survive a restart.
+1. **UI skeleton:** layout with static sample data, `src/ui/` components with theme tokens.
+   Open: check `nsh/base`'s `DataTable` (v0.9.0) for the project list (sort by column, resize
+   columns, row selection). Decide before step 1 ends.
+   Next in step 1: **Appearance: System / Light / Dark** in an app menu, to check both themes
+   with the sample data. Three choices, not a toggle: a toggle loses "follow the system".
+   - `setColorScheme("system" | "light" | "dark")` and `colorScheme()` from `nsh`.
+   - One list of `MenuItem`s (`nsh/desktop`), shown per platform:
+     - Linux: NSH 0.9.0 does not show the application menu ("window model v2"; the docs say:
+       draw a `⋯` button that opens `Menu.popup(items)`). GNOME puts this menu top right in
+       the header bar; with the system title bar, place the button in the app (open: where).
+     - macOS: `Menu.setApplicationMenu` (system menu bar), Appearance under View or Settings.
+     - Windows: the same call gives a menu bar per window.
+     - TUI: no item; the terminal's colors apply (`platform.idiom === "terminal"`).
+   - Checked items (`checked`) mark the current choice. Saving the choice: step 2.
+   - Later items for the same menu: About, open `kinds.toml`, removal log.
+   Also in step 1: **window buttons** (minimize, maximize). With the system title bar, GTK shows
+   what the desktop setting lists (GNOME: `button-layout`, default: Close only); an app should
+   not override it. Check that the window keeps `minimizable` and `maximizable`. A title bar of
+   our own (with the `⋯` menu button) draws them with `desktop={{ windowControl }}`: decide with
+   the menu.
+2. **Settings:** NSH `Storage` (see "Data and files"). Scan folder list (add, remove, select,
+   deselect; home fixed). Kind checkboxes. Appearance. Box sizes. Values survive a restart.
 3. **Scan engine, Rust as the first rule kind:** `trait Kind`, TOML rules (built-in + user
    file, checks, approval), one walk, skip list, hard-link aware sizes, "Safety" layer 2.
-   **Scan** / **Stop**, progress, results in the list, last scan saved, "out of date".
-4. **Totals and bars:** "All" and folder bars, legend, nested folders counted once, filter by kind.
+   **Rescan** / **Stop**, progress, results in the list, last scan saved,
+   updates on folder and kind changes (see "Scan").
+4. **Totals and bars:** "Total" and folder bars, nested folders counted once, filter by kind.
 5. **Clean:** the remover ("Safety" layers 3–6) and its attack tests first. Then selection,
    confirmation, trash or delete, log, **Reveal**.
 6. **More rule kinds:** Node, Python, Haskell (TOML). README examples, JSON Schema.
 7. **Nix roots, the first code kind:** roots from `gcroots/auto`, size estimate, unlink, GC.
-8. **Project details:** last build, Git state, **Keep**, sorting, filters.
-9. **Package:** real app `id` (now `com.example.devgc`), `nsh package`, desktop entry.
+8. **Project details:** created, last build, Git state, **Keep**, sorting, filters.
+9. **Package:** real app `id` (now `com.example.devgc`), `nsh package`, desktop entry. With releases:
+   the version in the footer links to the release page.
 
 ## Future features (optional, discuss before building)
 
@@ -403,7 +450,6 @@ Findings from the v0.9.0 docs (`git show v0.9.0:<path>` in a local NSH checkout)
 ## Open questions
 
 - Other platforms: build and release them from the start, or leave them to contributors?
-
 - Nix: how to estimate a root's size? Closure size labelled "up to" (`nix path-info -S`), what
   only this root keeps alive, or the real total from `nix-store --gc --print-dead` after
   unlinking.

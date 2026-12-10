@@ -1,0 +1,14 @@
+{
+  "name": "devgc",
+  "cssVars": {
+    "theme": {
+      "destructive-foreground": "#ffffff"
+    },
+    "light": {
+      "warning": "#b45309"
+    },
+    "dark": {
+      "warning": "#fbbf24"
+    }
+  }
+}
