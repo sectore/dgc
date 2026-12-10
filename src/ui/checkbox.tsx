@@ -65,7 +65,7 @@ export function CheckRow(props: {
 function Mark(props: { checked: boolean }) {
   return (
     <If when={props.checked}>
-      <Icon name="check" tint="primary-foreground" />
+      <Icon name="check-bold" small tint="primary-foreground" />
     </If>
   );
 }
