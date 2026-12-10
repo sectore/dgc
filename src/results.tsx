@@ -57,10 +57,8 @@ function TotalRow(props: { name: string; count: number; bytes: number }) {
 }
 
 /** "9 projects", or with a selection "1 of 9 projects". */
-const projectsTitle = (selected: number, shown: number) => {
-  const count = selected > 0 ? `${selected} of ${shown}` : `${shown}`;
-  return `${count} ${shown === 1 ? "project" : "projects"}`;
-};
+const projectsTitle = (selected: number, shown: number) =>
+  selected > 0 ? `${selected} of ${projectCount(shown)}` : projectCount(shown);
 
 const kindName = (id: string) => KINDS.find((k) => k.id === id)?.name ?? id;
 
