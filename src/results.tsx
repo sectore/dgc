@@ -21,7 +21,7 @@ export function Totals(props: { store: Store }) {
   return (
     <Section class="flex-1">
       <View class="gap-2 px-2 pt-1">
-        <Text class="text-2xl font-semibold text-foreground">{headline()}</Text>
+        <Text class="text-2xl font-semibold uppercase text-foreground">{headline()}</Text>
         <SizeBar
           large
           parts={s.totals().map((t) => ({ bytes: t.bytes, selected: t.selected }))}
@@ -31,7 +31,7 @@ export function Totals(props: { store: Store }) {
           segmentLabel={(i) => `Show ${s.totals()[i]?.kind.name}`}
         />
         <View class="flex-row items-center gap-3">
-          <Text class="text-xs text-muted-foreground">{`Last scan: ${s.lastScan}`}</Text>
+          <Text class="text-xs uppercase text-muted-foreground">{`Last scan: ${s.lastScan}`}</Text>
           <Button label="Rescan" variant="link" size="inline" onPress={() => {}} />
         </View>
       </View>
@@ -76,6 +76,7 @@ export function Projects(props: { store: Store }) {
   return (
     <Section
       title={projectsTitle(s.selectedVisible(), s.visible().length)}
+      large
       class="flex-1"
       action={
         <If when={s.all().selected > 0}>
@@ -122,5 +123,5 @@ export function Projects(props: { store: Store }) {
 }
 
 function Header(props: { class: string; children: string }) {
-  return <Text class={`text-xs font-medium text-muted-foreground ${props.class}`}>{props.children}</Text>;
+  return <Text class={`text-xs font-medium uppercase text-muted-foreground ${props.class}`}>{props.children}</Text>;
 }

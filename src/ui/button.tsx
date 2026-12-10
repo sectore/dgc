@@ -74,7 +74,7 @@ export function Button(props: {
       </If>
       <If when={props.label}>
         <Text
-          class={`${props.variant === "link" ? "underline" : "font-medium"} ${props.size === "sm" || props.size === "inline" ? "text-xs" : "text-sm"}`}
+          class={`uppercase ${props.variant === "link" ? "underline" : "font-medium"} ${props.size === "sm" || props.size === "inline" ? "text-xs" : "text-sm"}`}
         >
           {props.label}
         </Text>

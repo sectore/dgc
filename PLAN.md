@@ -115,6 +115,8 @@ far off a number is. The clean confirmation says in words when a clean frees les
 Simple, shadcn-like: black and white, light and dark theme, color only with a meaning.
 
 - NSH's default theme (shadcn `neutral`). Theme tokens only, no literal colors.
+- Headlines, column labels, buttons, links and "Last scan" are uppercase (by style, the text keeps its case). Data (paths,
+  names, kinds) is never transformed: paths are case-sensitive.
 - Boxes have no frame: one hairline between neighbors. The user drags these
   lines to resize; boxes never resize by themselves.
 - **Disable, don't hide** an action that is unavailable for now: no layout jump, and users see
