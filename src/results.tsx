@@ -1,5 +1,5 @@
 import { Scroll, signal, Text, View } from "nsh";
-import { formatBytes, projectCount } from "./format";
+import { formatBytes, projectCount } from "./utils/format";
 import { KINDS, projectKey } from "./model";
 import type { Store } from "./store";
 import { Button, CheckRow, PressRow, Section, SizeBar } from "./ui";

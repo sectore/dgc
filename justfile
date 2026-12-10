@@ -28,11 +28,10 @@ package:
     nsh package App.tsx --target linux
 
 alias t := test
-# Run the TSX tests and the crate's tests
+# Run the TSX tests and the crate's tests (no path: `nsh test App.tsx` only opens the app)
 [group('dev')]
 test:
-    nsh test App.tsx
-    cd {{crate}} && cargo test
+    nsh test
 
 alias f := fmt
 # Format Rust and Nix
