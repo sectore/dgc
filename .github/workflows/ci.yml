@@ -49,7 +49,8 @@ jobs:
             .nsh/rust -> ../../target
           # Only main saves; PRs restore main's cache, so they never crowd it
           # out of the repository's 10 GB cache limit.
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          # TEMP, drop before merge: this PR saves too, to measure a cached run.
+          save-if: ${{ github.ref == 'refs/heads/main' || github.head_ref == 'fix/ci-cache' }}
 
       - name: Format
         run: nix develop --command just fmt-check
