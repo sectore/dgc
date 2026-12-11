@@ -88,3 +88,5 @@ export const withFolderSelected = (folders: ScanFolder[], path: string, selected
 
 /** The home folder stays. */
 export const withoutFolder = (folders: ScanFolder[], path: string) => folders.filter((f) => f.home || f.path !== path);
+
+export const withoutKind = (kinds: Kind[], id: KindId) => kinds.filter((k) => k.id !== id);

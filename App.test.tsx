@@ -12,6 +12,13 @@ test("a removed folder hides its projects", async () => {
   expect(app.texts()).toContain("docs-site");
 });
 
+test("a removed kind hides its projects", async () => {
+  const app = await openApp();
+  await app.press("label:Remove Node");
+  expect(app.texts()).not.toContain("docs-site");
+  expect(app.texts()).toContain("chat-server");
+});
+
 test("Clean shows only with a selection", async () => {
   const app = await openApp();
   const clean = () => app.texts().some((t) => t.startsWith("CLEAN"));

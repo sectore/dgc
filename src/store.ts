@@ -16,6 +16,7 @@ import {
   withFolderSelected,
   withMember,
   withoutFolder,
+  withoutKind,
 } from "./utils/calc";
 import { sumBytes } from "./utils/bytes";
 import { KINDS, type KindId, type Project, projectKey, SAMPLE_FOLDERS, SAMPLE_LAST_SCAN, SAMPLE_PROJECTS } from "./model";
@@ -23,13 +24,16 @@ import { KINDS, type KindId, type Project, projectKey, SAMPLE_FOLDERS, SAMPLE_LA
 /** The app's state. Step 1: in memory, from sample data. */
 export function createStore() {
   const folders = signal(SAMPLE_FOLDERS);
+  /** The kinds in the sidebar. */
+  const kindList = signal(KINDS);
+  /** The selected kinds. */
   const kinds = signal(new Set<KindId>(KINDS.filter((k) => k.enabled).map((k) => k.id)));
   const filter = signal<KindId | null>(null);
   const selection = signal(new Set<string>());
   /** Step 2 saves it. */
   const appearance = signal<Appearance>("system");
 
-  const activeKinds = computed(() => KINDS.filter((k) => kinds().has(k.id)));
+  const activeKinds = computed(() => kindList().filter((k) => kinds().has(k.id)));
 
   const results = computed(() => scanResults(SAMPLE_PROJECTS, folders(), kinds()));
 
@@ -65,6 +69,7 @@ export function createStore() {
 
   return {
     folders,
+    kindList,
     kinds,
     filter,
     selection,
@@ -94,6 +99,11 @@ export function createStore() {
     setKind(id: KindId, on: boolean) {
       kinds.update((set) => withMember(set, id, on));
       filter.set(filterAfter(filter(), id, on));
+    },
+    removeKind(id: KindId) {
+      kindList.update((list) => withoutKind(list, id));
+      kinds.update((set) => withMember(set, id, false));
+      filter.set(filterAfter(filter(), id, false));
     },
     setSelected(p: Project, on: boolean) {
       selection.update((set) => withMember(set, projectKey(p), on));

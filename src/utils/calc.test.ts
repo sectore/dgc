@@ -14,6 +14,7 @@ import {
   withFolderSelected,
   withMember,
   withoutFolder,
+  withoutKind,
 } from "./calc";
 import { sumBytes } from "./bytes";
 import { KINDS, type KindId, type Project, projectKey, type ScanFolder } from "../model";
@@ -120,4 +121,8 @@ test("withoutFolder never removes the home folder", () => {
   const folders = [home, folder("~/a", true)];
   expect(withoutFolder(folders, "~/a")).toEqual([home]);
   expect(withoutFolder(folders, "~")).toEqual(folders);
+});
+
+test("withoutKind removes one kind", () => {
+  expect(withoutKind(kinds, "rust").map((k) => k.id)).toEqual(["node"]);
 });
