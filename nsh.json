@@ -8,6 +8,7 @@
     "title": "devgc",
     "defaultSize": { "width": 1100, "height": 760 },
     "minSize": { "width": 820, "height": 520 },
+    "restoreBounds": true,
     "titleBar": { "style": "hidden", "height": 40 }
   },
   "dependencies": {
