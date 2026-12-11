@@ -6,5 +6,6 @@ export { Link, TextButton } from "./link";
 export { ListRow, PressRow } from "./list-row";
 export { Resizable, ResizablePanel } from "./resizable";
 export { Section } from "./section";
+export { barShadow } from "./shadow";
 export { type BarPart, SizeBar } from "./size-bar";
 export { hint } from "./tooltip";

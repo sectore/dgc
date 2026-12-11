@@ -42,6 +42,7 @@ const SIZES: Record<ButtonSize, string> = {
 /**
  * A button with a label, an icon or both. An icon-only button needs
  * `accessibilityLabel`. `class` is for layout only (width, flex, margin).
+ * `open` keeps it pressed while a menu or popup it opened shows.
  */
 export function Button(props: {
   label?: string;
@@ -49,6 +50,7 @@ export function Button(props: {
   variant?: ButtonVariant;
   size?: ButtonSize;
   disabled?: boolean;
+  open?: boolean;
   accessibilityLabel?: string;
   tooltip?: string;
   class?: string;
@@ -61,7 +63,7 @@ export function Button(props: {
       disabled={props.disabled}
       accessibilityLabel={props.accessibilityLabel}
       tooltip={props.tooltip ? hint(props.tooltip) : undefined}
-      class={`${BASE} ${variant().class} ${SIZES[props.size ?? "default"]} ${props.class ?? ""}`}
+      class={`${BASE} ${variant().class} ${props.open ? "bg-accent" : ""} ${SIZES[props.size ?? "default"]} ${props.class ?? ""}`}
     >
       <If when={props.icon}>
         {(name) => <Icon name={name()} tint={variant().tint} />}

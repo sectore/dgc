@@ -1,15 +1,22 @@
-import { mount, View } from "nsh";
-import { Window } from "nsh/desktop";
+import { effect, mount, View } from "nsh";
+import { Menu, Window } from "nsh/desktop";
 import { Footer } from "./src/footer";
+import { applicationMenu, menuPlace } from "./src/menu";
 import { Projects, Totals } from "./src/results";
 import { Sidebar } from "./src/sidebar";
 import { createStore } from "./src/store";
+import { TitleBar } from "./src/titlebar";
 import { Resizable, ResizablePanel } from "./src/ui";
 
 function App() {
   const store = createStore();
+  const place = menuPlace();
+  if (place === "bar") effect(() => Menu.setApplicationMenu(applicationMenu(store.appearance(), store.setAppearance)));
   return (
     <View class="flex-1 bg-background text-foreground">
+      <If when={place !== "none"}>
+        <TitleBar store={store} menu={place === "button"} />
+      </If>
       <View class="min-h-0 flex-1">
         <Resizable label="Resize the left column">
           <ResizablePanel size={288} minSize={220} maxSize={480}>
@@ -32,8 +39,9 @@ function App() {
   );
 }
 
+// Title, size and the hidden title bar: nsh.json `window`, applied before the first frame (as NSH's gallery does).
 mount(() => (
-  <Window id="main" title="devgc" defaultSize={{ width: 1100, height: 760 }} minSize={{ width: 820, height: 520 }}>
+  <Window id="main">
     <App />
   </Window>
 ));
