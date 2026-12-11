@@ -25,7 +25,7 @@ export function App() {
           </ResizablePanel>
           <ResizablePanel minSize={540}>
             <Resizable vertical label="Resize Total and Projects">
-              <ResizablePanel size={228} minSize={136}>
+              <ResizablePanel size={252} minSize={160}>
                 <Totals store={store} />
               </ResizablePanel>
               <ResizablePanel minSize={160}>

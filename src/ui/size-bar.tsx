@@ -42,7 +42,7 @@ export function SizeBar(props: {
   };
   const lit = (index: number) => isLit(parts(), index, hovered() ?? props.highlight, props.track);
   return (
-    <View class={`w-full ${props.large ? "h-6" : "h-1"} ${props.track ? BASE : ""}`}>
+    <View class={`w-full ${props.large ? "h-12" : "h-1"} ${props.track ? BASE : ""}`}>
       <View class="h-full flex-row gap-0.5" style={{ width: percent(sum(), props.scale ?? sum()) }}>
         <Each of={parts()} key="index">
           {(part) => (
