@@ -5,7 +5,7 @@ import { Icon } from "./icon";
 import { rowClass } from "./list-row";
 
 const BOX =
-  "size-4 shrink-0 items-center justify-center rounded-sm border border-input bg-background transition-colors " +
+  "size-3.5 shrink-0 items-center justify-center rounded-sm border border-input bg-background transition-colors " +
   "checked:border-primary checked:bg-primary";
 
 /**

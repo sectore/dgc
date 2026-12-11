@@ -28,7 +28,7 @@ export type IconName = keyof typeof ICONS;
 export type Tint = Parameters<typeof token>[0];
 
 /**
- * An icon in a theme color, 16 pt, or 12 pt with `small` (inside a 16 pt box). `tintClass` takes
+ * An icon in a theme color, 16 pt, or 12 pt with `small` (inside a 14 pt box). `tintClass` takes
  * `tint-*` classes instead of `tint`, for colors that follow a state (e.g. `group-hover:tint-foreground`).
  */
 export function Icon(props: { name: IconName; small?: boolean; tint?: Tint; tintClass?: string }) {

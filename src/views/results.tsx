@@ -78,7 +78,7 @@ export function Projects(props: { store: Store }) {
       }
     >
       <View class="flex-row items-center gap-3 px-2">
-        <View class="w-4" />
+        <View class="w-3.5" />
         <Header class="flex-1">Project</Header>
         <Header class="w-20">Kind</Header>
         <Header class="w-24">Created</Header>
