@@ -12,9 +12,10 @@ import { headline, isToggle, projectsTitle } from "./results.utils";
  */
 export function Totals(props: { store: Store }) {
   const s = props.store;
-  const hovered = signal<number | null>(null);
-  const title = () => headline(s.totals(), s.filter(), hovered());
+  const title = () => headline(s.totals(), s.filter());
   const press = (id: KindId, modifiers: Modifiers) => s.pressKind(id, isToggle(modifiers, platform.os));
+  /** The index of the bar segment under the mouse: its row is highlighted too. */
+  const hovered = signal<number | null>(null);
   return (
     <Section class="flex-1">
       <View class="gap-2 px-2">
@@ -36,8 +37,12 @@ export function Totals(props: { store: Store }) {
           <TotalRow name="Total" count={s.all().count} bytes={s.all().bytes} />
         </PressRow>
         <Each of={s.totals()} key={(t) => t.kind.id}>
-          {(t) => (
-            <PressRow selected={s.filter().has(t().kind.id)} onPress={(e) => press(t().kind.id, e.modifiers)}>
+          {(t, index) => (
+            <PressRow
+              selected={s.filter().has(t().kind.id)}
+              highlighted={hovered() === index()}
+              onPress={(e) => press(t().kind.id, e.modifiers)}
+            >
               <TotalRow name={t().kind.name} count={t().count} bytes={t().bytes} />
             </PressRow>
           )}

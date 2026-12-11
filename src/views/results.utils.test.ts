@@ -7,13 +7,9 @@ const only = (...ids: KindId[]) => new Set<KindId>(ids);
 
 // Bytes: rust 4, node 4, nix-roots 9.
 test("headline shows Total, one kind or several", () => {
-  expect(headline(totals, only(), null)).toEqual({ bytes: 17, label: "Total" });
-  expect(headline(totals, only("rust"), null)).toEqual({ bytes: 4, label: "Rust" });
-  expect(headline(totals, only("rust", "nix-roots"), null)).toEqual({ bytes: 13, label: "2 kinds" });
-});
-
-test("headline prefers the kind under the mouse", () => {
-  expect(headline(totals, only("rust", "node"), 2)).toEqual({ bytes: 9, label: "Nix roots" });
+  expect(headline(totals, only())).toEqual({ bytes: 17, label: "Total" });
+  expect(headline(totals, only("rust"))).toEqual({ bytes: 4, label: "Rust" });
+  expect(headline(totals, only("rust", "nix-roots"))).toEqual({ bytes: 13, label: "2 kinds" });
 });
 
 test("isToggle takes Cmd on macOS, else Ctrl", () => {
