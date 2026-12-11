@@ -1,4 +1,5 @@
-import { computed, signal } from "nsh";
+import { computed, setColorScheme, signal } from "nsh";
+import type { Appearance } from "./menu";
 import { formatBytes, formatShare } from "./utils/format";
 import type { BarPart } from "./ui";
 import { KINDS, type Kind, type KindId, type Project, projectKey, SAMPLE_FOLDERS, SAMPLE_LAST_SCAN, SAMPLE_PROJECTS } from "./model";
@@ -20,6 +21,8 @@ export function createStore() {
   const kinds = signal(new Set<KindId>(KINDS.filter((k) => k.enabled).map((k) => k.id)));
   const filter = signal<KindId | null>(null);
   const selection = signal(new Set<string>());
+  /** Step 2 saves it. */
+  const appearance = signal<Appearance>("system");
 
   const activeKinds = computed(() => KINDS.filter((k) => kinds().has(k.id)));
 
@@ -96,6 +99,12 @@ export function createStore() {
     folderPercent,
     folderShare,
     lastScan: SAMPLE_LAST_SCAN,
+    appearance,
+
+    setAppearance(a: Appearance) {
+      appearance.set(a);
+      setColorScheme(a);
+    },
 
     setFolderSelected(path: string, selected: boolean) {
       folders.update((list) => list.map((f) => (f.path === path ? { ...f, selected } : f)));

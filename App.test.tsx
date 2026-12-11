@@ -41,3 +41,20 @@ test("Clean counts only selected projects in the list", async () => {
   await app.press("label:Show Rust");
   expect(clean()).toEqual(["CLEAN 21.7 GB"]);
 });
+
+test("the menu switches the appearance and checks the choice", async () => {
+  const app = await openApp();
+  await app.press("label:Main Menu");
+  const checked = () => app.menu()?.filter((e) => e.checked).map((e) => e.label);
+  expect(app.menu()?.map((e) => e.label)).toEqual(["Appearance", "System", "Light", "Dark"]);
+  expect(app.menu()?.[0].disabled).toBe(true);
+  expect(checked()).toEqual(["System"]);
+  await app.chooseMenuItem("Dark");
+  await app.press("label:Main Menu");
+  expect(checked()).toEqual(["Dark"]);
+});
+
+test("macOS has no menu button: the menu bar holds the menu", async () => {
+  const app = await open("./App.tsx", { platform: "macos", width: 1100, height: 760 });
+  await expect(app.press("label:Main Menu")).rejects.toMatchObject({ code: "ERR_NSH_TEST_NOT_FOUND" });
+});

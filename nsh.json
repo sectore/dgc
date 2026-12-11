@@ -4,6 +4,12 @@
   "version": "0.1.0",
   "build": 1,
   "theme": "theme.json",
+  "window": {
+    "title": "devgc",
+    "defaultSize": { "width": 1100, "height": 760 },
+    "minSize": { "width": 820, "height": 520 },
+    "titleBar": { "style": "hidden", "height": 40 }
+  },
   "dependencies": {
     "devgc-native": {
       "path": "ext/devgc-native"

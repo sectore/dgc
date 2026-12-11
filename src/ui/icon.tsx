@@ -2,6 +2,7 @@ import { Image, token } from "nsh";
 import arrowsClockwise from "./icons/arrows-clockwise.svg";
 import checkBold from "./icons/check-bold.svg";
 import githubLogo from "./icons/github-logo.svg";
+import list from "./icons/list.svg";
 import plus from "./icons/plus.svg";
 import warning from "./icons/warning.svg";
 import x from "./icons/x.svg";
@@ -11,6 +12,7 @@ const ICONS = {
   "arrows-clockwise": arrowsClockwise,
   "check-bold": checkBold,
   "github-logo": githubLogo,
+  list,
   plus,
   warning,
   x,
