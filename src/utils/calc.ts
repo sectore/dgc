@@ -4,6 +4,11 @@ import { type Kind, type KindId, KINDS, type Project, projectKey, type ScanFolde
 import type { BarPart } from "../ui/size-bar.utils";
 import { sumBytes } from "./bytes";
 
+/** The kinds the list is filtered to; empty: no filter (Total). */
+export type KindFilter = ReadonlySet<KindId>;
+
+const passes = (filter: KindFilter, id: KindId) => filter.size === 0 || filter.has(id);
+
 /** Totals of one kind over the results. */
 export interface KindTotal {
   kind: Kind;
@@ -27,13 +32,13 @@ export function scanResults(projects: Project[], folders: ScanFolder[], kinds: R
   return projects.filter((p) => paths.has(p.folder) && kinds.has(p.kind));
 }
 
-/** The project list: results of the filtered kind (`null`: all), largest first. */
-export function listRows(results: Project[], filter: KindId | null): Project[] {
-  return results.filter((p) => filter === null || p.kind === filter).sort((a, b) => b.bytes - a.bytes);
+/** The project list: results of the filtered kinds, largest first. */
+export function listRows(results: Project[], filter: KindFilter): Project[] {
+  return results.filter((p) => passes(filter, p.kind)).sort((a, b) => b.bytes - a.bytes);
 }
 
 /** One total per kind, in the order of `kinds`. */
-export function kindTotals(results: Project[], kinds: Kind[], filter: KindId | null, selection: ReadonlySet<string>): KindTotal[] {
+export function kindTotals(results: Project[], kinds: Kind[], filter: KindFilter, selection: ReadonlySet<string>): KindTotal[] {
   const selected = selectedRows(listRows(results, filter), selection);
   return kinds.map((kind) => {
     const list = results.filter((p) => p.kind === kind.id);
@@ -65,15 +70,24 @@ export function folderParts(results: Project[], folder: string, kinds: Kind[], s
 
 export const kindName = (id: KindId) => KINDS.find((k) => k.id === id)?.name ?? id;
 
-/** The kinds folder bars show: the filtered kind, else all of `kinds`. */
-export const shownKinds = (kinds: Kind[], filter: KindId | null) =>
-  kinds.filter((k) => filter === null || k.id === filter);
+/** The kinds folder bars show: the filtered ones, else all of `kinds`. */
+export const shownKinds = (kinds: Kind[], filter: KindFilter) => kinds.filter((k) => passes(filter, k.id));
 
-/** What the folder bars are a share of: the filtered kind's name, else "total". */
-export const scaleName = (filter: KindId | null) => (filter === null ? "total" : kindName(filter));
+/** What the folder bars are a share of: "total", the filtered kind's name or "in 2 kinds". */
+export function scaleName(filter: KindFilter): string {
+  const [first] = filter;
+  if (first === undefined) return "total";
+  return filter.size === 1 ? kindName(first) : `in ${filter.size} kinds`;
+}
 
-/** The filter after a kind is switched: a filter on a deselected kind ends. */
-export const filterAfter = (filter: KindId | null, id: KindId, on: boolean) => (!on && filter === id ? null : filter);
+/** The filter after a press on a kind (`null`: Total). A plain press selects only that kind; `toggle` adds or removes it. */
+export function filterOnPress(filter: KindFilter, id: KindId | null, toggle: boolean): KindFilter {
+  if (id === null) return new Set();
+  return toggle ? withMember(filter, id, !filter.has(id)) : new Set([id]);
+}
+
+/** The filter after a kind is switched: a deselected kind leaves it. */
+export const filterAfter = (filter: KindFilter, id: KindId, on: boolean) => (on ? filter : withMember(filter, id, false));
 
 /** A copy of `set`, with or without `item`. */
 export function withMember<T>(set: ReadonlySet<T>, item: T, on: boolean): Set<T> {

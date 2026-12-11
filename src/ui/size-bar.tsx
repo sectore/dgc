@@ -1,4 +1,4 @@
-import { signal, View } from "nsh";
+import { type Modifiers, signal, View } from "nsh";
 import { sumBytes } from "../utils/bytes";
 import { type BarPart, isLit, percent, segments } from "./size-bar.utils";
 
@@ -13,14 +13,14 @@ const SELECTED = "bg-muted-foreground";
  * to the sum). `selected` bytes are always the dark gray.
  *
  * Without `track` (the top bar): all segments are the middle gray. With a
- * segment under the mouse, else one at index `highlight`, only that one is; the
+ * segment under the mouse, else some at the indices `highlight`, only those are; the
  * others are the light base gray. With
  * `track` (a folder bar, a meter): the full width is the base gray (100%) and
  * all segments are the middle gray.
  *
  * `large` is the top bar, else a thin bar. `onHover` reports the index (in
  * `parts`) of the segment under the mouse, `null` when it leaves. With
- * `onSelect`, a press on a segment reports its index; `segmentLabel` names it.
+ * `onSelect`, a press on a segment reports its index and modifier keys; `segmentLabel` names it.
  * This is a mouse shortcut: give the keyboard another way to the same choice.
  */
 export function SizeBar(props: {
@@ -28,9 +28,9 @@ export function SizeBar(props: {
   scale?: number;
   large?: boolean;
   track?: boolean;
-  highlight?: number;
+  highlight?: number[];
   onHover?: (index: number | null) => void;
-  onSelect?: (index: number) => void;
+  onSelect?: (index: number, modifiers: Modifiers) => void;
   segmentLabel?: (index: number) => string;
 }) {
   const parts = () => segments(props.parts);
@@ -40,7 +40,10 @@ export function SizeBar(props: {
     hovered.set(index);
     props.onHover?.(index);
   };
-  const lit = (index: number) => isLit(parts(), index, hovered() ?? props.highlight, props.track);
+  const lit = (index: number) => {
+    const under = hovered();
+    return isLit(parts(), index, under === null ? (props.highlight ?? []) : [under], props.track);
+  };
   return (
     <View class={`w-full ${props.large ? "h-12" : "h-1"} ${props.track ? BASE : ""}`}>
       <View class="h-full flex-row gap-0.5" style={{ width: percent(sum(), props.scale ?? sum()) }}>
@@ -51,7 +54,7 @@ export function SizeBar(props: {
               style={{ flexGrow: part().bytes, flexBasis: 0 }}
               onMouseEnter={() => hover(part().index)}
               onMouseLeave={() => hover(null)}
-              onPress={props.onSelect && (() => props.onSelect?.(part().index))}
+              onPress={props.onSelect && ((e) => props.onSelect?.(part().index, e.modifiers))}
               accessibilityLabel={props.segmentLabel?.(part().index)}
             >
               <If when={(part().selected ?? 0) > 0}>

@@ -14,6 +14,6 @@ export const percent = (part: number, whole: number): Percent => `${whole > 0 ? 
 /** The parts with a segment, each with its index in `parts`. */
 export const segments = (parts: BarPart[]) => parts.map((p, index) => ({ ...p, index })).filter((p) => p.bytes > 0);
 
-/** Is a segment the middle gray? All are in a `track`, or if the `active` index has no segment. */
-export const isLit = (shown: { index: number }[], index: number, active: number | undefined, track?: boolean) =>
-  track === true || index === active || !shown.some((p) => p.index === active);
+/** Is a segment the middle gray? All are in a `track`, or if no `active` index has a segment. */
+export const isLit = (shown: { index: number }[], index: number, active: number[], track?: boolean) =>
+  track === true || active.includes(index) || !shown.some((p) => active.includes(p.index));

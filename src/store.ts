@@ -4,8 +4,10 @@ import { formatShare, shareText } from "./utils/format";
 import {
   countProjects,
   filterAfter,
+  filterOnPress,
   folderParts as partsOf,
   grandTotal,
+  type KindFilter,
   kindTotals,
   listRows,
   rowsOfKinds,
@@ -28,7 +30,7 @@ export function createStore() {
   const kindList = signal(KINDS);
   /** The selected kinds. */
   const kinds = signal(new Set<KindId>(KINDS.filter((k) => k.enabled).map((k) => k.id)));
-  const filter = signal<KindId | null>(null);
+  const filter = signal<KindFilter>(new Set());
   const selection = signal(new Set<string>());
   /** Step 2 saves it. */
   const appearance = signal<Appearance>("system");
@@ -50,7 +52,7 @@ export function createStore() {
     selected: countProjects(selectedRows(visible(), selection())),
   }));
 
-  /** The kinds folder bars show: the filtered kind, else all selected kinds. */
+  /** The kinds folder bars show: the filtered ones, else all selected kinds. */
   const barKinds = computed(() => shownKinds(activeKinds(), filter()));
 
   /** Bar parts of one scan folder, one per kind of `barKinds`. */
@@ -90,6 +92,9 @@ export function createStore() {
       setColorScheme(a);
     },
 
+    pressKind(id: KindId | null, toggle: boolean) {
+      filter.update((f) => filterOnPress(f, id, toggle));
+    },
     setFolderSelected(path: string, selected: boolean) {
       folders.update((list) => withFolderSelected(list, path, selected));
     },

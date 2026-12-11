@@ -1,13 +1,25 @@
 import { expect, test } from "nsh/test";
-import { KINDS } from "../model";
-import { headlineTotal, projectsTitle } from "./results.utils";
+import { type KindId, KINDS } from "../model";
+import { headline, isToggle, projectsTitle } from "./results.utils";
 
-const totals = KINDS.map((kind) => ({ kind, bytes: 0, selected: 0, count: 0 }));
+const totals = KINDS.map((kind) => ({ kind, bytes: kind.id.length, selected: 0, count: 0 }));
+const only = (...ids: KindId[]) => new Set<KindId>(ids);
 
-test("headlineTotal prefers the kind under the mouse to the filtered one", () => {
-  expect(headlineTotal(totals, null, null)).toBe(undefined);
-  expect(headlineTotal(totals, "node", null)?.kind.id).toBe("node");
-  expect(headlineTotal(totals, "node", 0)?.kind.id).toBe("rust");
+// Bytes: rust 4, node 4, nix-roots 9.
+test("headline shows Total, one kind or several", () => {
+  expect(headline(totals, only(), null)).toEqual({ bytes: 17, label: "Total" });
+  expect(headline(totals, only("rust"), null)).toEqual({ bytes: 4, label: "Rust" });
+  expect(headline(totals, only("rust", "nix-roots"), null)).toEqual({ bytes: 13, label: "2 kinds" });
+});
+
+test("headline prefers the kind under the mouse", () => {
+  expect(headline(totals, only("rust", "node"), 2)).toEqual({ bytes: 9, label: "Nix roots" });
+});
+
+test("isToggle takes Cmd on macOS, else Ctrl", () => {
+  const keys = { control: true, platform: false, alt: false, shift: false, altGraph: false };
+  expect(isToggle(keys, "linux")).toBe(true);
+  expect(isToggle(keys, "macos")).toBe(false);
 });
 
 test("projectsTitle shows the selection only if there is one", () => {

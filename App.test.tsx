@@ -33,6 +33,17 @@ test("a press on a bar segment filters the list", async () => {
   expect(app.texts()).not.toContain("docs-site");
 });
 
+test("Ctrl+press adds a kind to the filter", async () => {
+  const app = await openApp();
+  await app.press("label:Show Rust");
+  await app.keyboard.down("ctrl");
+  await app.press("label:Show Node");
+  await app.keyboard.up("ctrl");
+  expect(app.texts()).toContain("chat-server");
+  expect(app.texts()).toContain("docs-site");
+  expect(app.texts()).toContain("2 KINDS");
+});
+
 test("the menu switches the appearance and checks the choice", async () => {
   const app = await openApp();
   await app.press("label:Main Menu");

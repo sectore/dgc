@@ -2,6 +2,7 @@ import { expect, test } from "nsh/test";
 import {
   countProjects,
   filterAfter,
+  filterOnPress,
   folderParts,
   grandTotal,
   kindName,
@@ -37,6 +38,8 @@ const rows = [appRust, appNode, lib, site];
 
 const folder = (path: string, selected: boolean): ScanFolder => ({ path, selected, home: false, missing: false });
 const kinds = KINDS.filter((k) => k.id !== "nix-roots");
+const none = new Set<KindId>();
+const only = (...ids: KindId[]) => new Set<KindId>(ids);
 const selection = new Set([projectKey(appRust), projectKey(site)]);
 
 test("scanResults keeps selected folders and kinds only", () => {
@@ -46,8 +49,9 @@ test("scanResults keeps selected folders and kinds only", () => {
 });
 
 test("listRows filters by kind and sorts largest first", () => {
-  expect(listRows(rows, null)).toEqual([site, appNode, lib, appRust]);
-  expect(listRows(rows, "rust")).toEqual([lib, appRust]);
+  expect(listRows(rows, none)).toEqual([site, appNode, lib, appRust]);
+  expect(listRows(rows, only("rust"))).toEqual([lib, appRust]);
+  expect(listRows(rows, only("rust", "node"))).toEqual([site, appNode, lib, appRust]);
   expect(rows).toEqual([appRust, appNode, lib, site]);
 });
 
@@ -57,7 +61,7 @@ test("countProjects counts folders, not rows", () => {
 });
 
 test("kindTotals sums bytes, rows and selected bytes per kind", () => {
-  const totals = kindTotals(rows, kinds, null, selection);
+  const totals = kindTotals(rows, kinds, none, selection);
   expect(totals.map((t) => [t.kind.id, t.bytes, t.count, t.selected])).toEqual([
     ["rust", 30, 2, 10],
     ["node", 70, 2, 40],
@@ -65,13 +69,13 @@ test("kindTotals sums bytes, rows and selected bytes per kind", () => {
 });
 
 test("kindTotals does not count selected rows that the filter hides", () => {
-  const totals = kindTotals(rows, kinds, "rust", selection);
+  const totals = kindTotals(rows, kinds, only("rust"), selection);
   expect(totals.map((t) => t.selected)).toEqual([10, 0]);
   expect(totals.map((t) => t.bytes)).toEqual([30, 70]);
 });
 
 test("grandTotal counts projects once and sums the kinds", () => {
-  const total = grandTotal(rows, kindTotals(rows, kinds, null, selection));
+  const total = grandTotal(rows, kindTotals(rows, kinds, none, selection));
   expect(total).toEqual({ bytes: 100, count: 3, selected: 50 });
 });
 
@@ -91,17 +95,33 @@ test("rowsOfKinds gives the rows for the folder bar scale", () => {
   expect(sumBytes(rowsOfKinds(rows, kinds.slice(0, 1)))).toBe(30);
 });
 
-test("shownKinds and scaleName follow the filter", () => {
-  expect(shownKinds(kinds, null)).toEqual(kinds);
-  expect(shownKinds(kinds, "node").map((k) => k.id)).toEqual(["node"]);
-  expect(scaleName(null)).toBe("total");
-  expect(scaleName("nix-roots")).toBe(kindName("nix-roots"));
+test("shownKinds follows the filter", () => {
+  expect(shownKinds(kinds, none)).toEqual(kinds);
+  expect(shownKinds(kinds, only("node")).map((k) => k.id)).toEqual(["node"]);
 });
 
-test("filterAfter ends a filter on a deselected kind only", () => {
-  expect(filterAfter("rust", "rust", false)).toBe(null);
-  expect(filterAfter("rust", "node", false)).toBe("rust");
-  expect(filterAfter(null, "rust", true)).toBe(null);
+test("scaleName names the total, one kind or their number", () => {
+  expect(scaleName(none)).toBe("total");
+  expect(scaleName(only("nix-roots"))).toBe(kindName("nix-roots"));
+  expect(scaleName(only("rust", "node"))).toBe("in 2 kinds");
+});
+
+test("filterOnPress selects one kind, or Total", () => {
+  expect([...filterOnPress(only("rust", "node"), "node", false)]).toEqual(["node"]);
+  expect([...filterOnPress(only("rust"), null, false)]).toEqual([]);
+  expect([...filterOnPress(only("rust"), null, true)]).toEqual([]);
+});
+
+test("filterOnPress with toggle adds and removes kinds, down to Total", () => {
+  expect([...filterOnPress(only("rust"), "node", true)]).toEqual(["rust", "node"]);
+  expect([...filterOnPress(only("rust", "node"), "rust", true)]).toEqual(["node"]);
+  expect([...filterOnPress(only("rust"), "rust", true)]).toEqual([]);
+});
+
+test("filterAfter drops a deselected kind only", () => {
+  expect([...filterAfter(only("rust", "node"), "rust", false)]).toEqual(["node"]);
+  expect([...filterAfter(only("rust"), "node", false)]).toEqual(["rust"]);
+  expect([...filterAfter(none, "rust", true)]).toEqual([]);
 });
 
 test("withMember copies the set", () => {
