@@ -15,6 +15,9 @@ export interface KindTotal {
 
 const sum = (list: Project[]) => list.reduce((n, p) => n + p.bytes, 0);
 
+/** A project is a folder: its rows of several kinds count once. */
+const countProjects = (list: Project[]) => new Set(list.map((p) => p.path)).size;
+
 /** The app's state. Step 1: in memory, from sample data. */
 export function createStore() {
   const folders = signal(SAMPLE_FOLDERS);
@@ -53,12 +56,15 @@ export function createStore() {
 
   const all = computed(() => ({
     bytes: totals().reduce((n, t) => n + t.bytes, 0),
-    count: new Set(results().map((p) => p.path)).size,
+    count: countProjects(results()),
     selected: totals().reduce((n, t) => n + t.selected, 0),
   }));
 
-  /** Selected rows of the project list. */
-  const selectedVisible = computed(() => visible().filter((p) => selection().has(projectKey(p))).length);
+  /** Projects in the list, and those with a selected row. */
+  const listed = computed(() => ({
+    count: countProjects(visible()),
+    selected: countProjects(visible().filter((p) => selection().has(projectKey(p)))),
+  }));
 
   /** The kinds folder bars show: the filtered kind, else all selected kinds. */
   const barKinds = computed(() => activeKinds().filter((k) => filter() === null || k.id === filter()));
@@ -91,7 +97,7 @@ export function createStore() {
     selection,
     activeKinds,
     visible,
-    selectedVisible,
+    listed,
     totals,
     all,
     folderParts,

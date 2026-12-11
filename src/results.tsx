@@ -56,7 +56,7 @@ function TotalRow(props: { name: string; count: number; bytes: number }) {
   );
 }
 
-/** "9 projects", or with a selection "1 of 9 projects". */
+/** "7 projects", or with a selection "1 of 7 projects". */
 const projectsTitle = (selected: number, shown: number) =>
   selected > 0 ? `${selected} of ${projectCount(shown)}` : projectCount(shown);
 
@@ -68,7 +68,7 @@ export function Projects(props: { store: Store }) {
   const s = props.store;
   return (
     <Section
-      title={projectsTitle(s.selectedVisible(), s.visible().length)}
+      title={projectsTitle(s.listed().selected, s.listed().count)}
       large
       class="flex-1 pb-0"
       action={

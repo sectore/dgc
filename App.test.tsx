@@ -20,7 +20,15 @@ test("Clean shows only with a selection, with its size", async () => {
   await app.press("label:Select billing (Rust)");
   const texts = app.texts();
   expect(texts).toContain("CLEAN 21.7 GB");
-  expect(texts).toContain("1 OF 9 PROJECTS");
+  expect(texts).toContain("1 OF 7 PROJECTS");
+});
+
+test("a project with rows of two kinds counts once", async () => {
+  const app = await openApp();
+  expect(app.texts()).toContain("7 PROJECTS");
+  await app.press("label:Select billing (Rust)");
+  await app.press("label:Select billing (Node)");
+  expect(app.texts()).toContain("1 OF 7 PROJECTS");
 });
 
 test("a press on a bar segment selects its kind", async () => {
