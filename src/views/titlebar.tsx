@@ -2,9 +2,10 @@ import { signal, Text, View } from "nsh";
 // The one feature on `nsh/base` directly: the bar is used once, a `ui/` wrapper would add nothing.
 import { TitleBar as BaseTitleBar } from "nsh/base";
 import { Menu } from "nsh/desktop";
-import { popupMenu } from "./menu";
-import type { Store } from "./store";
-import { barShadow, Button } from "./ui";
+import { popupMenu } from "../menu";
+import type { Store } from "../store";
+import { Button } from "../ui";
+import { barShadow } from "../utils/shadow";
 
 /**
  * Our own title bar (with `titleBar: { style: "hidden" }`): the app name and, with `menu`, the `☰` button for the

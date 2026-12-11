@@ -1,7 +1,6 @@
 import { Text, View } from "nsh";
-import type { Store } from "./store";
-import { KINDS } from "./model";
-import { Button, Checkbox, hint, Icon, ListRow, Resizable, ResizablePanel, Section, SizeBar } from "./ui";
+import type { Store } from "../store";
+import { Button, Checkbox, hint, Icon, ListRow, Resizable, ResizablePanel, Section, SizeBar } from "../ui";
 
 /** Folders above Kinds; the user drags the line between them. Each list scrolls below its header. */
 export function Sidebar(props: { store: Store }) {
@@ -10,6 +9,7 @@ export function Sidebar(props: { store: Store }) {
       <ResizablePanel minSize={120}>
         <Section
           title="Folders"
+          icon="folder"
           action={<Button icon="plus" size="icon" variant="ghost" accessibilityLabel="Add folder" tooltip="Add folder" onPress={() => {}} />}
           class="flex-1"
           scroll
@@ -18,7 +18,13 @@ export function Sidebar(props: { store: Store }) {
         </Section>
       </ResizablePanel>
       <ResizablePanel size={250} minSize={100}>
-        <Section title="Kinds" class="flex-1" scroll>
+        <Section
+          title="Kinds"
+          icon="stack"
+          action={<Button icon="plus" size="icon" variant="ghost" accessibilityLabel="Add kind" tooltip="Add kind" onPress={() => {}} />}
+          class="flex-1"
+          scroll
+        >
           <KindList store={props.store} />
         </Section>
       </ResizablePanel>
@@ -95,14 +101,27 @@ function FolderList(props: { store: Store }) {
   );
 }
 
-/** One checkbox per kind. */
+/** Scan kinds: add (does nothing yet), select, remove. */
 function KindList(props: { store: Store }) {
   const s = props.store;
   return (
-    <View class="gap-2 px-2 pb-1">
-      <Each of={KINDS}>
-        {(kind) => (
-          <Checkbox checked={s.kinds().has(kind().id)} label={kind().name} onChange={(on) => s.setKind(kind().id, on)} />
+    <View>
+      <Each of={s.kindList()} key={(k) => k.id}>
+        {(kind, index) => (
+          <ListRow first={index() === 0}>
+            <View class="min-w-0 flex-1">
+              <Checkbox checked={s.kinds().has(kind().id)} label={kind().name} onChange={(on) => s.setKind(kind().id, on)} />
+            </View>
+            <Button
+              icon="x"
+              size="icon"
+              variant="ghost"
+              accessibilityLabel={`Remove ${kind().name}`}
+              tooltip="Remove from list"
+              class="-my-1.5 -mr-2"
+              onPress={() => s.removeKind(kind().id)}
+            />
+          </ListRow>
         )}
       </Each>
     </View>

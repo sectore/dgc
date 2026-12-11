@@ -1,6 +1,7 @@
 import { appInfo, View } from "nsh";
-import type { Store } from "./store";
-import { barShadow, Link, TextButton } from "./ui";
+import type { Store } from "../store";
+import { Link, TextButton } from "../ui";
+import { barShadow } from "../utils/shadow";
 
 const REPOSITORY = "https://github.com/sectore/devgc";
 

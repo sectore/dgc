@@ -1,9 +1,11 @@
 import { Image, token } from "nsh";
 import arrowsClockwise from "./icons/arrows-clockwise.svg";
 import checkBold from "./icons/check-bold.svg";
+import folder from "./icons/folder.svg";
 import githubLogo from "./icons/github-logo.svg";
 import list from "./icons/list.svg";
 import plus from "./icons/plus.svg";
+import stack from "./icons/stack.svg";
 import warning from "./icons/warning.svg";
 import x from "./icons/x.svg";
 
@@ -11,9 +13,11 @@ import x from "./icons/x.svg";
 const ICONS = {
   "arrows-clockwise": arrowsClockwise,
   "check-bold": checkBold,
+  folder,
   "github-logo": githubLogo,
   list,
   plus,
+  stack,
   warning,
   x,
 };
@@ -24,7 +28,7 @@ export type IconName = keyof typeof ICONS;
 export type Tint = Parameters<typeof token>[0];
 
 /**
- * An icon in a theme color, 16 pt, or 12 pt with `small` (inside a 16 pt box). `tintClass` takes
+ * An icon in a theme color, 16 pt, or 12 pt with `small` (inside a 14 pt box). `tintClass` takes
  * `tint-*` classes instead of `tint`, for colors that follow a state (e.g. `group-hover:tint-foreground`).
  */
 export function Icon(props: { name: IconName; small?: boolean; tint?: Tint; tintClass?: string }) {

@@ -1,42 +1,48 @@
-import { Scroll, signal, Text, View } from "nsh";
-import { formatBytes, projectCount } from "./utils/format";
-import { KINDS, projectKey } from "./model";
-import type { Store } from "./store";
-import { Button, CheckRow, PressRow, Section, SizeBar } from "./ui";
+import { type Modifiers, platform, Scroll, signal, Text, View } from "nsh";
+import { kindName } from "../utils/calc";
+import { formatBytes, projectCount } from "../utils/format";
+import { type KindId, projectKey } from "../model";
+import type { Store } from "../store";
+import { Button, CheckRow, PressRow, Section, SizeBar } from "../ui";
+import { headline, isToggle, projectsTitle } from "./results.utils";
 
 /**
- * The headline ("Total", or the kind under the mouse or the filtered kind), the bar,
- * then one filter row per selected kind (these scroll).
+ * The headline (size and what it is of), the bar, then one filter row per selected kind (these scroll).
+ * Ctrl+press (Cmd on macOS) on a row or a segment filters to several kinds.
  */
 export function Totals(props: { store: Store }) {
   const s = props.store;
+  const title = () => headline(s.totals(), s.filter());
+  const press = (id: KindId, modifiers: Modifiers) => s.pressKind(id, isToggle(modifiers, platform.os));
+  /** The index of the bar segment under the mouse: its row is highlighted too. */
   const hovered = signal<number | null>(null);
-  const headline = () => {
-    const f = s.filter();
-    const i = hovered() ?? (f === null ? null : s.totals().findIndex((t) => t.kind.id === f));
-    const t = i === null ? undefined : s.totals()[i];
-    return t ? `${t.kind.name} ${formatBytes(t.bytes)}` : `Total ${formatBytes(s.all().bytes)}`;
-  };
   return (
     <Section class="flex-1">
       <View class="gap-2 px-2">
-        <Text class="text-2xl font-semibold uppercase text-foreground">{headline()}</Text>
+        <View class="flex-row items-baseline gap-2">
+          <Text class="text-2xl font-semibold uppercase text-foreground">{formatBytes(title().bytes)}</Text>
+          <Text class="text-sm font-bold uppercase text-muted-foreground">{title().label}</Text>
+        </View>
         <SizeBar
           large
           parts={s.totals().map((t) => ({ bytes: t.bytes, selected: t.selected }))}
-          highlight={s.totals().findIndex((t) => t.kind.id === s.filter())}
+          highlight={s.totals().flatMap((t, i) => (s.filter().has(t.kind.id) ? [i] : []))}
           onHover={(i) => hovered.set(i)}
-          onSelect={(i) => s.filter.set(s.totals()[i]?.kind.id ?? null)}
+          onSelect={(i, modifiers) => press(s.totals()[i].kind.id, modifiers)}
           segmentLabel={(i) => `Show ${s.totals()[i]?.kind.name}`}
         />
       </View>
       <Scroll class="mx-2 flex-1">
-        <PressRow selected={s.filter() === null} onPress={() => s.filter.set(null)}>
+        <PressRow selected={s.filter().size === 0} onPress={() => s.pressKind(null, false)}>
           <TotalRow name="Total" count={s.all().count} bytes={s.all().bytes} />
         </PressRow>
         <Each of={s.totals()} key={(t) => t.kind.id}>
-          {(t) => (
-            <PressRow selected={s.filter() === t().kind.id} onPress={() => s.filter.set(t().kind.id)}>
+          {(t, index) => (
+            <PressRow
+              selected={s.filter().has(t().kind.id)}
+              highlighted={hovered() === index()}
+              onPress={(e) => press(t().kind.id, e.modifiers)}
+            >
               <TotalRow name={t().kind.name} count={t().count} bytes={t().bytes} />
             </PressRow>
           )}
@@ -56,19 +62,13 @@ function TotalRow(props: { name: string; count: number; bytes: number }) {
   );
 }
 
-/** "9 projects", or with a selection "1 of 9 projects". */
-const projectsTitle = (selected: number, shown: number) =>
-  selected > 0 ? `${selected} of ${projectCount(shown)}` : projectCount(shown);
-
-const kindName = (id: string) => KINDS.find((k) => k.id === id)?.name ?? id;
-
 /** One row per project and kind, largest first. A press anywhere on a row (de)selects it.
  * With a selection, the title row has Clean (step 5: does nothing yet). */
 export function Projects(props: { store: Store }) {
   const s = props.store;
   return (
     <Section
-      title={projectsTitle(s.selectedVisible(), s.visible().length)}
+      title={projectsTitle(s.listed().selected, s.listed().count)}
       large
       class="flex-1 pb-0"
       action={
@@ -78,7 +78,7 @@ export function Projects(props: { store: Store }) {
       }
     >
       <View class="flex-row items-center gap-3 px-2">
-        <View class="w-4" />
+        <View class="w-3.5" />
         <Header class="flex-1">Project</Header>
         <Header class="w-20">Kind</Header>
         <Header class="w-24">Created</Header>
