@@ -28,12 +28,12 @@ export function App() {
       </If>
       <View class="min-h-0 flex-1">
         <Resizable label="Resize the left column">
-          <ResizablePanel size={288} minSize={220} maxSize={480}>
+          <ResizablePanel size={store.sidebarWidth()} minSize={220} maxSize={480} onResize={(e) => store.setSidebarWidth(e.size)}>
             <Sidebar store={store} />
           </ResizablePanel>
           <ResizablePanel minSize={540}>
             <Resizable vertical label="Resize Total and Projects">
-              <ResizablePanel size={252} minSize={160}>
+              <ResizablePanel size={store.totalsHeight()} minSize={160} onResize={(e) => store.setTotalsHeight(e.size)}>
                 <Totals store={store} />
               </ResizablePanel>
               <ResizablePanel minSize={160}>

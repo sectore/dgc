@@ -42,6 +42,9 @@ export function createStore(saved: Settings) {
   const filter = signal<KindFilter>(new Set());
   const selection = signal(new Set<string>());
   const appearance = signal(saved.appearance);
+  const sidebarWidth = signal(saved.sidebarWidth);
+  const kindsHeight = signal(saved.kindsHeight);
+  const totalsHeight = signal(saved.totalsHeight);
 
   const activeKinds = computed(() => kindList().filter((k) => kinds().has(k.id)));
 
@@ -94,13 +97,30 @@ export function createStore(saved: Settings) {
     folderShare,
     lastScan: SAMPLE_LAST_SCAN,
     appearance,
+    sidebarWidth,
+    kindsHeight,
+    totalsHeight,
 
     setAppearance(a: Appearance) {
       appearance.set(a);
     },
+    setSidebarWidth(width: number) {
+      sidebarWidth.set(width);
+    },
+    setKindsHeight(height: number) {
+      kindsHeight.set(height);
+    },
+    setTotalsHeight(height: number) {
+      totalsHeight.set(height);
+    },
     /** What to save on exit. */
     toSettings(): Settings {
-      return { appearance: untracked(appearance) };
+      return untracked(() => ({
+        appearance: appearance(),
+        sidebarWidth: sidebarWidth(),
+        kindsHeight: kindsHeight(),
+        totalsHeight: totalsHeight(),
+      }));
     },
 
     pressKind(id: KindId | null, toggle: boolean) {

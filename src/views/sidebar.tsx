@@ -4,6 +4,7 @@ import { Button, Checkbox, hint, Icon, ListRow, Resizable, ResizablePanel, Secti
 
 /** Folders above Kinds; the user drags the line between them. Each list scrolls below its header. */
 export function Sidebar(props: { store: Store }) {
+  const s = props.store;
   return (
     <Resizable vertical label="Resize Folders and Kinds">
       <ResizablePanel minSize={120}>
@@ -14,10 +15,10 @@ export function Sidebar(props: { store: Store }) {
           class="flex-1"
           scroll
         >
-          <FolderList store={props.store} />
+          <FolderList store={s} />
         </Section>
       </ResizablePanel>
-      <ResizablePanel size={250} minSize={100}>
+      <ResizablePanel size={s.kindsHeight()} minSize={100} onResize={(e) => s.setKindsHeight(e.size)}>
         <Section
           title="Kinds"
           icon="stack"
@@ -25,7 +26,7 @@ export function Sidebar(props: { store: Store }) {
           class="flex-1"
           scroll
         >
-          <KindList store={props.store} />
+          <KindList store={s} />
         </Section>
       </ResizablePanel>
     </Resizable>
