@@ -1,5 +1,4 @@
-import { computed, setColorScheme, signal } from "nsh";
-import type { Appearance } from "./menu";
+import { computed, signal, untracked } from "nsh";
 import { formatShare, shareText } from "./utils/format";
 import {
   countProjects,
@@ -21,10 +20,20 @@ import {
   withoutKind,
 } from "./utils/calc";
 import { sumBytes } from "./utils/bytes";
-import { KINDS, type KindId, type Project, projectKey, SAMPLE_FOLDERS, SAMPLE_LAST_SCAN, SAMPLE_PROJECTS } from "./model";
+import {
+  type Appearance,
+  KINDS,
+  type KindId,
+  type Project,
+  projectKey,
+  SAMPLE_FOLDERS,
+  SAMPLE_LAST_SCAN,
+  SAMPLE_PROJECTS,
+} from "./model";
+import type { Settings } from "./settings";
 
-/** The app's state. Step 1: in memory, from sample data. */
-export function createStore() {
+/** The app's state: starts with the `saved` settings, the rest is sample data. */
+export function createStore(saved: Settings) {
   const folders = signal(SAMPLE_FOLDERS);
   /** The kinds in the sidebar. */
   const kindList = signal(KINDS);
@@ -32,8 +41,10 @@ export function createStore() {
   const kinds = signal(new Set<KindId>(KINDS.filter((k) => k.enabled).map((k) => k.id)));
   const filter = signal<KindFilter>(new Set());
   const selection = signal(new Set<string>());
-  /** Step 2 saves it. */
-  const appearance = signal<Appearance>("system");
+  const appearance = signal(saved.appearance);
+  const sidebarWidth = signal(saved.sidebarWidth);
+  const kindsHeight = signal(saved.kindsHeight);
+  const totalsHeight = signal(saved.totalsHeight);
 
   const activeKinds = computed(() => kindList().filter((k) => kinds().has(k.id)));
 
@@ -86,10 +97,30 @@ export function createStore() {
     folderShare,
     lastScan: SAMPLE_LAST_SCAN,
     appearance,
+    sidebarWidth,
+    kindsHeight,
+    totalsHeight,
 
     setAppearance(a: Appearance) {
       appearance.set(a);
-      setColorScheme(a);
+    },
+    setSidebarWidth(width: number) {
+      sidebarWidth.set(width);
+    },
+    setKindsHeight(height: number) {
+      kindsHeight.set(height);
+    },
+    setTotalsHeight(height: number) {
+      totalsHeight.set(height);
+    },
+    /** What to save on exit. */
+    toSettings(): Settings {
+      return untracked(() => ({
+        appearance: appearance(),
+        sidebarWidth: sidebarWidth(),
+        kindsHeight: kindsHeight(),
+        totalsHeight: totalsHeight(),
+      }));
     },
 
     pressKind(id: KindId | null, toggle: boolean) {

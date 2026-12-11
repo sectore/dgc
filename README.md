@@ -13,6 +13,15 @@ devgc is built and tested on **Linux** first. NSH also targets macOS and Windows
 keeps platform-specific parts small and separate. Ports to other platforms are welcome as
 contributions.
 
+## Settings
+
+devgc saves its settings (appearance, box sizes) when you close it, and the window size while you use it.
+All are in one file:
+
+`~/.local/share/io.github.sectore.devgc/storage.json` (or in `$XDG_DATA_HOME`)
+
+To reset all settings, close devgc and delete this file.
+
 ## Development
 
 Tools come from the Nix flake (`nsh`, Rust, `just`). The C compiler, GTK, WebKitGTK and clang come from

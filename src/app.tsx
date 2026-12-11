@@ -1,6 +1,7 @@
-import { effect, View } from "nsh";
-import { Menu } from "nsh/desktop";
+import { effect, setColorScheme, View } from "nsh";
+import { Application, Menu } from "nsh/desktop";
 import { applicationMenu, menuPlace } from "./menu";
+import { loadSettings, saveSettings } from "./settings";
 import { createStore } from "./store";
 import { Resizable, ResizablePanel } from "./ui";
 import { Footer } from "./views/footer";
@@ -9,9 +10,15 @@ import { Totals } from "./views/results";
 import { Sidebar } from "./views/sidebar";
 import { TitleBar } from "./views/titlebar";
 
+// `mount` waits for this `await`: the first frame has the saved appearance.
+const settings = await loadSettings();
+const store = createStore(settings);
+effect(() => setColorScheme(store.appearance()));
+// At module level: closing the window disposes what `App` owns. Ctrl+C in `nsh run` kills the app: nothing is saved.
+Application.on("quit", () => saveSettings(store.toSettings()));
+
 /** The window's content. Export components only: a hot update then stops here (see `App.tsx`). */
 export function App() {
-  const store = createStore();
   const place = menuPlace();
   if (place === "bar") effect(() => Menu.setApplicationMenu(applicationMenu(store.appearance(), store.setAppearance)));
   return (
@@ -21,12 +28,12 @@ export function App() {
       </If>
       <View class="min-h-0 flex-1">
         <Resizable label="Resize the left column">
-          <ResizablePanel size={288} minSize={220} maxSize={480}>
+          <ResizablePanel size={store.sidebarWidth()} minSize={220} maxSize={480} onResize={(e) => store.setSidebarWidth(e.size)}>
             <Sidebar store={store} />
           </ResizablePanel>
           <ResizablePanel minSize={540}>
             <Resizable vertical label="Resize Total and Projects">
-              <ResizablePanel size={252} minSize={160}>
+              <ResizablePanel size={store.totalsHeight()} minSize={160} onResize={(e) => store.setTotalsHeight(e.size)}>
                 <Totals store={store} />
               </ResizablePanel>
               <ResizablePanel minSize={160}>

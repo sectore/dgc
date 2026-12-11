@@ -1,14 +1,6 @@
 import { platform } from "nsh";
 import { isAvailable, type MenuItem } from "nsh/desktop";
-
-/** The app's appearance: "system" follows the desktop. */
-export type Appearance = "system" | "light" | "dark";
-
-const APPEARANCES: { id: Appearance; label: string }[] = [
-  { id: "system", label: "System" },
-  { id: "light", label: "Light" },
-  { id: "dark", label: "Dark" },
-];
+import { APPEARANCES, type Appearance } from "./model";
 
 /** One checked item per appearance: a check mark on `current`. */
 export function appearanceItems(current: Appearance, choose: (a: Appearance) => void): MenuItem[] {
