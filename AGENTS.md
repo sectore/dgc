@@ -15,3 +15,10 @@ Desktop app to find and clean build output: Rust `target/`, Node `node_modules/`
 - Put a helper that only one `{name}.tsx` uses in `{name}.utils.ts` next to it.
 - Put all other helpers in `src/utils/`.
 - Keep the type of a component's props with that component.
+
+## Commits and pull requests
+
+- Keep commit messages and PR descriptions as short as possible. One line per commit: `type(scope): what`.
+- A PR description is key points as bullets, grouped (UI, Fixes, Refactor). No full sentences.
+- Do not repeat what the code shows.
+- Always squash merge. The squash message is the PR title plus the PR description.

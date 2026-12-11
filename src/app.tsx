@@ -4,7 +4,8 @@ import { applicationMenu, menuPlace } from "./menu";
 import { createStore } from "./store";
 import { Resizable, ResizablePanel } from "./ui";
 import { Footer } from "./views/footer";
-import { Projects, Totals } from "./views/results";
+import { Projects } from "./views/project-table";
+import { Totals } from "./views/results";
 import { Sidebar } from "./views/sidebar";
 import { TitleBar } from "./views/titlebar";
 
