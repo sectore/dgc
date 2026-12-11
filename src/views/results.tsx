@@ -1,8 +1,10 @@
 import { Scroll, signal, Text, View } from "nsh";
-import { formatBytes, projectCount } from "./utils/format";
-import { KINDS, projectKey } from "./model";
-import type { Store } from "./store";
-import { Button, CheckRow, PressRow, Section, SizeBar } from "./ui";
+import { kindName } from "../utils/calc";
+import { formatBytes, projectCount } from "../utils/format";
+import { projectKey } from "../model";
+import type { Store } from "../store";
+import { Button, CheckRow, PressRow, Section, SizeBar } from "../ui";
+import { headlineTotal, projectsTitle } from "./results.utils";
 
 /**
  * The headline ("Total", or the kind under the mouse or the filtered kind), the bar,
@@ -12,9 +14,7 @@ export function Totals(props: { store: Store }) {
   const s = props.store;
   const hovered = signal<number | null>(null);
   const headline = () => {
-    const f = s.filter();
-    const i = hovered() ?? (f === null ? null : s.totals().findIndex((t) => t.kind.id === f));
-    const t = i === null ? undefined : s.totals()[i];
+    const t = headlineTotal(s.totals(), s.filter(), hovered());
     return t ? `${t.kind.name} ${formatBytes(t.bytes)}` : `Total ${formatBytes(s.all().bytes)}`;
   };
   return (
@@ -55,12 +55,6 @@ function TotalRow(props: { name: string; count: number; bytes: number }) {
     </View>
   );
 }
-
-/** "7 projects", or with a selection "1 of 7 projects". */
-const projectsTitle = (selected: number, shown: number) =>
-  selected > 0 ? `${selected} of ${projectCount(shown)}` : projectCount(shown);
-
-const kindName = (id: string) => KINDS.find((k) => k.id === id)?.name ?? id;
 
 /** One row per project and kind, largest first. A press anywhere on a row (de)selects it.
  * With a selection, the title row has Clean (step 5: does nothing yet). */

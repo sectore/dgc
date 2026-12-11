@@ -1,6 +1,22 @@
 import { expect, test } from "nsh/test";
-import { countProjects, folderParts, grandTotal, kindTotals, listRows, partsBytes, rowsOfKinds, scanResults, sumBytes } from "./calc";
-import { KINDS, type KindId, type Project, projectKey, type ScanFolder } from "./model";
+import {
+  countProjects,
+  filterAfter,
+  folderParts,
+  grandTotal,
+  kindName,
+  kindTotals,
+  listRows,
+  rowsOfKinds,
+  scaleName,
+  scanResults,
+  shownKinds,
+  withFolderSelected,
+  withMember,
+  withoutFolder,
+} from "./calc";
+import { sumBytes } from "./bytes";
+import { KINDS, type KindId, type Project, projectKey, type ScanFolder } from "../model";
 
 const row = (path: string, folder: string, kind: KindId, bytes: number): Project => ({
   name: path,
@@ -58,10 +74,6 @@ test("grandTotal counts projects once and sums the kinds", () => {
   expect(total).toEqual({ bytes: 100, count: 3, selected: 50 });
 });
 
-test("partsBytes sums the parts of a folder bar", () => {
-  expect(partsBytes(folderParts(rows, "~/a", kinds, selection))).toBe(60);
-});
-
 test("folderParts has one part per kind, also for an empty one", () => {
   expect(folderParts(rows, "~/a", kinds, selection)).toEqual([
     { bytes: 30, selected: 10 },
@@ -76,4 +88,36 @@ test("folderParts has one part per kind, also for an empty one", () => {
 test("rowsOfKinds gives the rows for the folder bar scale", () => {
   expect(sumBytes(rowsOfKinds(rows, kinds))).toBe(100);
   expect(sumBytes(rowsOfKinds(rows, kinds.slice(0, 1)))).toBe(30);
+});
+
+test("shownKinds and scaleName follow the filter", () => {
+  expect(shownKinds(kinds, null)).toEqual(kinds);
+  expect(shownKinds(kinds, "node").map((k) => k.id)).toEqual(["node"]);
+  expect(scaleName(null)).toBe("total");
+  expect(scaleName("nix-roots")).toBe(kindName("nix-roots"));
+});
+
+test("filterAfter ends a filter on a deselected kind only", () => {
+  expect(filterAfter("rust", "rust", false)).toBe(null);
+  expect(filterAfter("rust", "node", false)).toBe("rust");
+  expect(filterAfter(null, "rust", true)).toBe(null);
+});
+
+test("withMember copies the set", () => {
+  const set = new Set(["a"]);
+  expect([...withMember(set, "b", true)]).toEqual(["a", "b"]);
+  expect([...withMember(set, "a", false)]).toEqual([]);
+  expect([...set]).toEqual(["a"]);
+});
+
+test("withFolderSelected changes one folder", () => {
+  const folders = [folder("~/a", true), folder("~/b", true)];
+  expect(withFolderSelected(folders, "~/b", false)).toEqual([folder("~/a", true), folder("~/b", false)]);
+});
+
+test("withoutFolder never removes the home folder", () => {
+  const home = { ...folder("~", true), home: true };
+  const folders = [home, folder("~/a", true)];
+  expect(withoutFolder(folders, "~/a")).toEqual([home]);
+  expect(withoutFolder(folders, "~")).toEqual(folders);
 });

@@ -11,3 +11,7 @@ Desktop app to find and clean build output: Rust `target/`, Node `node_modules/`
 
 - Idiomatic Rust.
 - Idiomatic TSX for NSH (Native Shell).
+- `src/ui/` holds generic building blocks. `src/views/` holds the app's parts that use the store.
+- Put a helper that only one `{name}.tsx` uses in `{name}.utils.ts` next to it.
+- Put all other helpers in `src/utils/`.
+- Keep the type of a component's props with that component.

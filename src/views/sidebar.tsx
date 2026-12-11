@@ -1,7 +1,7 @@
 import { Text, View } from "nsh";
-import type { Store } from "./store";
-import { KINDS } from "./model";
-import { Button, Checkbox, hint, Icon, ListRow, Resizable, ResizablePanel, Section, SizeBar } from "./ui";
+import type { Store } from "../store";
+import { KINDS } from "../model";
+import { Button, Checkbox, hint, Icon, ListRow, Resizable, ResizablePanel, Section, SizeBar } from "../ui";
 
 /** Folders above Kinds; the user drags the line between them. Each list scrolls below its header. */
 export function Sidebar(props: { store: Store }) {

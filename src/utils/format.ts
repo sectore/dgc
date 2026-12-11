@@ -24,3 +24,8 @@ export function formatShare(part: number, whole: number): string {
   const percent = Math.round((part / whole) * 100);
   return percent === 0 ? "<1%" : `${percent}%`;
 }
+
+/** What a share stands for, e.g. "27.3 GB of 52.5 GB total". */
+export function shareText(part: number, whole: number, of: string): string {
+  return `${formatBytes(part)} of ${formatBytes(whole)} ${of}`;
+}

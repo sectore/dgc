@@ -1,11 +1,11 @@
 import { effect, mount, View } from "nsh";
 import { Menu, Window } from "nsh/desktop";
-import { Footer } from "./src/footer";
+import { Footer } from "./src/views/footer";
 import { applicationMenu, menuPlace } from "./src/menu";
-import { Projects, Totals } from "./src/results";
-import { Sidebar } from "./src/sidebar";
+import { Projects, Totals } from "./src/views/results";
+import { Sidebar } from "./src/views/sidebar";
 import { createStore } from "./src/store";
-import { TitleBar } from "./src/titlebar";
+import { TitleBar } from "./src/views/titlebar";
 import { Resizable, ResizablePanel } from "./src/ui";
 
 function App() {

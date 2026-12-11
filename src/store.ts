@@ -1,7 +1,23 @@
 import { computed, setColorScheme, signal } from "nsh";
 import type { Appearance } from "./menu";
-import { formatBytes, formatShare } from "./utils/format";
-import { countProjects, folderParts as partsOf, grandTotal, kindTotals, listRows, partsBytes, rowsOfKinds, scanResults, selectedRows, sumBytes } from "./calc";
+import { formatShare, shareText } from "./utils/format";
+import {
+  countProjects,
+  filterAfter,
+  folderParts as partsOf,
+  grandTotal,
+  kindTotals,
+  listRows,
+  rowsOfKinds,
+  scaleName,
+  scanResults,
+  selectedRows,
+  shownKinds,
+  withFolderSelected,
+  withMember,
+  withoutFolder,
+} from "./utils/calc";
+import { sumBytes } from "./utils/bytes";
 import { KINDS, type KindId, type Project, projectKey, SAMPLE_FOLDERS, SAMPLE_LAST_SCAN, SAMPLE_PROJECTS } from "./model";
 
 /** The app's state. Step 1: in memory, from sample data. */
@@ -31,7 +47,7 @@ export function createStore() {
   }));
 
   /** The kinds folder bars show: the filtered kind, else all selected kinds. */
-  const barKinds = computed(() => activeKinds().filter((k) => filter() === null || k.id === filter()));
+  const barKinds = computed(() => shownKinds(activeKinds(), filter()));
 
   /** Bar parts of one scan folder, one per kind of `barKinds`. */
   const folderParts = (path: string) => partsOf(results(), path, barKinds(), selection());
@@ -39,13 +55,10 @@ export function createStore() {
   /** 100% of a folder bar: the total of `barKinds` over all folders. */
   const folderScale = computed(() => sumBytes(rowsOfKinds(results(), barKinds())));
 
-  const folderBytes = (path: string) => partsBytes(folderParts(path));
+  const folderBytes = (path: string) => sumBytes(folderParts(path));
 
   /** What a folder's percent stands for, e.g. "27.3 GB of 52.5 GB total". */
-  const folderShare = (path: string) => {
-    const of = barKinds().find((k) => k.id === filter())?.name ?? "total";
-    return `${formatBytes(folderBytes(path))} of ${formatBytes(folderScale())} ${of}`;
-  };
+  const folderShare = (path: string) => shareText(folderBytes(path), folderScale(), scaleName(filter()));
 
   /** A folder's share of `folderScale`. */
   const folderPercent = (path: string) => formatShare(folderBytes(path), folderScale());
@@ -73,27 +86,17 @@ export function createStore() {
     },
 
     setFolderSelected(path: string, selected: boolean) {
-      folders.update((list) => list.map((f) => (f.path === path ? { ...f, selected } : f)));
+      folders.update((list) => withFolderSelected(list, path, selected));
     },
     removeFolder(path: string) {
-      folders.update((list) => list.filter((f) => f.home || f.path !== path));
+      folders.update((list) => withoutFolder(list, path));
     },
     setKind(id: KindId, on: boolean) {
-      kinds.update((set) => {
-        const next = new Set(set);
-        if (on) next.add(id);
-        else next.delete(id);
-        return next;
-      });
-      if (!on && filter() === id) filter.set(null);
+      kinds.update((set) => withMember(set, id, on));
+      filter.set(filterAfter(filter(), id, on));
     },
     setSelected(p: Project, on: boolean) {
-      selection.update((set) => {
-        const next = new Set(set);
-        if (on) next.add(projectKey(p));
-        else next.delete(projectKey(p));
-        return next;
-      });
+      selection.update((set) => withMember(set, projectKey(p), on));
     },
   };
 }

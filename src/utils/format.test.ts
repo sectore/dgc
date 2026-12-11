@@ -1,5 +1,5 @@
 import { expect, test } from "nsh/test";
-import { formatBytes, formatShare, projectCount } from "./format";
+import { formatBytes, formatShare, projectCount, shareText } from "./format";
 
 test("formatBytes uses decimal units with one decimal", () => {
   expect(formatBytes(0)).toBe("0 B");
@@ -28,4 +28,8 @@ test("formatShare keeps a tiny share visible", () => {
 test("projectCount has a singular", () => {
   expect(projectCount(1)).toBe("1 project");
   expect(projectCount(3)).toBe("3 projects");
+});
+
+test("shareText names both sizes", () => {
+  expect(shareText(27.3e9, 52.5e9, "total")).toBe("27.3 GB of 52.5 GB total");
 });

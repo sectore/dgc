@@ -1,7 +1,8 @@
-// Pure calculations over the scan results. The store connects them to its signals.
+// Pure helpers over the app's data. The store and the views connect them to signals.
 
-import { type Kind, type KindId, type Project, projectKey, type ScanFolder } from "./model";
-import type { BarPart } from "./ui";
+import { type Kind, type KindId, KINDS, type Project, projectKey, type ScanFolder } from "../model";
+import type { BarPart } from "../ui/size-bar.utils";
+import { sumBytes } from "./bytes";
 
 /** Totals of one kind over the results. */
 export interface KindTotal {
@@ -11,8 +12,6 @@ export interface KindTotal {
   selected: number;
   count: number;
 }
-
-export const sumBytes = (list: Project[]) => list.reduce((n, p) => n + p.bytes, 0);
 
 /** A project is a folder: its rows of several kinds count once. */
 export const countProjects = (list: Project[]) => new Set(list.map((p) => p.path)).size;
@@ -56,8 +55,6 @@ export function grandTotal(results: Project[], totals: KindTotal[]) {
   };
 }
 
-export const partsBytes = (parts: BarPart[]) => parts.reduce((n, p) => n + p.bytes, 0);
-
 /** Bar parts of one scan folder, one per kind of `kinds`. */
 export function folderParts(results: Project[], folder: string, kinds: Kind[], selection: ReadonlySet<string>): BarPart[] {
   return kinds.map((kind) => {
@@ -65,3 +62,29 @@ export function folderParts(results: Project[], folder: string, kinds: Kind[], s
     return { bytes: sumBytes(list), selected: sumBytes(selectedRows(list, selection)) };
   });
 }
+
+export const kindName = (id: KindId) => KINDS.find((k) => k.id === id)?.name ?? id;
+
+/** The kinds folder bars show: the filtered kind, else all of `kinds`. */
+export const shownKinds = (kinds: Kind[], filter: KindId | null) =>
+  kinds.filter((k) => filter === null || k.id === filter);
+
+/** What the folder bars are a share of: the filtered kind's name, else "total". */
+export const scaleName = (filter: KindId | null) => (filter === null ? "total" : kindName(filter));
+
+/** The filter after a kind is switched: a filter on a deselected kind ends. */
+export const filterAfter = (filter: KindId | null, id: KindId, on: boolean) => (!on && filter === id ? null : filter);
+
+/** A copy of `set`, with or without `item`. */
+export function withMember<T>(set: ReadonlySet<T>, item: T, on: boolean): Set<T> {
+  const next = new Set(set);
+  if (on) next.add(item);
+  else next.delete(item);
+  return next;
+}
+
+export const withFolderSelected = (folders: ScanFolder[], path: string, selected: boolean) =>
+  folders.map((f) => (f.path === path ? { ...f, selected } : f));
+
+/** The home folder stays. */
+export const withoutFolder = (folders: ScanFolder[], path: string) => folders.filter((f) => f.home || f.path !== path);

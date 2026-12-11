@@ -1,13 +1,6 @@
 import { signal, View } from "nsh";
-
-/** One segment of a size bar: the bytes of one kind, and how many of them the selection frees. */
-export interface BarPart {
-  bytes: number;
-  selected?: number;
-}
-
-type Percent = `${number}%`;
-const percent = (part: number, whole: number): Percent => `${whole > 0 ? Math.min(part / whole, 1) * 100 : 0}%`;
+import { sumBytes } from "../utils/bytes";
+import { type BarPart, isLit, percent, segments } from "./size-bar.utils";
 
 // Three grays, from light to dark: the base, a highlighted kind, the selected projects.
 const BASE = "bg-muted-foreground/15";
@@ -40,17 +33,14 @@ export function SizeBar(props: {
   onSelect?: (index: number) => void;
   segmentLabel?: (index: number) => string;
 }) {
-  const parts = () => props.parts.map((p, index) => ({ ...p, index })).filter((p) => p.bytes > 0);
-  const sum = () => parts().reduce((n, p) => n + p.bytes, 0);
+  const parts = () => segments(props.parts);
+  const sum = () => sumBytes(parts());
   const hovered = signal<number | null>(null);
   const hover = (index: number | null) => {
     hovered.set(index);
     props.onHover?.(index);
   };
-  const lit = (index: number) => {
-    const active = hovered() ?? props.highlight;
-    return props.track || index === active || !parts().some((p) => p.index === active);
-  };
+  const lit = (index: number) => isLit(parts(), index, hovered() ?? props.highlight, props.track);
   return (
     <View class={`w-full ${props.large ? "h-6" : "h-1"} ${props.track ? BASE : ""}`}>
       <View class="h-full flex-row gap-0.5" style={{ width: percent(sum(), props.scale ?? sum()) }}>
