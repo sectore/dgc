@@ -51,8 +51,8 @@ const GB = 1e9;
 const MB = 1e6;
 
 export const SAMPLE_PROJECTS: Project[] = [
-  { name: "image-tool", path: "~/code/image-tool", folder: "~/code", kind: "rust", bytes: 14.2 * GB, created: "2025-11-04", lastBuild: "2026-11-30" },
-  { name: "image-tool", path: "~/code/image-tool", folder: "~/code", kind: "nix-roots", bytes: 1.8 * GB, created: "2025-11-04", lastBuild: "2026-11-30" },
+  { name: "image-tool", path: "~/code/graphics/experiments/2026/rendering/prototypes/image-tool", folder: "~/code", kind: "rust", bytes: 14.2 * GB, created: "2025-11-04", lastBuild: "2026-11-30" },
+  { name: "image-tool", path: "~/code/graphics/experiments/2026/rendering/prototypes/image-tool", folder: "~/code", kind: "nix-roots", bytes: 1.8 * GB, created: "2025-11-04", lastBuild: "2026-11-30" },
   { name: "chat-server", path: "~/code/chat-server", folder: "~/code", kind: "rust", bytes: 8.4 * GB, created: "2026-02-17", lastBuild: "2026-10-02" },
   { name: "docs-site", path: "~/code/docs-site", folder: "~/code", kind: "node", bytes: 640 * MB, created: "2026-05-30", lastBuild: "2026-08-14" },
   { name: "billing", path: "~/work/billing", folder: "~/work", kind: "rust", bytes: 21.7 * GB, created: "2024-09-12", lastBuild: "2026-12-08" },

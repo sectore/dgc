@@ -1,5 +1,8 @@
 import { Image, token } from "nsh";
+import arrowDown from "./icons/arrow-down.svg";
+import arrowUp from "./icons/arrow-up.svg";
 import arrowsClockwise from "./icons/arrows-clockwise.svg";
+import caretUpDown from "./icons/caret-up-down.svg";
 import checkBold from "./icons/check-bold.svg";
 import folder from "./icons/folder.svg";
 import githubLogo from "./icons/github-logo.svg";
@@ -11,7 +14,10 @@ import x from "./icons/x.svg";
 
 // Phosphor icons, Regular or `-bold` (MIT, see `icons/LICENSE`), filled black and recolored by `tintColor`.
 const ICONS = {
+  "arrow-down": arrowDown,
+  "arrow-up": arrowUp,
   "arrows-clockwise": arrowsClockwise,
+  "caret-up-down": caretUpDown,
   "check-bold": checkBold,
   folder,
   "github-logo": githubLogo,

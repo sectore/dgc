@@ -1,10 +1,9 @@
 import { type Modifiers, platform, Scroll, signal, Text, View } from "nsh";
-import { kindName } from "../utils/calc";
 import { formatBytes, projectCount } from "../utils/format";
-import { type KindId, projectKey } from "../model";
+import type { KindId } from "../model";
 import type { Store } from "../store";
-import { Button, CheckRow, PressRow, Section, SizeBar } from "../ui";
-import { headline, isToggle, projectsTitle } from "./results.utils";
+import { PressRow, Section, SizeBar } from "../ui";
+import { headline, isToggle } from "./results.utils";
 
 /**
  * The headline (size and what it is of), the bar, then one filter row per selected kind (these scroll).
@@ -60,61 +59,4 @@ function TotalRow(props: { name: string; count: number; bytes: number }) {
       <Text class="w-20 text-right text-sm font-medium text-foreground">{formatBytes(props.bytes)}</Text>
     </View>
   );
-}
-
-/** One row per project and kind, largest first. A press anywhere on a row (de)selects it.
- * With a selection, the title row has Clean (step 5: does nothing yet). */
-export function Projects(props: { store: Store }) {
-  const s = props.store;
-  return (
-    <Section
-      title={projectsTitle(s.listed().selected, s.listed().count)}
-      large
-      class="flex-1 pb-0"
-      action={
-        <If when={s.all().selected > 0}>
-          <Button label={`Clean ${formatBytes(s.all().selected)}`} variant="primary" size="sm" onPress={() => {}} />
-        </If>
-      }
-    >
-      <View class="flex-row items-center gap-3 px-2">
-        <View class="w-3.5" />
-        <Header class="flex-1">Project</Header>
-        <Header class="w-20">Kind</Header>
-        <Header class="w-24">Created</Header>
-        <Header class="w-24">Last build</Header>
-        <Header class="w-20 text-right">Size</Header>
-      </View>
-      <Scroll class="flex-1">
-        <If
-          when={s.visible().length > 0}
-          else={<Text class="px-2 py-6 text-center text-sm text-muted-foreground">No projects. Select folders and kinds, then rescan.</Text>}
-        >
-          <Each of={s.visible()} key={projectKey}>
-            {(p, index) => (
-              <CheckRow
-                first={index() === 0}
-                checked={s.selection().has(projectKey(p()))}
-                accessibilityLabel={`Select ${p().name} (${kindName(p().kind)})`}
-                onChange={(on) => s.setSelected(p(), on)}
-              >
-                <View class="min-w-0 flex-1">
-                  <Text class="text-sm font-medium text-foreground">{p().name}</Text>
-                  <Text class="truncate text-xs text-muted-foreground">{p().path}</Text>
-                </View>
-                <Text class="w-20 text-sm text-muted-foreground">{kindName(p().kind)}</Text>
-                <Text class="w-24 text-sm text-muted-foreground">{p().created ?? "—"}</Text>
-                <Text class="w-24 text-sm text-muted-foreground">{p().lastBuild}</Text>
-                <Text class="w-20 text-right text-sm font-medium text-foreground">{formatBytes(p().bytes)}</Text>
-              </CheckRow>
-            )}
-          </Each>
-        </If>
-      </Scroll>
-    </Section>
-  );
-}
-
-function Header(props: { class: string; children: string }) {
-  return <Text class={`text-xs font-medium uppercase text-muted-foreground ${props.class}`}>{props.children}</Text>;
 }
