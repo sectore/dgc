@@ -1,6 +1,6 @@
 {
   "name": "devgc",
-  "id": "com.example.devgc",
+  "id": "io.github.sectore.devgc",
   "version": "0.1.0",
   "build": 1,
   "theme": "theme.json",

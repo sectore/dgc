@@ -56,6 +56,13 @@ test("the menu switches the appearance and checks the choice", async () => {
   expect(checked()).toEqual(["Dark"]);
 });
 
+test("the saved appearance is checked at start", async () => {
+  const storage = { settings: JSON.stringify({ appearance: "dark" }) };
+  const app = await open("./App.tsx", { platform: "linux", width: 1100, height: 760, storage });
+  await app.press("label:Main Menu");
+  expect(app.menu()?.filter((e) => e.checked).map((e) => e.label)).toEqual(["Dark"]);
+});
+
 test("macOS has no menu button: the menu bar holds the menu", async () => {
   const app = await open("./App.tsx", { platform: "macos", width: 1100, height: 760 });
   await expect(app.press("label:Main Menu")).rejects.toMatchObject({ code: "ERR_NSH_TEST_NOT_FOUND" });

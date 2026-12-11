@@ -1,6 +1,7 @@
-import { effect, View } from "nsh";
-import { Menu } from "nsh/desktop";
+import { effect, setColorScheme, View } from "nsh";
+import { Application, Menu } from "nsh/desktop";
 import { applicationMenu, menuPlace } from "./menu";
+import { loadSettings, saveSettings } from "./settings";
 import { createStore } from "./store";
 import { Resizable, ResizablePanel } from "./ui";
 import { Footer } from "./views/footer";
@@ -9,9 +10,15 @@ import { Totals } from "./views/results";
 import { Sidebar } from "./views/sidebar";
 import { TitleBar } from "./views/titlebar";
 
+// `mount` waits for this `await`: the first frame has the saved appearance.
+const settings = await loadSettings();
+const store = createStore(settings);
+effect(() => setColorScheme(store.appearance()));
+// At module level: closing the window disposes what `App` owns. Ctrl+C in `nsh run` kills the app: nothing is saved.
+Application.on("quit", () => saveSettings(store.toSettings()));
+
 /** The window's content. Export components only: a hot update then stops here (see `App.tsx`). */
 export function App() {
-  const store = createStore();
   const place = menuPlace();
   if (place === "bar") effect(() => Menu.setApplicationMenu(applicationMenu(store.appearance(), store.setAppearance)));
   return (

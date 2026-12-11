@@ -1,5 +1,14 @@
 // The app's data types, and static sample data until the scan (step 3) and settings (step 2) exist.
 
+/** The app's appearances, in menu order: "system" follows the desktop. */
+export const APPEARANCES = [
+  { id: "system", label: "System" },
+  { id: "light", label: "Light" },
+  { id: "dark", label: "Dark" },
+] as const;
+
+export type Appearance = (typeof APPEARANCES)[number]["id"];
+
 export type KindId = "rust" | "node" | "nix-roots";
 
 export interface Kind {
