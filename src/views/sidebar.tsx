@@ -9,6 +9,7 @@ export function Sidebar(props: { store: Store }) {
       <ResizablePanel minSize={120}>
         <Section
           title="Folders"
+          icon="folder"
           action={<Button icon="plus" size="icon" variant="ghost" accessibilityLabel="Add folder" tooltip="Add folder" onPress={() => {}} />}
           class="flex-1"
           scroll
@@ -19,6 +20,7 @@ export function Sidebar(props: { store: Store }) {
       <ResizablePanel size={250} minSize={100}>
         <Section
           title="Kinds"
+          icon="stack"
           action={<Button icon="plus" size="icon" variant="ghost" accessibilityLabel="Add kind" tooltip="Add kind" onPress={() => {}} />}
           class="flex-1"
           scroll
