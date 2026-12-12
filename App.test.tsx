@@ -5,11 +5,11 @@ import { expect, open, test } from "nsh/test";
 // The default is an iOS phone (390x844): the right column would be outside the screen.
 const openApp = () => open("./App.tsx", { platform: "linux", width: 1100, height: 760 });
 
-test("a removed folder hides its projects", async () => {
+test("a deselected folder hides its projects", async () => {
   const app = await openApp();
-  await app.press("label:Remove ~/work");
+  expect(app.texts()).toContain("billing");
+  await app.press("role:checkbox[~]");
   expect(app.texts()).not.toContain("billing");
-  expect(app.texts()).toContain("docs-site");
 });
 
 test("a removed kind hides its projects", async () => {

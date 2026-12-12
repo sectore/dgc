@@ -1,5 +1,5 @@
 import { Storage } from "nsh";
-import { APPEARANCES, type Appearance, KINDS, type KindStates } from "./model";
+import { APPEARANCES, type Appearance, HOME, HOME_FOLDER, KINDS, type KindStates, type ScanFolder } from "./model";
 
 /** What the app keeps between runs. */
 export type Settings = {
@@ -11,6 +11,8 @@ export type Settings = {
   /** The Total box, above the projects. */
   totalsHeight: number;
   kinds: KindStates;
+  /** The home folder first. */
+  folders: ScanFolder[];
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -19,6 +21,7 @@ export const DEFAULT_SETTINGS: Settings = {
   kindsHeight: 250,
   totalsHeight: 250,
   kinds: {},
+  folders: [HOME_FOLDER],
 };
 
 const KEY = "settings";
@@ -47,6 +50,7 @@ export function parseSettings(json: string | null): Settings {
     kindsHeight: parseSize(saved.kindsHeight) ?? DEFAULT_SETTINGS.kindsHeight,
     totalsHeight: parseSize(saved.totalsHeight) ?? DEFAULT_SETTINGS.totalsHeight,
     kinds: parseKinds(saved.kinds),
+    folders: parseFolders(saved.folders),
   };
 }
 
@@ -61,6 +65,22 @@ function parseKinds(value: unknown): KindStates {
     if (typeof on === "boolean") states[id] = on;
   }
   return states;
+}
+
+/** A path as `ScanFolder` has it. */
+const isFolderPath = (path: unknown): path is string =>
+  typeof path === "string" && (path === HOME || path.startsWith(`${HOME}/`) || path.startsWith("/"));
+
+/** The saved folders, home first. A bad entry or a second one of a path drops out. */
+function parseFolders(value: unknown): ScanFolder[] {
+  const folders: ScanFolder[] = [HOME_FOLDER];
+  for (const item of Array.isArray(value) ? value : []) {
+    const { path, selected } = toObject(item);
+    if (!isFolderPath(path) || typeof selected !== "boolean") continue;
+    if (path === HOME) folders[0] = { ...HOME_FOLDER, selected };
+    else if (!folders.some((f) => f.path === path)) folders.push({ path, home: false, selected });
+  }
+  return folders;
 }
 
 function parseObject(json: string | null): Record<string, unknown> {

@@ -1,22 +1,21 @@
-import { Store } from "../store";
-
 import { Button, Section } from "../components";
+import type { Store } from "../store";
 import { FolderList } from "./folders-list";
 
 export function Folders(props: { store: Store }) {
   const s = props.store;
   return (
     <Section
-      title="Kinds"
-      icon="stack"
+      title="Folders"
+      icon="folder"
       action={
         <Button
           icon="plus"
           size="icon"
           variant="ghost"
-          accessibilityLabel="Add kind"
-          tooltip="Add kind"
-          onPress={() => {}}
+          accessibilityLabel="Add folder"
+          tooltip="Add folder"
+          onPress={() => void s.addFolder()}
         />
       }
       class="flex-1"

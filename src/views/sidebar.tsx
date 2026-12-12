@@ -1,5 +1,5 @@
 import type { Store } from "../store";
-import { Button, Resizable, ResizablePanel, Section } from "../components";
+import { Resizable, ResizablePanel } from "../components";
 import { Kinds } from "./kinds";
 import { Folders } from "./folders";
 
@@ -9,24 +9,7 @@ export function Sidebar(props: { store: Store }) {
   return (
     <Resizable vertical label="Resize Folders and Kinds">
       <ResizablePanel minSize={120}>
-        <Section
-          title="Folders"
-          icon="folder"
-          action={
-            <Button
-              icon="plus"
-              size="icon"
-              variant="ghost"
-              accessibilityLabel="Add folder"
-              tooltip="Add folder"
-              onPress={() => {}}
-            />
-          }
-          class="flex-1"
-          scroll
-        >
-          <Folders store={s} />
-        </Section>
+        <Folders store={s} />
       </ResizablePanel>
       <ResizablePanel size={s.kindsHeight()} minSize={100} onResize={(e) => s.setKindsHeight(e.size)}>
         <Kinds store={s} />

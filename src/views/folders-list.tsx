@@ -1,4 +1,4 @@
-import { Store } from "../store";
+import type { Store } from "../store";
 
 import { Text, View } from "nsh";
 import { Button, Checkbox, hint, Icon, ListRow, SizeBar } from "../components";
@@ -14,7 +14,7 @@ export function FolderList(props: { store: Store }) {
               <View class="w-full flex-row items-center gap-2">
                 <View class="min-w-0 flex-1">
                   <If
-                    when={folder().missing}
+                    when={s.missing().has(folder().path)}
                     else={
                       <Checkbox
                         checked={folder().selected}
@@ -49,7 +49,7 @@ export function FolderList(props: { store: Store }) {
                   />
                 </If>
               </View>
-              <If when={!folder().missing}>
+              <If when={!s.missing().has(folder().path)}>
                 <View class="flex-row items-center gap-2">
                   <View class="min-w-0 flex-1">
                     <SizeBar track parts={s.folderParts(folder().path)} scale={s.folderScale()} />

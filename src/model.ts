@@ -9,12 +9,12 @@ export type Kind = {
   name: string;
 };
 
+/** A path as the app shows and saves it: `~` or `~/…` under the home folder, else absolute. */
 export type ScanFolder = {
   path: string;
-  /** `~`: always in the list, can't be edited or removed. */
+  /** `~`: always in the list, can't be removed. */
   home: boolean;
   selected: boolean;
-  missing: boolean;
 };
 
 export type Project = {
@@ -29,6 +29,9 @@ export type Project = {
   /** Newest change inside the outputs (ISO date). */
   lastBuild: string;
 };
+
+/** A project as the scan finds it. `scanResults` gives it its `folder`. */
+export type FoundProject = Omit<Project, "folder">;
 
 /** Kinds the user selected (`true`) or deselected (`false`). A kind not in it is on. */
 export type KindStates = Partial<Record<KindId, boolean>>;
@@ -68,21 +71,18 @@ export const KINDS: Kind[] = [
 /** A highlighted kind: its bar segment, and its row while the mouse is on the segment. */
 export const HIGHLIGHT = "bg-muted-foreground/35";
 
-export const SAMPLE_FOLDERS: ScanFolder[] = [
-  { path: "~", home: true, selected: true, missing: false },
-  { path: "~/code", home: false, selected: true, missing: false },
-  { path: "~/work", home: false, selected: true, missing: false },
-  { path: "/mnt/old-disk/src", home: false, selected: false, missing: true },
-];
+export const HOME = "~";
+
+/** The home folder: always in the list, first. */
+export const HOME_FOLDER: ScanFolder = { path: HOME, home: true, selected: true };
 
 const GB = 1e9;
 const MB = 1e6;
 
-export const SAMPLE_PROJECTS: Project[] = [
+export const SAMPLE_PROJECTS: FoundProject[] = [
   {
     name: "image-tool",
     path: "~/code/graphics/experiments/2026/rendering/prototypes/image-tool",
-    folder: "~/code",
     kind: "rust",
     bytes: 14.2 * GB,
     created: "2025-11-04",
@@ -91,7 +91,6 @@ export const SAMPLE_PROJECTS: Project[] = [
   {
     name: "image-tool",
     path: "~/code/graphics/experiments/2026/rendering/prototypes/image-tool",
-    folder: "~/code",
     kind: "nix-roots",
     bytes: 1.8 * GB,
     created: "2025-11-04",
@@ -100,7 +99,6 @@ export const SAMPLE_PROJECTS: Project[] = [
   {
     name: "chat-server",
     path: "~/code/chat-server",
-    folder: "~/code",
     kind: "rust",
     bytes: 8.4 * GB,
     created: "2026-02-17",
@@ -109,7 +107,6 @@ export const SAMPLE_PROJECTS: Project[] = [
   {
     name: "docs-site",
     path: "~/code/docs-site",
-    folder: "~/code",
     kind: "node",
     bytes: 640 * MB,
     created: "2026-05-30",
@@ -118,7 +115,6 @@ export const SAMPLE_PROJECTS: Project[] = [
   {
     name: "billing",
     path: "~/work/billing",
-    folder: "~/work",
     kind: "rust",
     bytes: 21.7 * GB,
     created: "2024-09-12",
@@ -127,7 +123,6 @@ export const SAMPLE_PROJECTS: Project[] = [
   {
     name: "billing",
     path: "~/work/billing",
-    folder: "~/work",
     kind: "node",
     bytes: 1.1 * GB,
     created: "2024-09-12",
@@ -136,7 +131,6 @@ export const SAMPLE_PROJECTS: Project[] = [
   {
     name: "dashboard",
     path: "~/work/dashboard",
-    folder: "~/work",
     kind: "node",
     bytes: 860 * MB,
     created: "2025-07-01",
@@ -145,7 +139,6 @@ export const SAMPLE_PROJECTS: Project[] = [
   {
     name: "infra",
     path: "~/work/infra",
-    folder: "~/work",
     kind: "nix-roots",
     bytes: 3.4 * GB,
     created: "2026-01-23",
@@ -154,7 +147,6 @@ export const SAMPLE_PROJECTS: Project[] = [
   {
     name: "hello-world",
     path: "~/scratch/hello-world",
-    folder: "~",
     kind: "rust",
     bytes: 420 * MB,
     created: "2025-03-09",
