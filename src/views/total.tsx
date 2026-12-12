@@ -38,7 +38,8 @@ export function Totals(props: { store: Store }) {
   const hovered = signal<number | null>(null);
   return (
     <Section class="flex-1">
-      <View class="gap-2 px-2">
+      {/* One space (16 pt) above the title (the box's padding), below it and below the bar. */}
+      <View class="gap-4 px-2">
         <View class="flex-row items-baseline gap-2">
           <Text class="text-2xl font-semibold uppercase text-foreground">{formatBytes(title().bytes)}</Text>
           <Text class="text-sm font-bold uppercase text-muted-foreground">{title().label}</Text>
@@ -55,7 +56,7 @@ export function Totals(props: { store: Store }) {
           segmentLabel={(i) => `Show ${s.totals()[i]?.kind.name}`}
         />
       </View>
-      <Scroll class="mx-2 flex-1">
+      <Scroll class="mx-2 mt-2 flex-1">
         <PressRow selected={s.filter().size === 0} onPress={() => s.pressKind(null, false)}>
           <TotalRow name="Total" count={s.all().count} bytes={s.all().bytes} />
         </PressRow>
