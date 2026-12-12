@@ -1,24 +1,24 @@
 import { expect, test } from "nsh/test";
+import { type KindId, KINDS, type Project, projectKey, type ScanFolder } from "./model";
 import {
+  barParts,
   countProjects,
-  filterAfter,
   filterOnPress,
-  folderParts,
+  formatShare,
   grandTotal,
-  kindName,
   kindTotals,
   listRows,
   rowsOfKinds,
   scaleName,
   scanResults,
+  shareText,
   shownKinds,
   withFolderSelected,
   withMember,
   withoutFolder,
   withoutKind,
-} from "./calc";
-import { sumBytes } from "./bytes";
-import { KINDS, type KindId, type Project, projectKey, type ScanFolder } from "../model";
+} from "./store";
+import { kindName, sumBytes } from "./utils";
 
 const row = (path: string, folder: string, kind: KindId, bytes: number): Project => ({
   name: path,
@@ -79,12 +79,12 @@ test("grandTotal counts projects once and sums the kinds", () => {
   expect(total).toEqual({ bytes: 100, count: 3, selected: 50 });
 });
 
-test("folderParts has one part per kind, also for an empty one", () => {
-  expect(folderParts(rows, "~/a", kinds, selection)).toEqual([
+test("barParts has one part per kind, also for an empty one", () => {
+  expect(barParts(rows, "~/a", kinds, selection)).toEqual([
     { bytes: 30, selected: 10 },
     { bytes: 30, selected: 0 },
   ]);
-  expect(folderParts(rows, "~/b", kinds, selection)).toEqual([
+  expect(barParts(rows, "~/b", kinds, selection)).toEqual([
     { bytes: 0, selected: 0 },
     { bytes: 40, selected: 40 },
   ]);
@@ -118,12 +118,6 @@ test("filterOnPress with toggle adds and removes kinds, down to Total", () => {
   expect([...filterOnPress(only("rust"), "rust", true)]).toEqual([]);
 });
 
-test("filterAfter drops a deselected kind only", () => {
-  expect([...filterAfter(only("rust", "node"), "rust", false)]).toEqual(["node"]);
-  expect([...filterAfter(only("rust"), "node", false)]).toEqual(["rust"]);
-  expect([...filterAfter(none, "rust", true)]).toEqual([]);
-});
-
 test("withMember copies the set", () => {
   const set = new Set(["a"]);
   expect([...withMember(set, "b", true)]).toEqual(["a", "b"]);
@@ -145,4 +139,20 @@ test("withoutFolder never removes the home folder", () => {
 
 test("withoutKind removes one kind", () => {
   expect(withoutKind(kinds, "rust").map((k) => k.id)).toEqual(["node"]);
+});
+
+test("formatShare rounds to whole percents", () => {
+  expect(formatShare(1, 3)).toBe("33%");
+  expect(formatShare(2, 3)).toBe("67%");
+  expect(formatShare(3, 3)).toBe("100%");
+});
+
+test("formatShare keeps a tiny share visible", () => {
+  expect(formatShare(1, 1000)).toBe("<1%");
+  expect(formatShare(0, 1000)).toBe("0%");
+  expect(formatShare(0, 0)).toBe("0%");
+});
+
+test("shareText names both sizes", () => {
+  expect(shareText(27.3e9, 52.5e9, "total")).toBe("27.3 GB of 52.5 GB total");
 });

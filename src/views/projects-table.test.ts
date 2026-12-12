@@ -1,6 +1,6 @@
 import { expect, test } from "nsh/test";
 import type { Project } from "../model";
-import { DEFAULT_SORT, nextSort, sortProjects, toSort } from "./project-table.utils";
+import { DEFAULT_SORT, nextSort, sortProjects, toSort } from "./projects-table";
 
 const p = (name: string, bytes: number, created: string | null): Project => ({
   name,

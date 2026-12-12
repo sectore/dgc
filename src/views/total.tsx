@@ -1,9 +1,30 @@
 import { type Modifiers, platform, Scroll, signal, Text, View } from "nsh";
-import { formatBytes, projectCount } from "../utils/format";
-import type { KindId } from "../model";
+import { formatBytes, projectCount, sumBytes } from "../utils";
+import type { KindFilter, KindId, KindTotal } from "../model";
 import type { Store } from "../store";
-import { PressRow, Section, SizeBar } from "../ui";
-import { headline, isToggle } from "./results.utils";
+import { PressRow, Section, SizeBar } from "../components";
+
+/** The headline: the filtered kinds, else Total. */
+export function headline(totals: KindTotal[], filter: KindFilter) {
+  if (filter.size === 0) return { bytes: sumBytes(totals), label: "Total" };
+  const shown = totals.filter((t) => filter.has(t.kind.id));
+  const [first] = shown;
+  const label = shown.length === 1 && first ? first.kind.name : `${shown.length} kinds`;
+  return { bytes: sumBytes(shown), label };
+}
+
+/** Does a press add to the selection? With Cmd on macOS, else with Ctrl. */
+export const isToggle = (modifiers: Modifiers, os: string) => (os === "macos" ? modifiers.platform : modifiers.control);
+
+function TotalRow(props: { name: string; count: number; bytes: number }) {
+  return (
+    <View class="flex-1 flex-row items-center gap-3">
+      <Text class="flex-1 text-sm text-foreground">{props.name}</Text>
+      <Text class="w-24 text-right text-sm text-muted-foreground">{projectCount(props.count)}</Text>
+      <Text class="w-20 text-right text-sm font-medium text-foreground">{formatBytes(props.bytes)}</Text>
+    </View>
+  );
+}
 
 /**
  * The headline (size and what it is of), the bar, then one filter row per selected kind (these scroll).
@@ -27,7 +48,10 @@ export function Totals(props: { store: Store }) {
           parts={s.totals().map((t) => ({ bytes: t.bytes, selected: t.selected }))}
           highlight={s.totals().flatMap((t, i) => (s.filter().has(t.kind.id) ? [i] : []))}
           onHover={(i) => hovered.set(i)}
-          onSelect={(i, modifiers) => press(s.totals()[i].kind.id, modifiers)}
+          onSelect={(i, modifiers) => {
+            const total = s.totals()[i];
+            if (total) press(total.kind.id, modifiers);
+          }}
           segmentLabel={(i) => `Show ${s.totals()[i]?.kind.name}`}
         />
       </View>
@@ -48,15 +72,5 @@ export function Totals(props: { store: Store }) {
         </Each>
       </Scroll>
     </Section>
-  );
-}
-
-function TotalRow(props: { name: string; count: number; bytes: number }) {
-  return (
-    <View class="flex-1 flex-row items-center gap-3">
-      <Text class="flex-1 text-sm text-foreground">{props.name}</Text>
-      <Text class="w-24 text-right text-sm text-muted-foreground">{projectCount(props.count)}</Text>
-      <Text class="w-20 text-right text-sm font-medium text-foreground">{formatBytes(props.bytes)}</Text>
-    </View>
   );
 }

@@ -47,9 +47,13 @@ test("Ctrl+press adds a kind to the filter", async () => {
 test("the menu switches the appearance and checks the choice", async () => {
   const app = await openApp();
   await app.press("label:Main Menu");
-  const checked = () => app.menu()?.filter((e) => e.checked).map((e) => e.label);
+  const checked = () =>
+    app
+      .menu()
+      ?.filter((e) => e.checked)
+      .map((e) => e.label);
   expect(app.menu()?.map((e) => e.label)).toEqual(["Appearance", "System", "Light", "Dark"]);
-  expect(app.menu()?.[0].disabled).toBe(true);
+  expect(app.menu()?.[0]?.disabled).toBe(true);
   expect(checked()).toEqual(["System"]);
   await app.chooseMenuItem("Dark");
   await app.press("label:Main Menu");
@@ -60,7 +64,12 @@ test("the saved appearance is checked at start", async () => {
   const storage = { settings: JSON.stringify({ appearance: "dark" }) };
   const app = await open("./App.tsx", { platform: "linux", width: 1100, height: 760, storage });
   await app.press("label:Main Menu");
-  expect(app.menu()?.filter((e) => e.checked).map((e) => e.label)).toEqual(["Dark"]);
+  expect(
+    app
+      .menu()
+      ?.filter((e) => e.checked)
+      .map((e) => e.label),
+  ).toEqual(["Dark"]);
 });
 
 test("macOS has no menu button: the menu bar holds the menu", async () => {

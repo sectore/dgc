@@ -22,7 +22,9 @@ export function Section(props: {
         <View class={`h-8 flex-row items-center justify-between ${props.large ? "mb-2 px-2" : ""}`}>
           <View class="flex-row items-center gap-2">
             <If when={props.icon}>{(name) => <Icon name={name()} />}</If>
-            <Text class={`font-semibold uppercase text-card-foreground ${props.large ? "text-2xl" : "text-sm"}`}>{props.title}</Text>
+            <Text class={`font-semibold uppercase text-card-foreground ${props.large ? "text-2xl" : "text-sm"}`}>
+              {props.title}
+            </Text>
           </View>
           {props.action}
         </View>

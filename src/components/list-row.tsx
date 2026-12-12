@@ -1,6 +1,6 @@
 import { type PressEvent, View } from "nsh";
 import type { JSX } from "nsh/jsx-runtime";
-import { HIGHLIGHT } from "../utils/colors";
+import { HIGHLIGHT } from "../model";
 
 const ROW = "min-h-9 flex-row items-center gap-3 px-2 py-1.5";
 

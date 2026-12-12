@@ -1,6 +1,6 @@
 import { expect, test } from "nsh/test";
 import { type KindId, KINDS } from "../model";
-import { headline, isToggle, projectsTitle } from "./results.utils";
+import { headline, isToggle } from "./total";
 
 const totals = KINDS.map((kind) => ({ kind, bytes: kind.id.length, selected: 0, count: 0 }));
 const only = (...ids: KindId[]) => new Set<KindId>(ids);
@@ -16,10 +16,4 @@ test("isToggle takes Cmd on macOS, else Ctrl", () => {
   const keys = { control: true, platform: false, alt: false, shift: false, altGraph: false };
   expect(isToggle(keys, "linux")).toBe(true);
   expect(isToggle(keys, "macos")).toBe(false);
-});
-
-test("projectsTitle shows the selection only if there is one", () => {
-  expect(projectsTitle(0, 7)).toBe("7 projects");
-  expect(projectsTitle(1, 7)).toBe("1 of 7 projects");
-  expect(projectsTitle(1, 1)).toBe("1 of 1 project");
 });
