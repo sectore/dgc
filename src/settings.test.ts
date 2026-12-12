@@ -2,7 +2,13 @@ import { expect, test } from "nsh/test";
 import { DEFAULT_SETTINGS, parseSettings, type Settings } from "./settings";
 
 test("parseSettings reads what was saved", () => {
-  const settings: Settings = { appearance: "dark", sidebarWidth: 300, kindsHeight: 180, totalsHeight: 200.5 };
+  const settings: Settings = {
+    appearance: "dark",
+    sidebarWidth: 300,
+    kindsHeight: 180,
+    totalsHeight: 200.5,
+    kinds: { rust: true, node: false },
+  };
   expect(parseSettings(JSON.stringify(settings))).toEqual(settings);
 });
 
@@ -19,4 +25,12 @@ test("parseSettings keeps the valid values next to a bad one", () => {
 
 test("parseSettings drops unknown keys", () => {
   expect(parseSettings('{"old":1}')).toEqual(DEFAULT_SETTINGS);
+});
+
+test("parseSettings keeps known kinds with a boolean state only", () => {
+  const json = '{"kinds":{"rust":false,"node":"yes","go":true}}';
+  expect(parseSettings(json).kinds).toEqual({ rust: false });
+  for (const kinds of ["[]", "null", '"rust"']) {
+    expect(parseSettings(`{"kinds":${kinds}}`).kinds).toEqual({});
+  }
 });

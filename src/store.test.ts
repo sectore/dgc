@@ -6,11 +6,13 @@ import {
   filterOnPress,
   formatShare,
   grandTotal,
+  kindStates,
   kindTotals,
   listRows,
   rowsOfKinds,
   scaleName,
   scanResults,
+  selectedKinds,
   shareText,
   shownKinds,
   withFolderSelected,
@@ -135,6 +137,15 @@ test("withoutFolder never removes the home folder", () => {
   const folders = [home, folder("~/a", true)];
   expect(withoutFolder(folders, "~/a")).toEqual([home]);
   expect(withoutFolder(folders, "~")).toEqual(folders);
+});
+
+test("selectedKinds uses the saved state, else on", () => {
+  expect([...selectedKinds(KINDS, {})]).toEqual(["rust", "node", "nix-roots"]);
+  expect([...selectedKinds(KINDS, { rust: false, node: true })]).toEqual(["node", "nix-roots"]);
+});
+
+test("kindStates saves each kind in the list", () => {
+  expect(kindStates(kinds, only("node"))).toEqual({ rust: false, node: true });
 });
 
 test("withoutKind removes one kind", () => {

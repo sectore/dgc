@@ -6,6 +6,7 @@ import {
   type KindFilter,
   KINDS,
   type KindId,
+  type KindStates,
   type KindTotal,
   type Project,
   projectKey,
@@ -20,6 +21,17 @@ import { formatBytes, kindName, sumBytes } from "./utils";
 export type Store = ReturnType<typeof createStore>;
 
 const passes = (filter: KindFilter, id: KindId) => filter.size === 0 || filter.has(id);
+
+/** The selected kinds: a saved state, else on. */
+export const selectedKinds = (kinds: Kind[], saved: KindStates) =>
+  new Set(kinds.filter((k) => saved[k.id] ?? true).map((k) => k.id));
+
+/** What to save: the state of each kind in the list. */
+export function kindStates(kinds: Kind[], selected: ReadonlySet<KindId>): KindStates {
+  const states: KindStates = {};
+  for (const { id } of kinds) states[id] = selected.has(id);
+  return states;
+}
 
 /** A project is a folder: its rows of several kinds count once. */
 export const countProjects = (list: Project[]) => new Set(list.map((p) => p.path)).size;
@@ -126,7 +138,7 @@ export function createStore(saved: Settings) {
   /** The kinds in the sidebar. */
   const kindList = signal(KINDS);
   /** The selected kinds. */
-  const kinds = signal(new Set<KindId>(KINDS.filter((k) => k.enabled).map((k) => k.id)));
+  const kinds = signal(selectedKinds(KINDS, saved.kinds));
   /** The kinds pressed in Totals. `filter` is those that are still selected. */
   const pressed = signal<KindFilter>(new Set());
   const selection = signal(new Set<string>());
@@ -214,6 +226,7 @@ export function createStore(saved: Settings) {
         sidebarWidth: sidebarWidth(),
         kindsHeight: kindsHeight(),
         totalsHeight: totalsHeight(),
+        kinds: kindStates(kindList(), kinds()),
       }));
     },
 
