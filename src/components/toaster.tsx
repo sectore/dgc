@@ -1,0 +1,133 @@
+import { cleanup, effect, Overlay, signal, Text, untracked, View } from "nsh";
+import { Button as BaseButton, Toast, type ToastEntry, ToastManager, ToastStack } from "nsh/base";
+
+/** A short message with one action, e.g. "REMOVED ~/code" · "UNDO". A new `id` replaces the shown one. */
+export type Notice = {
+  id: string;
+  /** What happened, upper case and bold. */
+  title: string;
+  /** What it happened to, e.g. a path: truncated at the end. */
+  detail: string;
+  action: string;
+};
+
+/**
+ * Shows `notice` at the top center for `DURATION`; the time left shows below the action.
+ * `onAction`: the user pressed the action. `onClose`: the notice went away by itself (time out,
+ * Escape, swipe).
+ */
+type ToasterProps = {
+  notice: Notice | null;
+  onAction: () => void;
+  onClose: () => void;
+};
+
+/** How long a notice stays (ms). The time stands still while the pointer is on it. */
+const DURATION = 5000;
+/** How often the lifecycle advances while a toast is mounted (ms). */
+const TICK = 50;
+
+export function Toaster(props: ToasterProps) {
+  const manager = new ToastManager();
+  /** The notices of the mounted toasts: an ending toast keeps its text after `notice` changed. */
+  const notices = new Map<string, Notice>();
+  const shown = signal<ToastEntry[]>([]);
+  const expanded = signal(false);
+  /** Time left of the newest notice (ms). The manager has no timeout: it can't tell the time left. */
+  const left = signal(DURATION);
+  let ticking: ReturnType<typeof setInterval> | undefined;
+
+  function tick() {
+    const id = untracked(() => props.notice?.id);
+    if (id !== undefined && !expanded() && left() > 0) {
+      left.set(left() - TICK);
+      if (left() <= 0) dismiss(id);
+    }
+    const step = manager.advance(expanded());
+    for (const gone of step.removed) {
+      notices.delete(gone.id);
+      if (gone.id === untracked(() => props.notice?.id)) props.onClose();
+    }
+    if (step.changed) shown.set(manager.visible(1));
+    if (manager.isEmpty() && ticking !== undefined) {
+      clearInterval(ticking);
+      ticking = undefined;
+    }
+  }
+
+  function dismiss(id: string) {
+    manager.dismiss(id);
+    shown.set(manager.visible(1));
+    ticking ??= setInterval(tick, TICK);
+  }
+
+  effect(() => {
+    const notice = props.notice;
+    untracked(() => {
+      manager.dismissAll();
+      if (notice !== null) {
+        notices.set(notice.id, notice);
+        manager.push(notice.id, notice.id);
+        left.set(DURATION);
+      }
+      shown.set(manager.visible(1));
+      ticking ??= setInterval(tick, TICK);
+    });
+  });
+
+  cleanup(() => {
+    clearInterval(ticking);
+    manager.dispose();
+  });
+
+  return (
+    <Overlay class="inset-x-0 top-0 items-center px-4 pt-12" style={{ pointerEvents: "box-none" }}>
+      <ToastStack
+        placement="topCenter"
+        class="w-[440px] max-w-full"
+        onExpandedChange={(e) => expanded.set(e.expanded)}
+        onCancel={() => {
+          const newest = shown()
+            .filter((e) => e.status !== "ending")
+            .at(-1);
+          if (newest) dismiss(newest.id);
+        }}
+      >
+        <Each of={shown()} key={(e: ToastEntry) => e.id}>
+          {(entry) => (
+            <Toast
+              transitionStatus={entry().status}
+              accessibilityLabel={`${notices.get(entry().id)?.title ?? ""} ${notices.get(entry().id)?.detail ?? ""}`}
+              onDismissRequest={() => dismiss(entry().id)}
+              class="flex-row overflow-hidden rounded-lg bg-card shadow-lg transition-all duration-200 ease-out"
+              startingClass="opacity-0 -translate-y-4"
+              endingClass="opacity-0 scale-95"
+              swipingClass="transition-none"
+              swipeDirection="up"
+            >
+              <View class="min-w-0 flex-1 flex-row items-center gap-1.5 pl-4 pr-3">
+                <Text class="text-sm font-bold uppercase text-card-foreground">
+                  {notices.get(entry().id)?.title ?? ""}
+                </Text>
+                <Text class="min-w-0 flex-1 truncate text-sm text-card-foreground">
+                  {notices.get(entry().id)?.detail ?? ""}
+                </Text>
+              </View>
+              <BaseButton
+                accessibilityLabel={notices.get(entry().id)?.action ?? ""}
+                onPress={() => {
+                  dismiss(entry().id);
+                  props.onAction();
+                }}
+                class="w-20 items-center justify-center gap-0.5 bg-primary py-2.5 text-primary-foreground transition-colors hover:bg-primary/90 active:bg-primary/80 focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Text class="text-sm font-bold uppercase">{notices.get(entry().id)?.action ?? ""}</Text>
+                <Text class="text-xs">{`${Math.ceil(left() / 1000)} sec`}</Text>
+              </BaseButton>
+            </Toast>
+          )}
+        </Each>
+      </ToastStack>
+    </Overlay>
+  );
+}

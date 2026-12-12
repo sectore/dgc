@@ -21,6 +21,7 @@ import {
   shareText,
   shownKinds,
   withFolder,
+  withFolderAt,
   withFolderSelected,
   withMember,
   withoutFolder,
@@ -161,6 +162,14 @@ test("withFolder adds a new folder, or selects a known one", () => {
   expect(withFolder(folders, "~/a")).toEqual([folder("~/a", true)]);
 });
 
+test("withFolderAt puts a folder back once", () => {
+  const a = folder("~/a", true);
+  const b = folder("~/b", false);
+  expect(withFolderAt([a], b, 0)).toEqual([b, a]);
+  expect(withFolderAt([a], b, 5)).toEqual([a, b]);
+  expect(withFolderAt([a, b], b, 0)).toEqual([a, b]);
+});
+
 test("withoutFolder never removes the home folder", () => {
   const home = { ...folder("~", true), home: true };
   const folders = [home, folder("~/a", true)];
@@ -230,4 +239,24 @@ test("addFolder does nothing when cancelled", async () => {
   const s = createStore(DEFAULT_SETTINGS, fakeDisk(null, []));
   await s.addFolder();
   expect(s.folders()).toEqual(DEFAULT_SETTINGS.folders);
+});
+
+test("undoRemove puts the removed folder back where it was", () => {
+  const saved = {
+    ...DEFAULT_SETTINGS,
+    folders: [...DEFAULT_SETTINGS.folders, folder("~/a", false), folder("~/b", true)],
+  };
+  const s = createStore(saved, fakeDisk(null, []));
+  s.removeFolder("~/a");
+  expect(s.folders().map((f) => f.path)).toEqual(["~", "~/b"]);
+  s.undoRemove();
+  expect(s.folders()).toEqual(saved.folders);
+  expect(s.removed()).toBeNull();
+});
+
+test("removeFolder keeps home and offers no undo for it", () => {
+  const s = createStore(DEFAULT_SETTINGS, fakeDisk(null, []));
+  s.removeFolder("~");
+  expect(s.folders()).toEqual(DEFAULT_SETTINGS.folders);
+  expect(s.removed()).toBeNull();
 });

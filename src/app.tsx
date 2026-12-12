@@ -3,13 +3,17 @@ import { effect, setColorScheme, View } from "nsh";
 import { Application, Menu } from "nsh/desktop";
 import { applicationMenu, menuPlace } from "./menu";
 import { loadSettings, saveSettings } from "./settings";
-import { createStore, type Disk } from "./store";
-import { Resizable, ResizablePanel } from "./components";
+import { createStore, type Disk, type Removed } from "./store";
+import { type Notice, Resizable, ResizablePanel, Toaster } from "./components";
 import { Footer } from "./views/footer";
 import { Projects } from "./views/projects";
 import { Totals } from "./views/total";
 import { Sidebar } from "./views/sidebar";
 import { TitleBar } from "./views/titlebar";
+
+/** The toast after a folder removal. */
+const removedNotice = (r: Removed | null): Notice | null =>
+  r && { id: `removed-${r.id}`, title: "Removed", detail: r.folder.path, action: "Undo" };
 
 const disk: Disk = {
   pickFolder: async () => (await Folders.pick()) ?? null,
@@ -56,6 +60,7 @@ export function App() {
         </Resizable>
       </View>
       <Footer store={store} />
+      <Toaster notice={removedNotice(store.removed())} onAction={store.undoRemove} onClose={store.forgetRemoved} />
     </View>
   );
 }

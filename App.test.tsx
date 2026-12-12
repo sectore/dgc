@@ -12,6 +12,28 @@ test("a deselected folder hides its projects", async () => {
   expect(app.texts()).not.toContain("billing");
 });
 
+test("Undo brings a removed folder back", async () => {
+  const folders = [{ path: "~/code", selected: true }];
+  const storage = { settings: JSON.stringify({ folders }) };
+  const app = await open("./App.tsx", { platform: "linux", width: 1100, height: 760, storage });
+  await app.press("label:Remove ~/code");
+  expect(app.texts()).not.toContain("~/code");
+  await app.press("role:button[Undo]");
+  expect(app.texts()).toContain("~/code");
+});
+
+test("the Undo toast counts down and goes", async () => {
+  const folders = [{ path: "~/code", selected: true }];
+  const storage = { settings: JSON.stringify({ folders }) };
+  const app = await open("./App.tsx", { platform: "linux", width: 1100, height: 760, storage, clock: {} });
+  await app.press("label:Remove ~/code");
+  expect(app.texts()).toContain("5 sec");
+  await app.wait(2000);
+  expect(app.texts()).toContain("3 sec");
+  await app.wait(4000);
+  expect(app.texts()).not.toContain("~/code");
+});
+
 test("a removed kind hides its projects", async () => {
   const app = await openApp();
   await app.press("label:Remove Node");

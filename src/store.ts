@@ -21,6 +21,13 @@ import { formatBytes, kindName, sumBytes } from "./utils";
 
 export type Store = ReturnType<typeof createStore>;
 
+/** The last removed folder and where it was, for Undo. `id` tells two removals apart. */
+export type Removed = {
+  id: number;
+  folder: ScanFolder;
+  index: number;
+};
+
 /** What the store asks of the disk. `src/app.tsx` gives the Rust module's functions. */
 export type Disk = {
   /** A folder the user picked, or `null` if cancelled. */
@@ -147,6 +154,12 @@ export const withFolder = (folders: ScanFolder[], path: string) =>
     ? withFolderSelected(folders, path, true)
     : [...folders, { path, home: false, selected: true }];
 
+/** Puts `folder` back at `index`, unless its path is in the list again. */
+export function withFolderAt(folders: ScanFolder[], folder: ScanFolder, index: number): ScanFolder[] {
+  if (folders.some((f) => f.path === folder.path)) return folders;
+  return [...folders.slice(0, index), folder, ...folders.slice(index)];
+}
+
 /** The home folder stays. */
 export const withoutFolder = (folders: ScanFolder[], path: string) => folders.filter((f) => f.home || f.path !== path);
 
@@ -169,6 +182,9 @@ export function createStore(saved: Settings, disk: Disk) {
   const folders = signal(saved.folders);
   /** Paths of folders not found: checked at start and on add, not saved. */
   const missing = signal<ReadonlySet<string>>(new Set());
+  /** `null`: nothing to undo. */
+  const removed = signal<Removed | null>(null);
+  let removals = 0;
   /** The kinds in the sidebar. */
   const kindList = signal(KINDS);
   /** The selected kinds. */
@@ -234,6 +250,7 @@ export function createStore(saved: Settings, disk: Disk) {
   return {
     folders,
     missing,
+    removed,
     kindList,
     kinds,
     filter,
@@ -284,7 +301,23 @@ export function createStore(saved: Settings, disk: Disk) {
       folders.update((list) => withFolderSelected(list, path, selected));
     },
     removeFolder(path: string) {
-      folders.update((list) => withoutFolder(list, path));
+      const list = untracked(() => folders());
+      const index = list.findIndex((f) => f.path === path);
+      const folder = list[index];
+      if (folder === undefined || folder.home) return;
+      folders.set(withoutFolder(list, path));
+      removed.set({ id: ++removals, folder, index });
+    },
+    /** Puts the last removed folder back. */
+    undoRemove() {
+      const last = untracked(() => removed());
+      if (last === null) return;
+      folders.update((list) => withFolderAt(list, last.folder, last.index));
+      removed.set(null);
+    },
+    /** Undo is no longer offered. */
+    forgetRemoved() {
+      removed.set(null);
     },
     /** Asks for a folder and adds it. */
     async addFolder() {
