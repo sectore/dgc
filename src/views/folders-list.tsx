@@ -13,29 +13,12 @@ export function FolderList(props: { store: Store }) {
             <View class="min-w-0 flex-1 gap-1">
               <View class="w-full flex-row items-center gap-2">
                 <View class="min-w-0 flex-1">
-                  <If
-                    when={s.missing().has(folder().path)}
-                    else={
-                      <Checkbox
-                        checked={folder().selected}
-                        label={folder().path}
-                        onChange={(on) => s.setFolderSelected(folder().path, on)}
-                      />
-                    }
-                  >
-                    <View class="flex-row items-center gap-2">
-                      <Checkbox
-                        checked={false}
-                        disabled
-                        accessibilityLabel={`${folder().path} (folder not found)`}
-                        onChange={() => {}}
-                      />
-                      <View tooltip={hint("Folder not found")} accessibilityLabel="Folder not found">
-                        <Icon name="warning" tint="warning" />
-                      </View>
-                      <Text class="min-w-0 flex-1 truncate text-sm text-muted-foreground">{folder().path}</Text>
-                    </View>
-                  </If>
+                  <Checkbox
+                    checked={folder().selected && !s.missing().has(folder().path)}
+                    disabled={s.missing().has(folder().path)}
+                    label={folder().path}
+                    onChange={(on) => s.setFolderSelected(folder().path, on)}
+                  />
                 </View>
                 <If when={!folder().home}>
                   <Button
@@ -49,7 +32,15 @@ export function FolderList(props: { store: Store }) {
                   />
                 </If>
               </View>
-              <If when={!s.missing().has(folder().path)}>
+              <If
+                when={!s.missing().has(folder().path)}
+                else={
+                  <View class="flex-row items-center gap-1.5">
+                    <Icon name="warning-bold" tint="warning" small />
+                    <Text class="text-xs uppercase text-warning">Folder not found</Text>
+                  </View>
+                }
+              >
                 <View class="flex-row items-center gap-2">
                   <View class="min-w-0 flex-1">
                     <SizeBar track parts={s.folderParts(folder().path)} scale={s.folderScale()} />

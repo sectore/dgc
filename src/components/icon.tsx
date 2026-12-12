@@ -9,7 +9,7 @@ import githubLogo from "./icons/github-logo.svg";
 import list from "./icons/list.svg";
 import plus from "./icons/plus.svg";
 import stack from "./icons/stack.svg";
-import warning from "./icons/warning.svg";
+import warningBold from "./icons/warning-bold.svg";
 import x from "./icons/x.svg";
 
 export type IconName = keyof typeof ICONS;
@@ -29,7 +29,7 @@ const ICONS = {
   list,
   plus,
   stack,
-  warning,
+  "warning-bold": warningBold,
   x,
 };
 
