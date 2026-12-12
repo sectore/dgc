@@ -7,4 +7,5 @@ export { ListRow, PressRow } from "./list-row";
 export { Resizable, ResizablePanel } from "./resizable";
 export { Section } from "./section";
 export { SizeBar } from "./sizebar";
+export { type Notice, Toaster } from "./toaster";
 export { hint } from "./tooltip";

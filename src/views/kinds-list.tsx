@@ -21,7 +21,7 @@ export function KindList(props: { store: Store }) {
               icon="x"
               size="icon"
               variant="ghost"
-              accessibilityLabel={`Remove ${kind().name}`}
+              accessibilityLabel={`Remove ${kind().name} from list`}
               tooltip="Remove from list"
               class="-my-1.5 -mr-2"
               onPress={() => s.removeKind(kind().id)}

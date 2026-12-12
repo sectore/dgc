@@ -6,7 +6,7 @@ export function Kinds(props: { store: Store }) {
   const s = props.store;
   return (
     <Section
-      title="Kinds"
+      title="Kinds to scan"
       icon="stack"
       action={
         <Button

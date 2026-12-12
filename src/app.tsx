@@ -1,18 +1,29 @@
+import { Folders } from "devgc-native";
 import { effect, setColorScheme, View } from "nsh";
 import { Application, Menu } from "nsh/desktop";
 import { applicationMenu, menuPlace } from "./menu";
 import { loadSettings, saveSettings } from "./settings";
-import { createStore } from "./store";
-import { Resizable, ResizablePanel } from "./components";
+import { createStore, type Disk, type Removed } from "./store";
+import { type Notice, Resizable, ResizablePanel, Toaster } from "./components";
 import { Footer } from "./views/footer";
 import { Projects } from "./views/projects";
 import { Totals } from "./views/total";
 import { Sidebar } from "./views/sidebar";
 import { TitleBar } from "./views/titlebar";
 
-// `mount` waits for this `await`: the first frame has the saved appearance.
+/** The toast after a folder removal. */
+const removedNotice = (r: Removed | null): Notice | null =>
+  r && { id: `removed-${r.id}`, title: "Removed from list", detail: r.folder.path, action: "Undo" };
+
+const disk: Disk = {
+  pickFolder: async () => (await Folders.pick()) ?? null,
+  missingFolders: (folders) => Folders.missing(folders),
+};
+
+// `mount` waits for these `await`s: the first frame has the saved appearance and the missing folders.
 const settings = await loadSettings();
-const store = createStore(settings);
+const store = createStore(settings, disk);
+await store.checkFolders();
 effect(() => setColorScheme(store.appearance()));
 // At module level: closing the window disposes what `App` owns. Ctrl+C in `nsh run` kills the app: nothing is saved.
 Application.on("quit", () => saveSettings(store.toSettings()));
@@ -49,6 +60,7 @@ export function App() {
         </Resizable>
       </View>
       <Footer store={store} />
+      <Toaster notice={removedNotice(store.removed())} onAction={store.undoRemove} onClose={store.forgetRemoved} />
     </View>
   );
 }

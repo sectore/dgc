@@ -5,16 +5,31 @@ import { expect, open, test } from "nsh/test";
 // The default is an iOS phone (390x844): the right column would be outside the screen.
 const openApp = () => open("./App.tsx", { platform: "linux", width: 1100, height: 760 });
 
-test("a removed folder hides its projects", async () => {
+test("a deselected folder hides its projects", async () => {
   const app = await openApp();
-  await app.press("label:Remove ~/work");
+  expect(app.texts()).toContain("billing");
+  await app.press("role:checkbox[~]");
   expect(app.texts()).not.toContain("billing");
-  expect(app.texts()).toContain("docs-site");
+});
+
+test("the Undo toast counts down, Undo brings the folder back", async () => {
+  const folders = [{ path: "~/code", selected: true }];
+  const storage = { settings: JSON.stringify({ folders }) };
+  const app = await open("./App.tsx", { platform: "linux", width: 1100, height: 760, storage, clock: {} });
+  // By the x's label: the toast shows the path too.
+  const listed = () => app.count("label:Remove ~/code from list");
+  await app.press("label:Remove ~/code from list");
+  expect(listed()).toBe(0);
+  expect(app.texts()).toContain("5 sec");
+  await app.wait(2000);
+  expect(app.texts()).toContain("3 sec");
+  await app.press("role:button[Undo]");
+  expect(listed()).toBe(1);
 });
 
 test("a removed kind hides its projects", async () => {
   const app = await openApp();
-  await app.press("label:Remove Node");
+  await app.press("label:Remove Node from list");
   expect(app.texts()).not.toContain("docs-site");
   expect(app.texts()).toContain("chat-server");
 });

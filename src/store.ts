@@ -1,6 +1,7 @@
 import { computed, signal, untracked } from "nsh";
 import {
   type Appearance,
+  type FoundProject,
   type BarPart,
   type Kind,
   type KindFilter,
@@ -10,15 +11,30 @@ import {
   type KindTotal,
   type Project,
   projectKey,
-  SAMPLE_FOLDERS,
   SAMPLE_LAST_SCAN,
   SAMPLE_PROJECTS,
+  HOME,
   type ScanFolder,
 } from "./model";
 import type { Settings } from "./settings";
 import { formatBytes, kindName, sumBytes } from "./utils";
 
 export type Store = ReturnType<typeof createStore>;
+
+/** The last removed folder and where it was, for Undo. `id` tells two removals apart. */
+export type Removed = {
+  id: number;
+  folder: ScanFolder;
+  index: number;
+};
+
+/** What the store asks of the disk. `src/app.tsx` gives the Rust module's functions. */
+export type Disk = {
+  /** A folder the user picked, or `null` if cancelled. */
+  pickFolder(): Promise<string | null>;
+  /** The paths of `folders` that are not a folder now. */
+  missingFolders(folders: string[]): Promise<string[]>;
+};
 
 const passes = (filter: KindFilter, id: KindId) => filter.size === 0 || filter.has(id);
 
@@ -41,10 +57,27 @@ export const selectedRows = (list: Project[], selection: ReadonlySet<string>) =>
 
 export const rowsOfKinds = (list: Project[], kinds: Kind[]) => list.filter((p) => kinds.some((k) => k.id === p.kind));
 
-/** The projects in selected folders, of selected kinds. */
-export function scanResults(projects: Project[], folders: ScanFolder[], kinds: ReadonlySet<KindId>): Project[] {
-  const paths = new Set(folders.filter((f) => f.selected).map((f) => f.path));
-  return projects.filter((p) => paths.has(p.folder) && kinds.has(p.kind));
+/** Whether `folder` holds `path`, or is it. */
+const holds = (folder: string, path: string) =>
+  path === folder || path.startsWith(folder.endsWith("/") ? folder : `${folder}/`);
+
+/** The most specific of `folders` that holds `path`. */
+export function folderOf(path: string, folders: string[]): string | undefined {
+  return folders
+    .filter((f) => holds(f, path))
+    .reduce<string | undefined>((a, f) => (a && a.length >= f.length ? a : f), undefined);
+}
+
+/** The folders to scan: selected and found. */
+export const scannedFolders = (folders: ScanFolder[], missing: ReadonlySet<string>) =>
+  folders.filter((f) => f.selected && !missing.has(f.path)).map((f) => f.path);
+
+/** The projects in scanned folders, of selected kinds. Each counts in the most specific folder that holds it. */
+export function scanResults(found: FoundProject[], folders: string[], kinds: ReadonlySet<KindId>): Project[] {
+  return found.flatMap((p) => {
+    const folder = folderOf(p.path, folders);
+    return folder !== undefined && kinds.has(p.kind) ? [{ ...p, folder }] : [];
+  });
 }
 
 /** The project list: results of the filtered kinds, largest first. */
@@ -115,6 +148,18 @@ export function withMember<T>(set: ReadonlySet<T>, item: T, on: boolean): Set<T>
 export const withFolderSelected = (folders: ScanFolder[], path: string, selected: boolean) =>
   folders.map((f) => (f.path === path ? { ...f, selected } : f));
 
+/** Adds `path` selected, or selects it if it is in the list. */
+export const withFolder = (folders: ScanFolder[], path: string) =>
+  folders.some((f) => f.path === path)
+    ? withFolderSelected(folders, path, true)
+    : [...folders, { path, home: false, selected: true }];
+
+/** Puts `folder` back at `index`, unless its path is in the list again. */
+export function withFolderAt(folders: ScanFolder[], folder: ScanFolder, index: number): ScanFolder[] {
+  if (folders.some((f) => f.path === folder.path)) return folders;
+  return [...folders.slice(0, index), folder, ...folders.slice(index)];
+}
+
 /** The home folder stays. */
 export const withoutFolder = (folders: ScanFolder[], path: string) => folders.filter((f) => f.home || f.path !== path);
 
@@ -133,8 +178,13 @@ export function shareText(part: number, whole: number, of: string): string {
 }
 
 /** The app's state: starts with the `saved` settings, the rest is sample data. */
-export function createStore(saved: Settings) {
-  const folders = signal(SAMPLE_FOLDERS);
+export function createStore(saved: Settings, disk: Disk) {
+  const folders = signal(saved.folders);
+  /** Paths of folders not found: checked at start and on add, not saved. */
+  const missing = signal<ReadonlySet<string>>(new Set());
+  /** `null`: nothing to undo. */
+  const removed = signal<Removed | null>(null);
+  let removals = 0;
   /** The kinds in the sidebar. */
   const kindList = signal(KINDS);
   /** The selected kinds. */
@@ -154,7 +204,7 @@ export function createStore(saved: Settings) {
   /** The kinds the list is filtered to. A deselected or removed kind drops out, and comes back with the kind. */
   const filter = computed(() => new Set([...pressed()].filter((id) => activeIds().has(id))));
 
-  const results = computed(() => scanResults(SAMPLE_PROJECTS, folders(), activeIds()));
+  const results = computed(() => scanResults(SAMPLE_PROJECTS, scannedFolders(folders(), missing()), activeIds()));
 
   /** The project list. */
   const visible = computed(() => listRows(results(), filter()));
@@ -186,8 +236,21 @@ export function createStore(saved: Settings) {
   /** A folder's share of `folderScale`. */
   const folderPercent = (path: string) => formatShare(folderBytes(path), folderScale());
 
+  /** Checks `paths` on disk and updates `missing` for them. The home folder is always there. */
+  async function check(paths: string[]) {
+    const asked = paths.filter((p) => p !== HOME);
+    try {
+      const found = new Set(await disk.missingFolders(asked));
+      missing.update((set) => asked.reduce<ReadonlySet<string>>((next, p) => withMember(next, p, found.has(p)), set));
+    } catch (error) {
+      console.warn("folders: not checked:", error);
+    }
+  }
+
   return {
     folders,
+    missing,
+    removed,
     kindList,
     kinds,
     filter,
@@ -227,6 +290,7 @@ export function createStore(saved: Settings) {
         kindsHeight: kindsHeight(),
         totalsHeight: totalsHeight(),
         kinds: kindStates(kindList(), kinds()),
+        folders: folders(),
       }));
     },
 
@@ -237,7 +301,37 @@ export function createStore(saved: Settings) {
       folders.update((list) => withFolderSelected(list, path, selected));
     },
     removeFolder(path: string) {
-      folders.update((list) => withoutFolder(list, path));
+      const list = untracked(() => folders());
+      const index = list.findIndex((f) => f.path === path);
+      const folder = list[index];
+      if (folder === undefined || folder.home) return;
+      folders.set(withoutFolder(list, path));
+      removed.set({ id: ++removals, folder, index });
+    },
+    /** Puts the last removed folder back. */
+    undoRemove() {
+      const last = untracked(() => removed());
+      if (last === null) return;
+      folders.update((list) => withFolderAt(list, last.folder, last.index));
+      removed.set(null);
+    },
+    /** Undo is no longer offered. */
+    forgetRemoved() {
+      removed.set(null);
+    },
+    /** Asks for a folder and adds it. */
+    async addFolder() {
+      const path = await disk.pickFolder().catch((error: unknown) => {
+        console.warn("folders: no folder dialog:", error);
+        return null;
+      });
+      if (path === null) return;
+      folders.update((list) => withFolder(list, path));
+      await check([path]);
+    },
+    /** Checks all folders on disk: at start, so a drive mounted since then shows. */
+    checkFolders() {
+      return check(untracked(() => folders()).map((f) => f.path));
     },
     setKind(id: KindId, on: boolean) {
       kinds.update((set) => withMember(set, id, on));

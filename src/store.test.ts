@@ -1,9 +1,13 @@
 import { expect, test } from "nsh/test";
 import { type KindId, KINDS, type Project, projectKey, type ScanFolder } from "./model";
+import { DEFAULT_SETTINGS } from "./settings";
 import {
   barParts,
   countProjects,
+  createStore,
+  type Disk,
   filterOnPress,
+  folderOf,
   formatShare,
   grandTotal,
   kindStates,
@@ -12,9 +16,12 @@ import {
   rowsOfKinds,
   scaleName,
   scanResults,
+  scannedFolders,
   selectedKinds,
   shareText,
   shownKinds,
+  withFolder,
+  withFolderAt,
   withFolderSelected,
   withMember,
   withoutFolder,
@@ -38,16 +45,33 @@ const lib = row("~/a/lib", "~/a", "rust", 20);
 const site = row("~/b/site", "~/b", "node", 40);
 const rows = [appRust, appNode, lib, site];
 
-const folder = (path: string, selected: boolean): ScanFolder => ({ path, selected, home: false, missing: false });
+const folder = (path: string, selected: boolean): ScanFolder => ({ path, selected, home: false });
 const kinds = KINDS.filter((k) => k.id !== "nix-roots");
 const none = new Set<KindId>();
 const only = (...ids: KindId[]) => new Set<KindId>(ids);
 const selection = new Set([projectKey(appRust), projectKey(site)]);
 
-test("scanResults keeps selected folders and kinds only", () => {
-  const folders = [folder("~/a", true), folder("~/b", false)];
-  expect(scanResults(rows, folders, new Set<KindId>(["rust", "node"]))).toEqual([appRust, appNode, lib]);
-  expect(scanResults(rows, folders, new Set<KindId>(["node"]))).toEqual([appNode]);
+test("scanResults keeps scanned folders and selected kinds only", () => {
+  expect(scanResults(rows, ["~/a"], only("rust", "node"))).toEqual([appRust, appNode, lib]);
+  expect(scanResults(rows, ["~/a"], only("node"))).toEqual([appNode]);
+});
+
+test("scanResults counts a project in the most specific folder", () => {
+  expect(scanResults([site], ["~"], only("node"))).toEqual([{ ...site, folder: "~" }]);
+  expect(scanResults([site], ["~", "~/b"], only("node"))).toEqual([site]);
+});
+
+test("folderOf matches whole path parts", () => {
+  expect(folderOf("~/ab/x", ["~/a", "~"])).toBe("~");
+  expect(folderOf("~/a/x", ["~", "~/a"])).toBe("~/a");
+  expect(folderOf("~/a", ["~/a"])).toBe("~/a");
+  expect(folderOf("/mnt/x", ["~", "/"])).toBe("/");
+  expect(folderOf("/mnt/x", ["~"])).toBeUndefined();
+});
+
+test("scannedFolders skips deselected and missing folders", () => {
+  const folders = [folder("~/a", true), folder("~/b", false), folder("/mnt/c", true)];
+  expect(scannedFolders(folders, new Set(["/mnt/c"]))).toEqual(["~/a"]);
 });
 
 test("listRows filters by kind and sorts largest first", () => {
@@ -132,6 +156,20 @@ test("withFolderSelected changes one folder", () => {
   expect(withFolderSelected(folders, "~/b", false)).toEqual([folder("~/a", true), folder("~/b", false)]);
 });
 
+test("withFolder adds a new folder, or selects a known one", () => {
+  const folders = [folder("~/a", false)];
+  expect(withFolder(folders, "~/b")).toEqual([folder("~/a", false), folder("~/b", true)]);
+  expect(withFolder(folders, "~/a")).toEqual([folder("~/a", true)]);
+});
+
+test("withFolderAt puts a folder back once", () => {
+  const a = folder("~/a", true);
+  const b = folder("~/b", false);
+  expect(withFolderAt([a], b, 0)).toEqual([b, a]);
+  expect(withFolderAt([a], b, 5)).toEqual([a, b]);
+  expect(withFolderAt([a, b], b, 0)).toEqual([a, b]);
+});
+
 test("withoutFolder never removes the home folder", () => {
   const home = { ...folder("~", true), home: true };
   const folders = [home, folder("~/a", true)];
@@ -166,4 +204,59 @@ test("formatShare keeps a tiny share visible", () => {
 
 test("shareText names both sizes", () => {
   expect(shareText(27.3e9, 52.5e9, "total")).toBe("27.3 GB of 52.5 GB total");
+});
+
+const fakeDisk = (picked: string | null, missing: string[]): Disk & { asked: string[][] } => {
+  const asked: string[][] = [];
+  return {
+    asked,
+    pickFolder: async () => picked,
+    missingFolders: async (folders) => {
+      asked.push(folders);
+      return folders.filter((f) => missing.includes(f));
+    },
+  };
+};
+
+test("checkFolders marks missing folders and never asks for home", async () => {
+  const disk = fakeDisk(null, ["/mnt/c"]);
+  const saved = { ...DEFAULT_SETTINGS, folders: [...DEFAULT_SETTINGS.folders, folder("/mnt/c", true)] };
+  const s = createStore(saved, disk);
+  await s.checkFolders();
+  expect(disk.asked).toEqual([["/mnt/c"]]);
+  expect([...s.missing()]).toEqual(["/mnt/c"]);
+});
+
+test("addFolder adds the picked folder and checks it", async () => {
+  const s = createStore(DEFAULT_SETTINGS, fakeDisk("/mnt/c", ["/mnt/c"]));
+  await s.addFolder();
+  expect(s.folders().map((f) => f.path)).toEqual(["~", "/mnt/c"]);
+  expect(s.missing().has("/mnt/c")).toBe(true);
+  expect(s.toSettings().folders).toEqual(s.folders());
+});
+
+test("addFolder does nothing when cancelled", async () => {
+  const s = createStore(DEFAULT_SETTINGS, fakeDisk(null, []));
+  await s.addFolder();
+  expect(s.folders()).toEqual(DEFAULT_SETTINGS.folders);
+});
+
+test("undoRemove puts the removed folder back where it was", () => {
+  const saved = {
+    ...DEFAULT_SETTINGS,
+    folders: [...DEFAULT_SETTINGS.folders, folder("~/a", false), folder("~/b", true)],
+  };
+  const s = createStore(saved, fakeDisk(null, []));
+  s.removeFolder("~/a");
+  expect(s.folders().map((f) => f.path)).toEqual(["~", "~/b"]);
+  s.undoRemove();
+  expect(s.folders()).toEqual(saved.folders);
+  expect(s.removed()).toBeNull();
+});
+
+test("removeFolder keeps home and offers no undo for it", () => {
+  const s = createStore(DEFAULT_SETTINGS, fakeDisk(null, []));
+  s.removeFolder("~");
+  expect(s.folders()).toEqual(DEFAULT_SETTINGS.folders);
+  expect(s.removed()).toBeNull();
 });
