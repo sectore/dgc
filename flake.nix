@@ -52,7 +52,7 @@
       # drivers are the system's (e.g. apt), so the binaries load the system's libraries.
       # (NoCC: Nix's stdenv adds no compiler of its own; the toolchain still brings one, see below.)
       devShells.default = pkgs.mkShellNoCC {
-        packages = [nsh toolchain pkgs.alejandra pkgs.just];
+        packages = [nsh toolchain pkgs.alejandra pkgs.prettier pkgs.just];
         # rust-overlay's toolchain brings Nix's gcc wrapper (and glibc headers) onto PATH; it can't see
         # /usr/lib, where the system's GTK and WebKitGTK live. Link and compile C with the system's tools instead.
         # (CC/CXX/AR are set in shellHook: the gcc wrapper's setup hook would overwrite them here.)

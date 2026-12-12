@@ -34,16 +34,18 @@ test:
     nsh test
 
 alias f := fmt
-# Format Rust and Nix
+# Format Rust, TS and Nix
 [group('dev')]
 fmt:
     cd {{crate}} && cargo fmt
+    prettier --write "src/**/*.{ts,tsx}" App.tsx App.test.tsx
     alejandra flake.nix
 
-# Check formatting of Rust and Nix (CI)
+# Check formatting of Rust, TS and Nix (CI)
 [group('dev')]
 fmt-check:
     cd {{crate}} && cargo fmt --check
+    prettier --check "src/**/*.{ts,tsx}" App.tsx App.test.tsx
     alejandra --check flake.nix
 
 alias l := lint

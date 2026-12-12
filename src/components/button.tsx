@@ -6,6 +6,23 @@ import { hint } from "./tooltip";
 export type ButtonVariant = "primary" | "secondary" | "destructive" | "outline" | "ghost";
 export type ButtonSize = "default" | "sm" | "icon";
 
+/**
+ * A button with a label, an icon or both. An icon-only button is `size="icon"` and needs
+ * `accessibilityLabel`. `class` is for layout only (width, flex, margin). `open` keeps it
+ * pressed while a menu or popup it opened shows.
+ */
+type ButtonProps = {
+  variant?: ButtonVariant;
+  disabled?: boolean;
+  open?: boolean;
+  tooltip?: string;
+  class?: string;
+  onPress?: () => void;
+} & (
+  | { size: "icon"; icon: IconName; accessibilityLabel: string; label?: never }
+  | { size?: "default" | "sm"; label: string; icon?: IconName; accessibilityLabel?: string }
+);
+
 const BASE =
   "flex-row items-center justify-center gap-1.5 rounded-md transition-colors " +
   "focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
@@ -39,23 +56,7 @@ const SIZES: Record<ButtonSize, string> = {
   icon: "size-7",
 };
 
-/**
- * A button with a label, an icon or both. An icon-only button needs
- * `accessibilityLabel`. `class` is for layout only (width, flex, margin).
- * `open` keeps it pressed while a menu or popup it opened shows.
- */
-export function Button(props: {
-  label?: string;
-  icon?: IconName;
-  variant?: ButtonVariant;
-  size?: ButtonSize;
-  disabled?: boolean;
-  open?: boolean;
-  accessibilityLabel?: string;
-  tooltip?: string;
-  class?: string;
-  onPress?: () => void;
-}) {
+export function Button(props: ButtonProps) {
   const variant = () => VARIANTS[props.variant ?? "outline"];
   return (
     <BaseButton
@@ -65,15 +66,9 @@ export function Button(props: {
       tooltip={props.tooltip ? hint(props.tooltip) : undefined}
       class={`${BASE} ${variant().class} ${props.open ? "bg-accent" : ""} ${SIZES[props.size ?? "default"]} ${props.class ?? ""}`}
     >
-      <If when={props.icon}>
-        {(name) => <Icon name={name()} tint={variant().tint} />}
-      </If>
+      <If when={props.icon}>{(name) => <Icon name={name()} tint={variant().tint} />}</If>
       <If when={props.label}>
-        <Text
-          class={`font-medium uppercase ${props.size === "sm" ? "text-xs" : "text-sm"}`}
-        >
-          {props.label}
-        </Text>
+        <Text class={`font-medium uppercase ${props.size === "sm" ? "text-xs" : "text-sm"}`}>{props.label}</Text>
       </If>
     </BaseButton>
   );

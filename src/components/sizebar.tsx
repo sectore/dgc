@@ -1,11 +1,22 @@
 import { type Modifiers, signal, View } from "nsh";
-import { sumBytes } from "../utils/bytes";
-import { HIGHLIGHT } from "../utils/colors";
-import { type BarPart, isLit, percent, segments } from "./size-bar.utils";
+import { type BarPart, HIGHLIGHT } from "../model";
+import { sumBytes } from "../utils";
+
+type Percent = `${number}%`;
 
 // Three grays, from light to dark: the base, a highlighted kind, the selected projects.
 const BASE = "bg-muted-foreground/15";
 const SELECTED = "bg-muted-foreground";
+
+/** A width: `part` of `whole`, at most 100%; 0% of an empty whole. */
+export const percent = (part: number, whole: number): Percent => `${whole > 0 ? Math.min(part / whole, 1) * 100 : 0}%`;
+
+/** The parts with a segment, each with its index in `parts`. */
+export const segments = (parts: BarPart[]) => parts.map((p, index) => ({ ...p, index })).filter((p) => p.bytes > 0);
+
+/** Is a segment the middle gray? All are in a `track`, or if no `active` index has a segment. */
+export const isLit = (shown: { index: number }[], index: number, active: number[], track?: boolean) =>
+  track === true || active.includes(index) || !shown.some((p) => active.includes(p.index));
 
 /**
  * A horizontal bar of rectangles with a 2 pt gap, one per kind, in the order

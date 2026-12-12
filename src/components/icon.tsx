@@ -1,4 +1,4 @@
-import { Image, token } from "nsh";
+import { Image, token, type Tokens } from "nsh";
 import arrowDown from "./icons/arrow-down.svg";
 import arrowUp from "./icons/arrow-up.svg";
 import arrowsClockwise from "./icons/arrows-clockwise.svg";
@@ -11,6 +11,11 @@ import plus from "./icons/plus.svg";
 import stack from "./icons/stack.svg";
 import warning from "./icons/warning.svg";
 import x from "./icons/x.svg";
+
+export type IconName = keyof typeof ICONS;
+
+/** A theme color token, e.g. "foreground": the tokens with a string value (not `radius`). */
+export type Tint = { [K in keyof Tokens]: Tokens[K] extends string ? K : never }[keyof Tokens];
 
 // Phosphor icons, Regular or `-bold` (MIT, see `icons/LICENSE`), filled black and recolored by `tintColor`.
 const ICONS = {
@@ -28,11 +33,6 @@ const ICONS = {
   x,
 };
 
-export type IconName = keyof typeof ICONS;
-
-/** A theme color token, e.g. "foreground". */
-export type Tint = Parameters<typeof token>[0];
-
 /**
  * An icon in a theme color, 16 pt, or 12 pt with `small` (inside a 14 pt box). `tintClass` takes
  * `tint-*` classes instead of `tint`, for colors that follow a state (e.g. `group-hover:tint-foreground`).
@@ -47,7 +47,7 @@ export function Icon(props: { name: IconName; small?: boolean; tint?: Tint; tint
         width: size(),
         height: size(),
         // An inline tint would win over the classes.
-        ...(props.tintClass ? {} : { tintColor: token(props.tint ?? "foreground") as string }),
+        ...(props.tintClass ? {} : { tintColor: token(props.tint ?? "foreground") }),
         pointerEvents: "none",
       }}
     />

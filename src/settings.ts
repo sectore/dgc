@@ -2,7 +2,7 @@ import { Storage } from "nsh";
 import { APPEARANCES, type Appearance } from "./model";
 
 /** What the app keeps between runs. */
-export interface Settings {
+export type Settings = {
   appearance: Appearance;
   /** Box sizes. The `ResizablePanel` of a box keeps its size within the limits. */
   sidebarWidth: number;
@@ -10,7 +10,7 @@ export interface Settings {
   kindsHeight: number;
   /** The Total box, above the projects. */
   totalsHeight: number;
-}
+};
 
 export const DEFAULT_SETTINGS: Settings = {
   appearance: "system",

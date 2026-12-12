@@ -4,8 +4,8 @@ import { TitleBar as BaseTitleBar } from "nsh/base";
 import { Menu } from "nsh/desktop";
 import { popupMenu } from "../menu";
 import type { Store } from "../store";
-import { Button } from "../ui";
-import { barShadow } from "../utils/shadow";
+import { Button } from "../components";
+import { barShadow } from "../utils";
 
 /**
  * Our own title bar (with `titleBar: { style: "hidden" }`): the app name and, with `menu`, the `☰` button for the
@@ -30,7 +30,15 @@ export function TitleBar(props: { store: Store; menu: boolean }) {
       <View class="min-h-10 flex-1 flex-row items-center justify-between pl-4">
         <Text class="text-sm font-semibold text-foreground">devgc</Text>
         <If when={props.menu}>
-          <Button icon="list" size="icon" variant="ghost" open={open()} accessibilityLabel="Main Menu" tooltip="Main Menu" onPress={showMenu} />
+          <Button
+            icon="list"
+            size="icon"
+            variant="ghost"
+            open={open()}
+            accessibilityLabel="Main Menu"
+            tooltip="Main Menu"
+            onPress={showMenu}
+          />
         </If>
       </View>
     </BaseTitleBar>

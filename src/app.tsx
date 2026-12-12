@@ -3,10 +3,10 @@ import { Application, Menu } from "nsh/desktop";
 import { applicationMenu, menuPlace } from "./menu";
 import { loadSettings, saveSettings } from "./settings";
 import { createStore } from "./store";
-import { Resizable, ResizablePanel } from "./ui";
+import { Resizable, ResizablePanel } from "./components";
 import { Footer } from "./views/footer";
-import { Projects } from "./views/project-table";
-import { Totals } from "./views/results";
+import { Projects } from "./views/projects";
+import { Totals } from "./views/total";
 import { Sidebar } from "./views/sidebar";
 import { TitleBar } from "./views/titlebar";
 
@@ -28,7 +28,12 @@ export function App() {
       </If>
       <View class="min-h-0 flex-1">
         <Resizable label="Resize the left column">
-          <ResizablePanel size={store.sidebarWidth()} minSize={220} maxSize={480} onResize={(e) => store.setSidebarWidth(e.size)}>
+          <ResizablePanel
+            size={store.sidebarWidth()}
+            minSize={220}
+            maxSize={480}
+            onResize={(e) => store.setSidebarWidth(e.size)}
+          >
             <Sidebar store={store} />
           </ResizablePanel>
           <ResizablePanel minSize={540}>

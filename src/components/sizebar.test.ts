@@ -1,5 +1,5 @@
 import { expect, test } from "nsh/test";
-import { isLit, percent, segments } from "./size-bar.utils";
+import { isLit, percent, segments } from "./sizebar";
 
 test("percent stays between 0% and 100%", () => {
   expect(percent(1, 4)).toBe("25%");
