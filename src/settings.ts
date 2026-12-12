@@ -1,5 +1,5 @@
 import { Storage } from "nsh";
-import { APPEARANCES, type Appearance } from "./model";
+import { APPEARANCES, type Appearance, KINDS, type KindStates } from "./model";
 
 /** What the app keeps between runs. */
 export type Settings = {
@@ -10,6 +10,7 @@ export type Settings = {
   kindsHeight: number;
   /** The Total box, above the projects. */
   totalsHeight: number;
+  kinds: KindStates;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -17,6 +18,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sidebarWidth: 290,
   kindsHeight: 250,
   totalsHeight: 250,
+  kinds: {},
 };
 
 const KEY = "settings";
@@ -44,16 +46,30 @@ export function parseSettings(json: string | null): Settings {
     sidebarWidth: parseSize(saved.sidebarWidth) ?? DEFAULT_SETTINGS.sidebarWidth,
     kindsHeight: parseSize(saved.kindsHeight) ?? DEFAULT_SETTINGS.kindsHeight,
     totalsHeight: parseSize(saved.totalsHeight) ?? DEFAULT_SETTINGS.totalsHeight,
+    kinds: parseKinds(saved.kinds),
   };
 }
 
 const parseSize = (value: unknown) => (typeof value === "number" && value > 0 ? value : undefined);
 
+/** The states of known kinds. An unknown id or a value that is not a boolean drops out. */
+function parseKinds(value: unknown): KindStates {
+  const saved = toObject(value);
+  const states: KindStates = {};
+  for (const { id } of KINDS) {
+    const on = saved[id];
+    if (typeof on === "boolean") states[id] = on;
+  }
+  return states;
+}
+
 function parseObject(json: string | null): Record<string, unknown> {
   try {
-    const value: unknown = JSON.parse(json ?? "{}");
-    return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
+    return toObject(JSON.parse(json ?? "{}"));
   } catch {
     return {};
   }
 }
+
+const toObject = (value: unknown): Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};

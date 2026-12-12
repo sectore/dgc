@@ -7,8 +7,6 @@ export type KindId = "rust" | "node" | "nix-roots";
 export type Kind = {
   id: KindId;
   name: string;
-  /** Default state of its checkbox. */
-  enabled: boolean;
 };
 
 export type ScanFolder = {
@@ -31,6 +29,9 @@ export type Project = {
   /** Newest change inside the outputs (ISO date). */
   lastBuild: string;
 };
+
+/** Kinds the user selected (`true`) or deselected (`false`). A kind not in it is on. */
+export type KindStates = Partial<Record<KindId, boolean>>;
 
 /** The kinds the list is filtered to; empty: no filter (Total). */
 export type KindFilter = ReadonlySet<KindId>;
@@ -59,9 +60,9 @@ export const APPEARANCES = [
 
 /** All kinds, in the fixed order of bars, legends and totals. */
 export const KINDS: Kind[] = [
-  { id: "rust", name: "Rust", enabled: true },
-  { id: "node", name: "Node", enabled: true },
-  { id: "nix-roots", name: "Nix roots", enabled: true },
+  { id: "rust", name: "Rust" },
+  { id: "node", name: "Node" },
+  { id: "nix-roots", name: "Nix roots" },
 ];
 
 /** A highlighted kind: its bar segment, and its row while the mouse is on the segment. */
