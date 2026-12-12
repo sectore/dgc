@@ -6,7 +6,7 @@ export function Folders(props: { store: Store }) {
   const s = props.store;
   return (
     <Section
-      title="Folders"
+      title="Folders to scan"
       icon="folder"
       action={
         <Button
