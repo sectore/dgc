@@ -13,7 +13,7 @@ import { TitleBar } from "./views/titlebar";
 
 /** The toast after a folder removal. */
 const removedNotice = (r: Removed | null): Notice | null =>
-  r && { id: `removed-${r.id}`, title: "Removed", detail: r.folder.path, action: "Undo" };
+  r && { id: `removed-${r.id}`, title: "Removed from list", detail: r.folder.path, action: "Undo" };
 
 const disk: Disk = {
   pickFolder: async () => (await Folders.pick()) ?? null,

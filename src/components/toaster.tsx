@@ -1,12 +1,12 @@
 import { cleanup, effect, Overlay, signal, Text, untracked, View } from "nsh";
 import { Button as BaseButton, Toast, type ToastEntry, ToastManager, ToastStack } from "nsh/base";
 
-/** A short message with one action, e.g. "REMOVED ~/code" · "UNDO". A new `id` replaces the shown one. */
+/** A short message with one action, e.g. "REMOVED FROM LIST" over "~/code" · "UNDO". A new `id` replaces the shown one. */
 export type Notice = {
   id: string;
-  /** What happened, upper case and bold. */
+  /** What happened: the first line, upper case and bold. */
   title: string;
-  /** What it happened to, e.g. a path: truncated at the end. */
+  /** What it happened to, e.g. a path: the second line, truncated at the end. */
   detail: string;
   action: string;
 };
@@ -105,11 +105,11 @@ export function Toaster(props: ToasterProps) {
               swipingClass="transition-none"
               swipeDirection="up"
             >
-              <View class="min-w-0 flex-1 flex-row items-center gap-1.5 pl-4 pr-3">
+              <View class="min-w-0 flex-1 items-center justify-center gap-0.5 px-4">
                 <Text class="text-sm font-bold uppercase text-card-foreground">
                   {notices.get(entry().id)?.title ?? ""}
                 </Text>
-                <Text class="min-w-0 flex-1 truncate text-sm text-card-foreground">
+                <Text class="max-w-full truncate text-sm text-card-foreground">
                   {notices.get(entry().id)?.detail ?? ""}
                 </Text>
               </View>

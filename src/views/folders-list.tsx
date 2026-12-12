@@ -25,7 +25,7 @@ export function FolderList(props: { store: Store }) {
                     icon="x"
                     size="icon"
                     variant="ghost"
-                    accessibilityLabel={`Remove ${folder().path}`}
+                    accessibilityLabel={`Remove ${folder().path} from list`}
                     tooltip="Remove from list"
                     class="-my-1.5 -mr-2"
                     onPress={() => s.removeFolder(folder().path)}
