@@ -1,6 +1,5 @@
-import { cleanup, Clipboard, signal, View } from "nsh";
+import { cleanup, Clipboard, signal } from "nsh";
 import { Button as BaseButton } from "nsh/base";
-import type { JSX } from "nsh/jsx-runtime";
 import { Icon } from "./icon";
 import { hint } from "./tooltip";
 
@@ -8,17 +7,10 @@ import { hint } from "./tooltip";
 const COPIED_FOR = 2000;
 
 /**
- * Copies `text` to the clipboard, then shows a check for 2 s. `children` (e.g. the text itself) come before the
- * icon and copy on press too; they can follow the hover with `group-hover:`. `class` is for layout only;
- * `iconClass` takes `tint-*` classes for the icon (see `Icon`).
+ * An icon button that copies `text` to the clipboard, then shows a check for 2 s. `class` is for layout only;
+ * `iconClass` takes `tint-*` classes for the icon (see `Icon`), e.g. `group-hover:` for the button's hover.
  */
-export function CopyButton(props: {
-  text: string;
-  label: string;
-  class?: string;
-  iconClass?: string;
-  children?: JSX.Element;
-}) {
+export function CopyButton(props: { text: string; label: string; class?: string; iconClass?: string }) {
   const copied = signal(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
   cleanup(() => clearTimeout(timer));
@@ -36,12 +28,12 @@ export function CopyButton(props: {
       onPress={() => void copy()}
       accessibilityLabel={copied() ? "Copied" : props.label}
       tooltip={hint(copied() ? "Copied" : props.label)}
-      class={`group min-w-0 flex-row items-center rounded-md transition-colors hover:bg-accent active:bg-accent/70 focus-visible:ring-2 focus-visible:ring-ring ${props.class ?? ""}`}
+      class={
+        "group size-7 items-center justify-center rounded-md transition-colors hover:bg-accent active:bg-accent/70 " +
+        `focus-visible:ring-2 focus-visible:ring-ring ${props.class ?? ""}`
+      }
     >
-      {props.children}
-      <View class="size-7 items-center justify-center">
-        <Icon name={copied() ? "check" : "copy"} tintClass={props.iconClass} />
-      </View>
+      <Icon name={copied() ? "check" : "copy"} tintClass={props.iconClass} />
     </BaseButton>
   );
 }
