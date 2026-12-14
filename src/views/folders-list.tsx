@@ -1,7 +1,7 @@
 import type { Store } from "../store";
 
 import { Text, View } from "nsh";
-import { Button, Checkbox, hint, Icon, ListRow, SizeBar } from "../components";
+import { Button, Checkbox, CopyButton, hint, Icon, ListRow, SizeBar } from "../components";
 
 export function FolderList(props: { store: Store }) {
   const s = props.store;
@@ -12,7 +12,7 @@ export function FolderList(props: { store: Store }) {
           <ListRow first={index() === 0}>
             <View class="min-w-0 flex-1 gap-1">
               <View class="w-full flex-row items-center">
-                <View class="min-w-0 flex-1">
+                <View class="min-w-0 shrink">
                   <Checkbox
                     checked={folder().selected && !s.missing().has(folder().path)}
                     disabled={s.missing().has(folder().path)}
@@ -20,6 +20,13 @@ export function FolderList(props: { store: Store }) {
                     onChange={(on) => s.setFolderSelected(folder().path, on)}
                   />
                 </View>
+                <CopyButton
+                  text={s.fullPath(folder().path)}
+                  label="Copy path"
+                  class="-my-1.5 ml-1"
+                  iconClass="tint-muted-foreground transition-colors group-hover:tint-foreground"
+                />
+                <View class="flex-1" />
                 <If when={!folder().home}>
                   <Button
                     icon="x"

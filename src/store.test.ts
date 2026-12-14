@@ -215,6 +215,7 @@ const fakeDisk = (
   return {
     asked,
     pickFolder: async () => picked,
+    fullPath: (folder) => folder.replace(/^~/, "/home/u"),
     missingFolders: async (folders) => {
       asked.push(folders);
       return folders.filter((f) => missing.includes(f));

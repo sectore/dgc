@@ -103,6 +103,17 @@ impl Folders {
         .await
         .map_err(|e| e.to_string()) // the blocking task panicked or was cancelled
     }
+
+    /// `folder` as an absolute path, to paste anywhere.
+    ///
+    /// # Rust
+    ///
+    /// `sys` is filled in by the call, not passed from TSX.
+    pub fn full(folder: String, sys: System) -> String {
+        expanded(&folder, home(&sys).as_deref())
+            .display()
+            .to_string()
+    }
 }
 
 fn home(sys: &System) -> Option<PathBuf> {

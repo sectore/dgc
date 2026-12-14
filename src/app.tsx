@@ -19,6 +19,7 @@ const removedNotice = (r: Removed | null): Notice | null =>
 const disk: Disk = {
   pickFolder: async () => (await Folders.pick()) ?? null,
   missingFolders: (folders) => Folders.missing(folders),
+  fullPath: (folder) => Folders.full(folder),
   loadKinds: async () => (await Kinds.load()).map((k) => ({ id: toKindId(k.id), name: k.name })),
   configPath: () => {
     const path = Kinds.path();
