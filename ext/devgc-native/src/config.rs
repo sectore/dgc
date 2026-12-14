@@ -19,7 +19,7 @@ struct File {
 }
 
 /// A rule kind: a marker file, with output folders next to it.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Rule {
     /// Unique key, `a-z0-9-`.
@@ -31,7 +31,7 @@ pub struct Rule {
 }
 
 /// An output folder.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Output {
     /// A folder name next to the marker, e.g. `target`.
@@ -49,8 +49,17 @@ pub struct KindInfo {
     pub name: String,
 }
 
+impl From<&Rule> for KindInfo {
+    fn from(rule: &Rule) -> Self {
+        KindInfo {
+            id: rule.id.clone(),
+            name: rule.name.clone(),
+        }
+    }
+}
+
 /// The kinds of `text`, in file order; else the first problem, with its line.
-pub fn parse(text: &str) -> Result<Vec<KindInfo>, String> {
+pub fn parse(text: &str) -> Result<Vec<Rule>, String> {
     let file: File = toml::from_str(text).map_err(|e| match e.span() {
         Some(span) => format!("line {}: {}", line_of(text, span.start), e.message()),
         None => e.message().to_string(),
@@ -73,10 +82,7 @@ pub fn parse(text: &str) -> Result<Vec<KindInfo>, String> {
                     }
                 })
                 .map_err(|e| format!("line {line}: kind `{}`: {e}", rule.id))?;
-            Ok(KindInfo {
-                id: rule.id,
-                name: rule.name,
-            })
+            Ok(rule)
         })
         .collect()
 }

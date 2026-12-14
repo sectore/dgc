@@ -35,6 +35,7 @@ outputs = [{ path = ".venv", contains = "pyvenv.cfg" }]   # folders next to it t
 - An error in the file (TOML, a missing or unknown field, a bad kind, no kind) gives no kinds. The kinds box shows
   the error with its line.
 - To get the defaults of a newer devgc version, delete the file and restart devgc.
+- Hidden folders (name starts with `.`) are not scanned. Add one to the scan folders to scan it.
 
 **For AI agents:** to add a kind, append a `[[kind]]` entry as above, with all four fields. Keep the other entries.
 
