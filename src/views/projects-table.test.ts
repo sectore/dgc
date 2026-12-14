@@ -2,17 +2,17 @@ import { expect, test } from "nsh/test";
 import { type Project, toKindId } from "../model";
 import { DEFAULT_SORT, nextSort, sortProjects, toSort } from "./projects-table";
 
-const p = (name: string, bytes: number, created: string | null): Project => ({
+const p = (name: string, bytes: number, created: number | null): Project => ({
   name,
   path: `~/${name}`,
   folder: "~",
   kind: toKindId("rust"),
   bytes,
   created,
-  lastBuild: "2026-01-01",
+  lastBuild: null,
 });
 
-const list = [p("b", 2, "2025-01-01"), p("a", 3, null), p("c", 1, "2024-01-01")];
+const list = [p("b", 2, 2000), p("a", 3, null), p("c", 1, 1000)];
 const names = (l: Project[]) => l.map((x) => x.name).join("");
 
 test("the default sort is largest first", () => {

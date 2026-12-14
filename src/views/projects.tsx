@@ -18,6 +18,7 @@ export function Projects(props: { store: Store }) {
   return (
     <Section
       title={projectsTitle(s.listed().selected, s.listed().count)}
+      busy={s.progress() !== null}
       large
       class="flex-1 pb-0"
       action={

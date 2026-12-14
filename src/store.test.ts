@@ -1,5 +1,13 @@
 import { expect, test } from "nsh/test";
-import { type Kind, type Project, projectKey, type ScanFolder, toKindId } from "./model";
+import {
+  type FolderFound,
+  type FoundProject,
+  type Kind,
+  type Project,
+  projectKey,
+  type ScanFolder,
+  toKindId,
+} from "./model";
 import { DEFAULT_SETTINGS } from "./settings";
 import {
   barParts,
@@ -12,11 +20,14 @@ import {
   grandTotal,
   kindStates,
   kindTotals,
+  lastScanTime,
   listRows,
+  nestedFolders,
   rowsOfKinds,
   scaleName,
   scanResults,
   scannedFolders,
+  scannedProjects,
   selectedKinds,
   shareText,
   shownKinds,
@@ -25,17 +36,22 @@ import {
   withFolderSelected,
   withMember,
   withoutFolder,
+  withProgress,
 } from "./store";
 import { sumBytes } from "./utils";
 
-const row = (path: string, folder: string, kind: string, bytes: number): Project => ({
+const found = (path: string, kind: string, bytes: number): FoundProject => ({
   name: path,
   path,
-  folder,
   kind: toKindId(kind),
   bytes,
   created: null,
-  lastBuild: "2026-01-01",
+  lastBuild: null,
+});
+
+const row = (path: string, folder: string, kind: string, bytes: number): Project => ({
+  ...found(path, kind, bytes),
+  folder,
 });
 
 const appRust = row("~/a/app", "~/a", "rust", 10);
@@ -206,14 +222,38 @@ test("shareText names both sizes", () => {
   expect(shareText(27.3e9, 52.5e9, "total")).toBe("27.3 GB of 52.5 GB total");
 });
 
-const fakeDisk = (
-  picked: string | null,
-  missing: string[],
-  load: () => Promise<Kind[]> = async () => kinds,
-): Disk & { asked: string[][] } => {
+type ScanCall = { folder: string; exclude: string[]; kinds: string[] };
+
+/** The defaults, with `folders` after home. */
+const settingsWith = (...folders: ScanFolder[]) => ({
+  ...DEFAULT_SETTINGS,
+  folders: [...DEFAULT_SETTINGS.folders, ...folders],
+});
+
+const fakeDisk = ({
+  picked = null,
+  missing = [],
+  load = async () => kinds,
+  scans = {},
+}: {
+  picked?: string | null;
+  missing?: string[];
+  load?: () => Promise<Kind[]>;
+  scans?: Record<string, FolderFound | Error>;
+} = {}): Disk & { asked: string[][]; scanned: ScanCall[] } => {
   const asked: string[][] = [];
+  const scanned: ScanCall[] = [];
   return {
     asked,
+    scanned,
+    scanFolder: async (folder, exclude, kinds, onProgress) => {
+      scanned.push({ folder, exclude, kinds });
+      onProgress({ marked: 1, sized: null }, []);
+      const result = scans[folder] ?? { projects: [], unreadable: [] };
+      if (result instanceof Error) throw result;
+      return result;
+    },
+    cancelScan: () => {},
     pickFolder: async () => picked,
     fullPath: (folder) => folder.replace(/^~/, "/home/u"),
     missingFolders: async (folders) => {
@@ -226,16 +266,15 @@ const fakeDisk = (
 };
 
 test("checkFolders marks missing folders and never asks for home", async () => {
-  const disk = fakeDisk(null, ["/mnt/c"]);
-  const saved = { ...DEFAULT_SETTINGS, folders: [...DEFAULT_SETTINGS.folders, folder("/mnt/c", true)] };
-  const s = createStore(saved, disk);
+  const disk = fakeDisk({ missing: ["/mnt/c"] });
+  const s = createStore(settingsWith(folder("/mnt/c", true)), disk);
   await s.checkFolders();
   expect(disk.asked).toEqual([["/mnt/c"]]);
   expect([...s.missing()]).toEqual(["/mnt/c"]);
 });
 
 test("addFolder adds the picked folder and checks it", async () => {
-  const s = createStore(DEFAULT_SETTINGS, fakeDisk("/mnt/c", ["/mnt/c"]));
+  const s = createStore(DEFAULT_SETTINGS, fakeDisk({ picked: "/mnt/c", missing: ["/mnt/c"] }));
   await s.addFolder();
   expect(s.folders().map((f) => f.path)).toEqual(["~", "/mnt/c"]);
   expect(s.missing().has("/mnt/c")).toBe(true);
@@ -243,17 +282,14 @@ test("addFolder adds the picked folder and checks it", async () => {
 });
 
 test("addFolder does nothing when cancelled", async () => {
-  const s = createStore(DEFAULT_SETTINGS, fakeDisk(null, []));
+  const s = createStore(DEFAULT_SETTINGS, fakeDisk());
   await s.addFolder();
   expect(s.folders()).toEqual(DEFAULT_SETTINGS.folders);
 });
 
 test("undoRemove puts the removed folder back where it was", () => {
-  const saved = {
-    ...DEFAULT_SETTINGS,
-    folders: [...DEFAULT_SETTINGS.folders, folder("~/a", false), folder("~/b", true)],
-  };
-  const s = createStore(saved, fakeDisk(null, []));
+  const saved = settingsWith(folder("~/a", false), folder("~/b", true));
+  const s = createStore(saved, fakeDisk());
   s.removeFolder("~/a");
   expect(s.folders().map((f) => f.path)).toEqual(["~", "~/b"]);
   s.undoRemove();
@@ -262,33 +298,99 @@ test("undoRemove puts the removed folder back where it was", () => {
 });
 
 test("toSettings keeps the saved state of a kind that did not load", async () => {
-  const saved = { ...DEFAULT_SETTINGS, kinds: { go: false } };
-  const s = createStore(saved, fakeDisk(null, []));
+  const s = createStore({ ...DEFAULT_SETTINGS, kinds: { go: false } }, fakeDisk());
   await s.loadKinds();
   s.setKind(rust, false);
   expect(s.toSettings().kinds).toEqual({ go: false, rust: false, node: true });
 });
 
 test("removeFolder keeps home and offers no undo for it", () => {
-  const s = createStore(DEFAULT_SETTINGS, fakeDisk(null, []));
+  const s = createStore(DEFAULT_SETTINGS, fakeDisk());
   s.removeFolder("~");
   expect(s.folders()).toEqual(DEFAULT_SETTINGS.folders);
   expect(s.removed()).toBeNull();
 });
 
 test("loadKinds keeps the selection of kinds over a reload", async () => {
-  const s = createStore({ ...DEFAULT_SETTINGS, kinds: { node: false } }, fakeDisk(null, []));
+  const s = createStore({ ...DEFAULT_SETTINGS, kinds: { node: false } }, fakeDisk());
   await s.loadKinds();
   expect([...s.kinds()]).toEqual([rust]);
   expect(s.config().state).toBe("valid");
 });
 
 test("a failing load gives no kinds and says why", async () => {
-  const s = createStore(
-    DEFAULT_SETTINGS,
-    fakeDisk(null, [], () => Promise.reject(new Error("panicked"))),
-  );
+  const s = createStore(DEFAULT_SETTINGS, fakeDisk({ load: () => Promise.reject(new Error("panicked")) }));
   await s.loadKinds();
   expect(s.kindList()).toEqual([]);
   expect(s.config()).toEqual({ state: "invalid", error: "panicked" });
+});
+
+test("scannedProjects takes done and running scans of the given folders", () => {
+  const a = found("~/a/x", "rust", 1);
+  const b = found("~/b/y", "node", 2);
+  const scans = new Map([
+    ["~/a", { state: "done" as const, time: 5, projects: [a], unreadable: [] }],
+    ["~/b", { state: "running" as const, progress: { marked: 1, sized: 0 }, projects: [b] }],
+  ]);
+  expect(scannedProjects(scans, ["~/a", "~/b"])).toEqual([a, b]);
+  expect(scannedProjects(scans, ["~/a"])).toEqual([a]);
+  expect(lastScanTime(scans)).toBe(5);
+  expect(lastScanTime(new Map())).toBeNull();
+});
+
+test("withProgress adds projects to a running scan only", () => {
+  const a = found("~/a", "rust", 1);
+  const running = { state: "running" as const, progress: { marked: 0, sized: null }, projects: [] };
+  expect(withProgress(running, { marked: 2, sized: 1 }, [a])).toEqual({
+    state: "running",
+    progress: { marked: 2, sized: 1 },
+    projects: [a],
+  });
+  expect(withProgress({ state: "idle" }, { marked: 2, sized: 1 }, [a])).toEqual({ state: "idle" });
+});
+
+test("nestedFolders gives the folders inside one", () => {
+  expect(nestedFolders("~", ["~", "~/a", "/mnt"])).toEqual(["~/a"]);
+  expect(nestedFolders("~/a", ["~", "~/a", "~/ab"])).toEqual([]);
+});
+
+test("scan runs the selected folders in order, each without the folders inside it", async () => {
+  const app = found("~/code/app", "rust", 10);
+  const disk = fakeDisk({ scans: { "~/code": { projects: [app], unreadable: ["~/code/x"] } } });
+  const s = createStore(settingsWith(folder("~/code", true), folder("~/b", false)), disk);
+  await s.loadKinds();
+  const scanning = s.scan();
+  expect(s.scanOf("~").state).toBe("running");
+  expect(s.scanOf("~/code").state).toBe("running");
+  await scanning;
+  expect(disk.scanned).toEqual([
+    { folder: "~", exclude: ["~/code"], kinds: [rust, node] },
+    { folder: "~/code", exclude: [], kinds: [rust, node] },
+  ]);
+  expect(s.scanOf("~/code")).toMatchObject({ state: "done", projects: [app], unreadable: ["~/code/x"] });
+  expect(s.scanOf("~/b")).toEqual({ state: "idle" });
+  expect(s.visible()).toEqual([{ ...app, folder: "~/code" }]);
+  expect(s.progress()).toBeNull();
+  expect(s.lastScan()).not.toBeNull();
+});
+
+test("cancel ends the scan: all folders back to not scanned, no projects", async () => {
+  const app = found("~/app", "rust", 5);
+  const disk = fakeDisk({ scans: { "~": { projects: [app], unreadable: [] } } });
+  const s = createStore(settingsWith(folder("~/a", true), folder("~/b", true)), disk);
+  await s.loadKinds();
+  const scanning = s.scan();
+  s.cancel();
+  await scanning;
+  expect(disk.scanned.map((x) => x.folder)).toEqual(["~"]);
+  for (const path of ["~", "~/a", "~/b"]) expect(s.scanOf(path)).toEqual({ state: "idle" });
+  expect(s.visible()).toEqual([]);
+  expect(s.progress()).toBeNull();
+});
+
+test("a folder that fails shows its error", async () => {
+  const s = createStore(DEFAULT_SETTINGS, fakeDisk({ scans: { "~": new Error("~: denied") } }));
+  await s.scan();
+  expect(s.scanOf("~")).toEqual({ state: "error", error: "~: denied" });
+  expect(s.lastScan()).toBeNull();
 });

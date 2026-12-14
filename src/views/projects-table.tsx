@@ -1,6 +1,6 @@
 import { computed, signal, Text, View } from "nsh";
 import { DataTable, type DataTableColumn, type DataTableHeaderCell } from "nsh/base";
-import { formatBytes, kindName } from "../utils";
+import { formatBytes, formatTime, kindName } from "../utils";
 import { type Project, projectKey } from "../model";
 import type { Store } from "../store";
 import { Checkbox, Icon } from "../components";
@@ -40,11 +40,11 @@ export const toSort = (key: string, direction: "ascending" | "descending"): Sort
 
 /** Compares two projects by one key. A missing date (`null`) counts as the oldest. */
 function compare(a: Project, b: Project, key: SortKey): number {
-  if (key === "bytes") return a.bytes - b.bytes;
-  const x = a[key] ?? "";
-  const y = b[key] ?? "";
-  return x < y ? -1 : x > y ? 1 : 0;
+  if (key === "name" || key === "kind") return a[key] < b[key] ? -1 : a[key] > b[key] ? 1 : 0;
+  return (a[key] ?? 0) - (b[key] ?? 0);
 }
+
+const date = (ms: number | null) => (ms === null ? "—" : formatTime(ms));
 
 /** A sorted copy. The sort is stable: ties keep their order, so rows do not jump. */
 export function sortProjects(list: Project[], sort: Sort = DEFAULT_SORT): Project[] {
@@ -111,8 +111,8 @@ export function ProjectsTable(props: { store: Store }) {
       data={rows().map((p) => ({
         name: p.name,
         kind: kindName(s.kindList(), p.kind),
-        created: p.created ?? "—",
-        lastBuild: p.lastBuild,
+        created: date(p.created),
+        lastBuild: date(p.lastBuild),
         bytes: formatBytes(p.bytes),
       }))}
       classes={{
@@ -170,7 +170,7 @@ export function ProjectsTable(props: { store: Store }) {
       }}
       empty={
         <Text class="px-2 py-6 text-center text-sm text-muted-foreground">
-          No projects. Select folders and kinds, then rescan.
+          No projects. Select folders and kinds, then scan.
         </Text>
       }
     />

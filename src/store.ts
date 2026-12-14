@@ -4,6 +4,8 @@ import {
   type FoundProject,
   type BarPart,
   type ConfigPath,
+  type FolderFound,
+  type FolderScan,
   type Kind,
   type KindFilter,
   type KindId,
@@ -12,10 +14,9 @@ import {
   type KindsConfig,
   type Project,
   projectKey,
-  SAMPLE_LAST_SCAN,
-  SAMPLE_PROJECTS,
   HOME,
   type ScanFolder,
+  type ScanProgress,
 } from "./model";
 import type { Settings } from "./settings";
 import { formatBytes, kindName, sumBytes } from "./utils";
@@ -41,7 +42,21 @@ export type Disk = {
   loadKinds(): Promise<Kind[]>;
   /** Where `config.toml` is; `null` without one (headless tests). */
   configPath(): ConfigPath | null;
+  /**
+   * The projects in `folder` of `kinds`, not inside `exclude`. Calls `onProgress` while it
+   * runs, with the projects complete since the last call. One scan at a time. Throws if `folder` can't be read.
+   */
+  scanFolder(
+    folder: string,
+    exclude: string[],
+    kinds: KindId[],
+    onProgress: (progress: ScanProgress, projects: FoundProject[]) => void,
+  ): Promise<FolderFound>;
+  /** Ends the running scan early. */
+  cancelScan(): void;
 };
+
+const IDLE: FolderScan = { state: "idle" };
 
 const passes = (filter: KindFilter, id: KindId) => filter.size === 0 || filter.has(id);
 
@@ -74,6 +89,38 @@ export function folderOf(path: string, folders: string[]): string | undefined {
     .filter((f) => holds(f, path))
     .reduce<string | undefined>((a, f) => (a && a.length >= f.length ? a : f), undefined);
 }
+
+/** The projects of scans that are done or running, of `folders` only. */
+export function scannedProjects(scans: ReadonlyMap<string, FolderScan>, folders: string[]): FoundProject[] {
+  return folders.flatMap((path) => {
+    const scan = scans.get(path);
+    return scan?.state === "done" || scan?.state === "running" ? scan.projects : [];
+  });
+}
+
+/** The selected folders inside `folder`: its scan leaves them out. */
+export const nestedFolders = (folder: string, folders: string[]) =>
+  folders.filter((f) => f !== folder && holds(folder, f));
+
+export function lastScanTime(scans: ReadonlyMap<string, FolderScan>): number | null {
+  const times = [...scans.values()].flatMap((s) => (s.state === "done" ? [s.time] : []));
+  return times.length > 0 ? Math.max(...times) : null;
+}
+
+export function runningProgress(scans: ReadonlyMap<string, FolderScan>): ScanProgress | null {
+  for (const s of scans.values()) if (s.state === "running") return s.progress;
+  return null;
+}
+
+export const withScan = (scans: ReadonlyMap<string, FolderScan>, path: string, scan: FolderScan) =>
+  new Map(scans).set(path, scan);
+
+/** A running scan after a progress report: the new progress, and the new projects added. */
+export function withProgress(scan: FolderScan, progress: ScanProgress, projects: FoundProject[]): FolderScan {
+  return scan.state === "running" ? { ...scan, progress, projects: [...scan.projects, ...projects] } : scan;
+}
+
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** The folders to scan: selected and found. */
 export const scannedFolders = (folders: ScanFolder[], missing: ReadonlySet<string>) =>
@@ -182,7 +229,7 @@ export function shareText(part: number, whole: number, of: string): string {
   return `${formatBytes(part)} of ${formatBytes(whole)} ${of}`;
 }
 
-/** The app's state: starts with the `saved` settings; the kinds come with `loadKinds`; the projects are sample data. */
+/** The app's state: starts with the `saved` settings; the kinds come with `loadKinds`; the projects with `scan`. */
 export function createStore(saved: Settings, disk: Disk) {
   const folders = signal(saved.folders);
   /** Paths of folders not found: checked at start and on add, not saved. */
@@ -208,6 +255,10 @@ export function createStore(saved: Settings, disk: Disk) {
   const sidebarWidth = signal(saved.sidebarWidth);
   const kindsHeight = signal(saved.kindsHeight);
   const totalsHeight = signal(saved.totalsHeight);
+  /** The scan of each folder, by path. A folder not in it is `idle`. */
+  const scans = signal<ReadonlyMap<string, FolderScan>>(new Map());
+  /** Set by `cancel`: also between two folders, where Rust has no scan to end. */
+  let cancelled = false;
 
   const activeKinds = computed(() => kindList().filter((k) => kinds().has(k.id)));
 
@@ -216,7 +267,15 @@ export function createStore(saved: Settings, disk: Disk) {
   /** The kinds the list is filtered to. A deselected or removed kind drops out, and comes back with the kind. */
   const filter = computed(() => new Set([...pressed()].filter((id) => activeIds().has(id))));
 
-  const results = computed(() => scanResults(SAMPLE_PROJECTS, scannedFolders(folders(), missing()), activeIds()));
+  const toScan = computed(() => scannedFolders(folders(), missing()));
+
+  const results = computed(() => scanResults(scannedProjects(scans(), toScan()), toScan(), activeIds()));
+
+  const progress = computed(() => runningProgress(scans()));
+
+  const lastScan = computed(() => lastScanTime(scans()));
+
+  const setScan = (path: string, scan: FolderScan) => scans.update((map) => withScan(map, path, scan));
 
   /** The project list. */
   const visible = computed(() => listRows(results(), filter()));
@@ -253,7 +312,33 @@ export function createStore(saved: Settings, disk: Disk) {
     try {
       config.set({ state: "valid", kinds: await disk.loadKinds() });
     } catch (error) {
-      config.set({ state: "invalid", error: error instanceof Error ? error.message : String(error) });
+      config.set({ state: "invalid", error: message(error) });
+    }
+  }
+
+  /** Scans the selected folders one after the other, with the selected kinds. Clears all results first. */
+  async function scan() {
+    if (untracked(() => progress()) !== null) return;
+    const paths = untracked(() => toScan());
+    const kinds = [...untracked(() => activeIds())];
+    const start: FolderScan = { state: "running", progress: { marked: 0, sized: null }, projects: [] };
+    scans.set(new Map(paths.map((path) => [path, start])));
+    cancelled = false;
+    for (const path of paths) {
+      let next: FolderScan;
+      try {
+        const found = await disk.scanFolder(path, nestedFolders(path, paths), kinds, (p, projects) =>
+          scans.update((map) => withScan(map, path, withProgress(map.get(path) ?? IDLE, p, projects))),
+        );
+        next = { state: "done", time: Date.now(), ...found };
+      } catch (error) {
+        next = { state: "error", error: message(error) };
+      }
+      if (cancelled) {
+        scans.set(new Map());
+        return;
+      }
+      setScan(path, next);
     }
   }
 
@@ -291,7 +376,15 @@ export function createStore(saved: Settings, disk: Disk) {
     folderScale,
     folderPercent,
     folderShare,
-    lastScan: SAMPLE_LAST_SCAN,
+    lastScan,
+    progress,
+    scanOf: (path: string) => scans().get(path) ?? IDLE,
+    scan,
+    /** Ends the scan: all folders back to not scanned, no projects. */
+    cancel() {
+      cancelled = true;
+      disk.cancelScan();
+    },
     appearance,
     sidebarWidth,
     kindsHeight,

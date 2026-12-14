@@ -2,7 +2,7 @@ import { type Modifiers, platform, Scroll, signal, Text, View } from "nsh";
 import { formatBytes, projectCount, sumBytes } from "../utils";
 import type { KindFilter, KindId, KindTotal } from "../model";
 import type { Store } from "../store";
-import { PressRow, Section, SizeBar } from "../components";
+import { BusyBar, PressRow, Section, SizeBar } from "../components";
 
 /** The headline: the filtered kinds, else Total. */
 export function headline(totals: KindTotal[], filter: KindFilter) {
@@ -44,17 +44,19 @@ export function Totals(props: { store: Store }) {
           <Text class="text-2xl font-semibold uppercase text-foreground">{formatBytes(title().bytes)}</Text>
           <Text class="text-sm font-bold uppercase text-muted-foreground">{title().label}</Text>
         </View>
-        <SizeBar
-          large
-          parts={s.totals().map((t) => ({ bytes: t.bytes, selected: t.selected }))}
-          highlight={s.totals().flatMap((t, i) => (s.filter().has(t.kind.id) ? [i] : []))}
-          onHover={(i) => hovered.set(i)}
-          onSelect={(i, modifiers) => {
-            const total = s.totals()[i];
-            if (total) press(total.kind.id, modifiers);
-          }}
-          segmentLabel={(i) => `Show ${s.totals()[i]?.kind.name}`}
-        />
+        <If when={s.progress() === null || s.all().count > 0} else={<BusyBar large label="Scanning" />}>
+          <SizeBar
+            large
+            parts={s.totals().map((t) => ({ bytes: t.bytes, selected: t.selected }))}
+            highlight={s.totals().flatMap((t, i) => (s.filter().has(t.kind.id) ? [i] : []))}
+            onHover={(i) => hovered.set(i)}
+            onSelect={(i, modifiers) => {
+              const total = s.totals()[i];
+              if (total) press(total.kind.id, modifiers);
+            }}
+            segmentLabel={(i) => `Show ${s.totals()[i]?.kind.name}`}
+          />
+        </If>
       </View>
       <Scroll class="mx-2 mt-2 flex-1">
         <PressRow selected={s.filter().size === 0} onPress={() => s.pressKind(null, false)}>

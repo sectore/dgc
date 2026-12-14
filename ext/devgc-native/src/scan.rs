@@ -5,7 +5,8 @@
 //! links, other devices, outputs of any kind, or the excluded folders.
 //!
 //! Two passes: the walk notes the folders with a marker, then each one with outputs becomes a
-//! project or joins the project around it.
+//! project or joins the project around it. A running scan shares its progress and each complete
+//! project ([`Shared`]), and ends early on a cancel.
 
 use crate::config::{Output, Rule};
 use crate::platform;
@@ -14,11 +15,13 @@ use std::collections::{BTreeSet, HashSet};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 use std::time::SystemTime;
 use walkdir::{DirEntry, WalkDir};
 
 /// A project of one kind.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Project {
     /// The folder with the marker.
     pub path: PathBuf,
@@ -49,6 +52,37 @@ impl Size {
     }
 }
 
+/// What a running scan shares with the thread that started it.
+#[derive(Debug, Default)]
+pub struct Shared {
+    /// Set to end the scan early; it then finds nothing.
+    pub cancel: AtomicBool,
+    /// The folders with a marker found so far.
+    pub marked: AtomicUsize,
+    /// Set when the walk is done and the marked folders are sized.
+    pub sizing: AtomicBool,
+    /// The marked folders sized so far.
+    pub sized: AtomicUsize,
+    /// The projects complete since the last [`Shared::take`].
+    pub projects: Mutex<Vec<Project>>,
+}
+
+impl Shared {
+    /// The projects complete since the last call.
+    pub fn take(&self) -> Vec<Project> {
+        std::mem::take(&mut self.projects.lock().unwrap_or_else(|e| e.into_inner()))
+    }
+
+    fn complete(&self, project: &Project) {
+        let mut projects = self.projects.lock().unwrap_or_else(|e| e.into_inner());
+        projects.push(project.clone());
+    }
+
+    fn cancelled(&self) -> bool {
+        self.cancel.load(Relaxed)
+    }
+}
+
 /// What a scan found.
 #[derive(Debug, Default)]
 pub struct Found {
@@ -58,12 +92,14 @@ pub struct Found {
 }
 
 /// The projects in `root` of the kinds `selected` (ids), not inside `exclude`. `rules` are all
-/// rules: the walk goes into no output of any of them. Errors: `root` is not a readable folder.
+/// rules: the walk goes into no output of any of them. A cancel (`shared.cancel`) ends it early, with what it found so far.
+/// Errors: `root` is not a readable folder.
 pub fn scan(
     root: &Path,
     exclude: &[PathBuf],
     rules: &[Rule],
     selected: &[String],
+    shared: &Shared,
 ) -> io::Result<Found> {
     let meta = fs::metadata(root)?;
     if !meta.is_dir() {
@@ -87,12 +123,15 @@ pub fn scan(
         .into_iter()
         .filter_entry(|e| e.depth() == 0 || !e.file_type().is_dir() || enter(e, rules, exclude));
     for entry in walk {
+        if shared.cancelled() {
+            return Ok(found);
+        }
         match entry {
             Ok(e) if !e.file_type().is_dir() => {
                 let dir = e.path().parent().unwrap_or(root);
                 for (k, set) in markers.iter().enumerate() {
-                    if set.is_match(e.file_name()) {
-                        marked.insert((dir.to_path_buf(), k));
+                    if set.is_match(e.file_name()) && marked.insert((dir.to_path_buf(), k)) {
+                        shared.marked.fetch_add(1, Relaxed);
                     }
                 }
             }
@@ -102,22 +141,34 @@ pub fn scan(
     }
 
     // Pass 2: a marked folder with outputs is a project, or part of the open project of its kind.
+    // In sorted order, the folders inside a project come right after it: an open project that
+    // a folder is not inside is complete.
+    shared.sizing.store(true, Relaxed);
     let mut open: Vec<Option<usize>> = vec![None; rules.len()];
     for (dir, k) in marked {
+        for slot in &mut open {
+            if let Some(i) = slot.take_if(|i| !dir.starts_with(&found.projects[*i].path)) {
+                shared.complete(&found.projects[i]);
+            }
+        }
         let rule = &rules[k];
         let outputs: Vec<_> = rule
             .outputs
             .iter()
             .filter_map(|output| output_in(&dir, output, device))
             .collect();
+        let mut size = Size::default();
+        for output in &outputs {
+            size.add(measure(output, &mut found.unreadable, &shared.cancel));
+        }
+        if shared.cancelled() {
+            return Ok(found);
+        }
+        shared.sized.fetch_add(1, Relaxed);
         if outputs.is_empty() {
             continue;
         }
-        let mut size = Size::default();
-        for output in &outputs {
-            size.add(measure(output, &mut found.unreadable));
-        }
-        match open[k].filter(|&i| dir.starts_with(&found.projects[i].path)) {
+        match open[k] {
             Some(i) => {
                 let project = &mut found.projects[i];
                 project.outputs.extend(outputs);
@@ -133,6 +184,9 @@ pub fn scan(
                 });
             }
         }
+    }
+    for i in open.into_iter().flatten() {
+        shared.complete(&found.projects[i]);
     }
     Ok(found)
 }
@@ -176,12 +230,15 @@ fn holds(dir: &Path, output: &Output) -> bool {
 }
 
 /// The size of `dir` and all in it, on its device only. Links are counted, never followed.
-/// Folders it can't read go to `unreadable`.
-fn measure(dir: &Path, unreadable: &mut Vec<PathBuf>) -> Size {
+/// Folders it can't read go to `unreadable`. Ends early on `cancel`.
+fn measure(dir: &Path, unreadable: &mut Vec<PathBuf>, cancel: &AtomicBool) -> Size {
     let mut size = Size::default();
     let mut seen = HashSet::new();
     // `WalkDir` does not follow links by default.
     for entry in WalkDir::new(dir).same_file_system(true) {
+        if cancel.load(Relaxed) {
+            break;
+        }
         let meta = match entry.and_then(|e| e.metadata()) {
             Ok(meta) => meta,
             Err(e) => {
@@ -221,7 +278,7 @@ mod tests {
     fn scanned(root: &Path, exclude: &[PathBuf]) -> Found {
         let rules = config::parse(config::DEFAULTS).unwrap();
         let ids: Vec<_> = rules.iter().map(|r| r.id.clone()).collect();
-        scan(root, exclude, &rules, &ids).unwrap()
+        scan(root, exclude, &rules, &ids, &Shared::default()).unwrap()
     }
 
     /// The projects as (path in `root`, kind), sorted.
@@ -310,7 +367,14 @@ mod tests {
         put(tmp.path(), "a/node_modules/dep/Cargo.toml");
         put(tmp.path(), "a/node_modules/dep/target/CACHEDIR.TAG");
         let rules = config::parse(config::DEFAULTS).unwrap();
-        let found = scan(tmp.path(), &[], &rules, &["rust".into()]).unwrap();
+        let found = scan(
+            tmp.path(),
+            &[],
+            &rules,
+            &["rust".into()],
+            &Shared::default(),
+        )
+        .unwrap();
         assert!(found.projects.is_empty());
     }
 
@@ -375,6 +439,43 @@ mod tests {
     fn a_missing_scan_folder_is_an_error() {
         let tmp = tempfile::tempdir().unwrap();
         let rules = config::parse(config::DEFAULTS).unwrap();
-        assert!(scan(&tmp.path().join("gone"), &[], &rules, &[]).is_err());
+        let shared = Shared::default();
+        assert!(scan(&tmp.path().join("gone"), &[], &rules, &[], &shared).is_err());
+    }
+
+    #[test]
+    fn a_cancelled_scan_stops_early() {
+        let tmp = tempfile::tempdir().unwrap();
+        put(tmp.path(), "a/package.json");
+        put(tmp.path(), "a/node_modules/x");
+        let rules = config::parse(config::DEFAULTS).unwrap();
+        let shared = Shared::default();
+        shared.cancel.store(true, Relaxed);
+        let found = scan(tmp.path(), &[], &rules, &["node".into()], &shared).unwrap();
+        assert!(found.projects.is_empty());
+        assert!(shared.take().is_empty());
+    }
+
+    #[test]
+    fn each_project_is_shared_once_complete_with_its_members() {
+        let tmp = tempfile::tempdir().unwrap();
+        put(tmp.path(), "w/Cargo.toml");
+        put(tmp.path(), "w/target/CACHEDIR.TAG");
+        put(tmp.path(), "w/crates/m/Cargo.toml");
+        put(tmp.path(), "w/crates/m/target/CACHEDIR.TAG");
+        put(tmp.path(), "x/Cargo.toml");
+        put(tmp.path(), "x/target/CACHEDIR.TAG");
+        // Marked, but no output: sized, not a project.
+        put(tmp.path(), "y/Cargo.toml");
+        let rules = config::parse(config::DEFAULTS).unwrap();
+        let shared = Shared::default();
+        let found = scan(tmp.path(), &[], &rules, &["rust".into()], &shared).unwrap();
+        let complete = shared.take();
+        let paths: Vec<_> = complete.iter().map(|p| p.path.clone()).collect();
+        assert_eq!(paths, [tmp.path().join("w"), tmp.path().join("x")]);
+        assert_eq!(complete[0].outputs.len(), 2);
+        assert_eq!(found.projects.len(), 2);
+        assert_eq!(shared.marked.load(Relaxed), 4);
+        assert_eq!(shared.sized.load(Relaxed), 4);
     }
 }

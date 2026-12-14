@@ -1,4 +1,4 @@
-// Only the wiring of views, on static sample data (`src/model.ts`). Logic has its tests next to its file.
+// Only the wiring of views. Logic has its tests next to its file. Projects come from a scan of `tests/fixture`.
 // Headless tests have no app data folder: the app touches no `config.toml`, the kinds are those of `defaults.toml`.
 // `texts()` returns text as drawn: titles and buttons with the `uppercase` class are upper case.
 import { expect, open, test } from "nsh/test";
@@ -6,10 +6,41 @@ import { expect, open, test } from "nsh/test";
 // The default is an iOS phone (390x844): the right column would be outside the screen.
 const openApp = () => open("./App.tsx", { platform: "linux", width: 1100, height: 760 });
 
-test("a deselected folder hides its projects", async () => {
+/** Python projects billing and chat-server, Haskell project docs-site: an absolute path, beside this file. */
+const FIXTURE = decodeURIComponent(new URL("./tests/fixture", import.meta.url).pathname);
+
+/** The app with only the fixture selected, after a scan of it. */
+async function openScanned() {
+  const folders = [
+    { path: "~", selected: false },
+    { path: FIXTURE, selected: true },
+  ];
+  const storage = { settings: JSON.stringify({ folders }) };
+  const app = await open("./App.tsx", { platform: "linux", width: 1100, height: 760, storage });
+  await app.press("role:button[Scan]");
+  // Until the footer shows no progress: a failed check below then shows what the app has (an error, a missing folder).
+  await app.waitUntil(() => app.count("role:button[Cancel]") === 0);
+  expect(app.texts()).toContain("3 PROJECTS");
+  return app;
+}
+
+test("before the first scan: Scan, folders not scanned, no projects", async () => {
   const app = await openApp();
-  expect(app.texts()).toContain("billing");
-  await app.press("role:checkbox[~]");
+  expect(app.count("role:button[Scan]")).toBe(1);
+  expect(app.texts()).toContain("NOT SCANNED");
+  expect(app.texts()).toContain("0 PROJECTS");
+});
+
+test("a scan lists the projects and offers Rescan", async () => {
+  const app = await openScanned();
+  for (const name of ["billing", "chat-server", "docs-site"]) expect(app.texts()).toContain(name);
+  expect(app.count("role:button[Rescan]")).toBe(1);
+});
+
+test("a deselected folder hides its projects", async () => {
+  const app = await openScanned();
+  // A name in brackets that starts with "/" is a regex.
+  await app.press("role:checkbox[/tests.fixture$/]");
   expect(app.texts()).not.toContain("billing");
 });
 
@@ -29,8 +60,8 @@ test("the Undo toast counts down, Undo brings the folder back", async () => {
 });
 
 test("a deselected kind hides its projects", async () => {
-  const app = await openApp();
-  await app.press("role:checkbox[Node]");
+  const app = await openScanned();
+  await app.press("role:checkbox[Haskell]");
   expect(app.texts()).not.toContain("docs-site");
   expect(app.texts()).toContain("chat-server");
 });
@@ -41,24 +72,24 @@ test("the kinds of defaults.toml show", async () => {
 });
 
 test("Clean shows only with a selection", async () => {
-  const app = await openApp();
+  const app = await openScanned();
   const clean = () => app.texts().some((t) => t.startsWith("CLEAN"));
   expect(clean()).toBe(false);
-  await app.press("label:Select billing (Rust)");
+  await app.press("label:Select billing (Python)");
   expect(clean()).toBe(true);
 });
 
 test("a press on a bar segment filters the list", async () => {
-  const app = await openApp();
-  await app.press("label:Show Rust");
+  const app = await openScanned();
+  await app.press("label:Show Python");
   expect(app.texts()).not.toContain("docs-site");
 });
 
 test("Ctrl+press adds a kind to the filter", async () => {
-  const app = await openApp();
-  await app.press("label:Show Rust");
+  const app = await openScanned();
+  await app.press("label:Show Python");
   await app.keyboard.down("ctrl");
-  await app.press("label:Show Node");
+  await app.press("label:Show Haskell");
   await app.keyboard.up("ctrl");
   expect(app.texts()).toContain("chat-server");
   expect(app.texts()).toContain("docs-site");

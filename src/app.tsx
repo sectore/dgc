@@ -1,8 +1,8 @@
-import { Folders, Kinds } from "devgc-native";
+import { Folders, Kinds, type ProjectInfo, type Rules } from "devgc-native";
 import { effect, setColorScheme, View } from "nsh";
 import { Application, Menu } from "nsh/desktop";
 import { applicationMenu, menuPlace } from "./menu";
-import { toKindId } from "./model";
+import { type FoundProject, toKindId } from "./model";
 import { loadSettings, saveSettings } from "./settings";
 import { createStore, type Disk, type Removed } from "./store";
 import { type Notice, Resizable, ResizablePanel, Toaster } from "./components";
@@ -16,15 +16,37 @@ import { TitleBar } from "./views/titlebar";
 const removedNotice = (r: Removed | null): Notice | null =>
   r && { id: `removed-${r.id}`, title: "Removed from list", detail: r.folder.path, action: "Undo" };
 
+const toFoundProject = (p: ProjectInfo): FoundProject => ({
+  name: p.path.split("/").pop() ?? p.path,
+  path: p.path,
+  kind: toKindId(p.kind),
+  bytes: p.bytes,
+  created: null,
+  lastBuild: p.lastBuild ?? null,
+});
+
+let rules: Rules | null = null;
+
 const disk: Disk = {
   pickFolder: async () => (await Folders.pick()) ?? null,
   missingFolders: (folders) => Folders.missing(folders),
   fullPath: (folder) => Folders.full(folder),
-  loadKinds: async () => (await Kinds.load()).kinds.map((k) => ({ id: toKindId(k.id), name: k.name })),
+  loadKinds: async () => {
+    rules = await Kinds.load();
+    return rules.kinds.map((k) => ({ id: toKindId(k.id), name: k.name }));
+  },
   configPath: () => {
     const path = Kinds.path();
     return path ? { shown: path.shown, full: path.full } : null;
   },
+  scanFolder: async (folder, exclude, kinds, onProgress) => {
+    if (rules === null) throw new Error("No kinds loaded");
+    const found = await rules.scan(folder, exclude, kinds, (p) =>
+      onProgress({ marked: p.marked, sized: p.sized ?? null }, p.projects.map(toFoundProject)),
+    );
+    return { projects: found.projects.map(toFoundProject), unreadable: found.unreadable };
+  },
+  cancelScan: () => rules?.cancel(),
 };
 
 // `mount` waits for these `await`s: the first frame has the saved appearance, the kinds and the missing folders.

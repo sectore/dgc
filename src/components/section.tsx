@@ -11,6 +11,7 @@ export function Section(props: {
   title?: string;
   icon?: IconName;
   large?: boolean;
+  busy?: boolean;
   action?: JSX.Element;
   class?: string;
   scroll?: boolean;
@@ -26,6 +27,11 @@ export function Section(props: {
             <Text class={`font-semibold uppercase text-card-foreground ${props.large ? "text-2xl" : "text-sm"}`}>
               {props.title}
             </Text>
+            <If when={props.busy}>
+              <View class="animate-spin">
+                <Icon name="arrows-clockwise" tint="muted-foreground" />
+              </View>
+            </If>
           </View>
           {props.action}
         </View>
