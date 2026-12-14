@@ -32,9 +32,9 @@ test("parseSettings drops unknown keys", () => {
   expect(parseSettings('{"old":1}')).toEqual(DEFAULT_SETTINGS);
 });
 
-test("parseSettings keeps known kinds with a boolean state only", () => {
+test("parseSettings keeps kinds of any id with a boolean state", () => {
   const json = '{"kinds":{"rust":false,"node":"yes","go":true}}';
-  expect(parseSettings(json).kinds).toEqual({ rust: false });
+  expect(parseSettings(json).kinds).toEqual({ rust: false, go: true });
   for (const kinds of ["[]", "null", '"rust"']) {
     expect(parseSettings(`{"kinds":${kinds}}`).kinds).toEqual({});
   }

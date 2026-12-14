@@ -1,5 +1,6 @@
-import { Button, Section } from "../components";
-import { Store } from "../store";
+import { Text } from "nsh";
+import { Section } from "../components";
+import type { Store } from "../store";
 import { KindList } from "./kinds-list";
 
 export function Kinds(props: { store: Store }) {
@@ -8,18 +9,11 @@ export function Kinds(props: { store: Store }) {
     <Section
       title="Kinds to scan"
       icon="stack"
-      action={
-        <Button
-          icon="plus"
-          size="icon"
-          variant="ghost"
-          accessibilityLabel="Add kind"
-          tooltip="Add kind"
-          onPress={() => {}}
-        />
-      }
       class="flex-1"
       scroll
+      footer={
+        <If when={s.configPath}>{(path) => <Text class="truncate text-xs text-muted-foreground">{path()}</Text>}</If>
+      }
     >
       <KindList store={s} />
     </Section>

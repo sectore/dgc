@@ -1,5 +1,5 @@
 import { Storage } from "nsh";
-import { APPEARANCES, type Appearance, HOME, HOME_FOLDER, KINDS, type KindStates, type ScanFolder } from "./model";
+import { APPEARANCES, type Appearance, HOME, HOME_FOLDER, type KindStates, type ScanFolder } from "./model";
 
 /** What the app keeps between runs. */
 export type Settings = {
@@ -56,12 +56,10 @@ export function parseSettings(json: string | null): Settings {
 
 const parseSize = (value: unknown) => (typeof value === "number" && value > 0 ? value : undefined);
 
-/** The states of known kinds. An unknown id or a value that is not a boolean drops out. */
+/** The kind states, of any id: a kind that did not load now (e.g. an error in `config.toml`) keeps its state. A value that is not a boolean drops out. */
 function parseKinds(value: unknown): KindStates {
-  const saved = toObject(value);
   const states: KindStates = {};
-  for (const { id } of KINDS) {
-    const on = saved[id];
+  for (const [id, on] of Object.entries(toObject(value))) {
     if (typeof on === "boolean") states[id] = on;
   }
   return states;

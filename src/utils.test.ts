@@ -1,4 +1,5 @@
 import { expect, test } from "nsh/test";
+import { toKindId } from "./model";
 import { barShadow, formatBytes, kindName, projectCount, sumBytes } from "./utils";
 
 test("formatBytes uses decimal units with one decimal", () => {
@@ -24,8 +25,9 @@ test("sumBytes adds the bytes of all items", () => {
 });
 
 test("kindName gives the display name of a kind", () => {
-  expect(kindName("rust")).toBe("Rust");
-  expect(kindName("nix-roots")).toBe("Nix roots");
+  const kinds = [{ id: toKindId("rust"), name: "Rust" }];
+  expect(kindName(kinds, toKindId("rust"))).toBe("Rust");
+  expect(kindName(kinds, toKindId("go"))).toBe("go");
 });
 
 test("barShadow casts up from the footer and down from the title bar", () => {

@@ -1,6 +1,6 @@
 // Helpers that two or more files use. A helper of one file lives in that file.
 
-import { KINDS, type KindId } from "./model";
+import type { Kind, KindId } from "./model";
 
 const UNITS = ["B", "kB", "MB", "GB", "TB"];
 
@@ -25,8 +25,8 @@ export function projectCount(n: number): string {
 /** The bytes of all items. */
 export const sumBytes = (list: { bytes: number }[]) => list.reduce((n, item) => n + item.bytes, 0);
 
-/** The display name of a kind, e.g. "Rust". */
-export const kindName = (id: KindId) => KINDS.find((k) => k.id === id)?.name ?? id;
+/** The display name of a kind in `kinds`, e.g. "Rust"; its id if it is not there. */
+export const kindName = (kinds: Kind[], id: KindId) => kinds.find((k) => k.id === id)?.name ?? id;
 
 /** A bar's shadow onto the content: "up" from the footer, "down" from the title bar. (`shadow-*` classes only cast down.) */
 export const barShadow = (to: "up" | "down") => `0 ${to === "up" ? -2 : 2}px 8px rgba(0, 0, 0, 0.08)`;
