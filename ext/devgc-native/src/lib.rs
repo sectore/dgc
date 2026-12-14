@@ -47,14 +47,26 @@ impl Kinds {
         .map_err(|e| e.to_string())? // the blocking task panicked or was cancelled
     }
 
-    /// Where `config.toml` is, as the app shows it; `null` in headless tests.
+    /// Where `config.toml` is; `null` in headless tests.
     ///
     /// # Rust
     ///
     /// `sys` is filled in by the call, not passed from TSX.
-    pub fn path(sys: System) -> Option<String> {
-        config_file(&sys).map(|path| shown(&path, home(&sys).as_deref()))
+    pub fn path(sys: System) -> Option<ConfigPath> {
+        config_file(&sys).map(|path| ConfigPath {
+            shown: shown(&path, home(&sys).as_deref()),
+            full: path.display().to_string(),
+        })
     }
+}
+
+/// Where `config.toml` is.
+#[derive(Debug, Clone, PartialEq, JsObject)]
+pub struct ConfigPath {
+    /// As the app shows it: `~/…` under the home folder.
+    pub shown: String,
+    /// Absolute, to paste anywhere.
+    pub full: String,
 }
 
 /// The scan folders on disk.

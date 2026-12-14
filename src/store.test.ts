@@ -220,7 +220,7 @@ const fakeDisk = (
       return folders.filter((f) => missing.includes(f));
     },
     loadKinds: load,
-    configPath: () => "~/.config/devgc/config.toml",
+    configPath: () => ({ shown: "~/.config/devgc/config.toml", full: "/home/u/.config/devgc/config.toml" }),
   };
 };
 

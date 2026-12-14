@@ -3,6 +3,7 @@ import {
   type Appearance,
   type FoundProject,
   type BarPart,
+  type ConfigPath,
   type Kind,
   type KindFilter,
   type KindId,
@@ -36,8 +37,8 @@ export type Disk = {
   missingFolders(folders: string[]): Promise<string[]>;
   /** The kinds of `config.toml`. Throws with the reason if there are none. */
   loadKinds(): Promise<Kind[]>;
-  /** Where `config.toml` is, as the app shows it; `null` without one (headless tests). */
-  configPath(): string | null;
+  /** Where `config.toml` is; `null` without one (headless tests). */
+  configPath(): ConfigPath | null;
 };
 
 const passes = (filter: KindFilter, id: KindId) => filter.size === 0 || filter.has(id);
