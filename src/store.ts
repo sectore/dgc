@@ -3,6 +3,7 @@ import {
   type Appearance,
   type FoundProject,
   type BarPart,
+  type ConfigPath,
   type Kind,
   type KindFilter,
   type KindId,
@@ -34,10 +35,12 @@ export type Disk = {
   pickFolder(): Promise<string | null>;
   /** The paths of `folders` that are not a folder now. */
   missingFolders(folders: string[]): Promise<string[]>;
+  /** `folder` as an absolute path. */
+  fullPath(folder: string): string;
   /** The kinds of `config.toml`. Throws with the reason if there are none. */
   loadKinds(): Promise<Kind[]>;
-  /** Where `config.toml` is, as the app shows it; `null` without one (headless tests). */
-  configPath(): string | null;
+  /** Where `config.toml` is; `null` without one (headless tests). */
+  configPath(): ConfigPath | null;
 };
 
 const passes = (filter: KindFilter, id: KindId) => filter.size === 0 || filter.has(id);
@@ -274,6 +277,8 @@ export function createStore(saved: Settings, disk: Disk) {
     config,
     /** Where `config.toml` is; `null` without one (headless tests). */
     configPath: disk.configPath(),
+    /** A folder as an absolute path, to copy. */
+    fullPath: (folder: string) => disk.fullPath(folder),
     kinds,
     filter,
     selection,

@@ -215,12 +215,13 @@ const fakeDisk = (
   return {
     asked,
     pickFolder: async () => picked,
+    fullPath: (folder) => folder.replace(/^~/, "/home/u"),
     missingFolders: async (folders) => {
       asked.push(folders);
       return folders.filter((f) => missing.includes(f));
     },
     loadKinds: load,
-    configPath: () => "~/.config/devgc/config.toml",
+    configPath: () => ({ shown: "~/.config/devgc/config.toml", full: "/home/u/.config/devgc/config.toml" }),
   };
 };
 

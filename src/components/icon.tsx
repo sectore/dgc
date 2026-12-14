@@ -3,7 +3,9 @@ import arrowDown from "./icons/arrow-down.svg";
 import arrowUp from "./icons/arrow-up.svg";
 import arrowsClockwise from "./icons/arrows-clockwise.svg";
 import caretUpDown from "./icons/caret-up-down.svg";
+import check from "./icons/check.svg";
 import checkBold from "./icons/check-bold.svg";
+import copy from "./icons/copy.svg";
 import folder from "./icons/folder.svg";
 import githubLogo from "./icons/github-logo.svg";
 import list from "./icons/list.svg";
@@ -24,7 +26,9 @@ const ICONS = {
   "arrow-up": arrowUp,
   "arrows-clockwise": arrowsClockwise,
   "caret-up-down": caretUpDown,
+  check,
   "check-bold": checkBold,
+  copy,
   folder,
   "github-logo": githubLogo,
   list,

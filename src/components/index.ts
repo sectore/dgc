@@ -1,6 +1,7 @@
 // The app's styled components on top of `nsh/base`. Features import from here, not from `nsh/base`.
 export { Button, type ButtonSize, type ButtonVariant } from "./button";
 export { Checkbox, CheckRow } from "./checkbox";
+export { CopyButton } from "./copy-button";
 export { Icon, type IconName, type Tint } from "./icon";
 export { Link, TextButton } from "./link";
 export { ListRow, PressRow } from "./list-row";

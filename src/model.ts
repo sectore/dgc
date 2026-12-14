@@ -37,6 +37,9 @@ export type FoundProject = Omit<Project, "folder">;
 /** Kinds the user selected (`true`) or deselected (`false`), by id; also ids that are not loaded now. A kind not in it is on. */
 export type KindStates = Record<string, boolean>;
 
+/** Where `config.toml` is: `shown` in `~` form, `full` absolute. */
+export type ConfigPath = { shown: string; full: string };
+
 /** The kinds of `config.toml`, or why there are none. */
 export type KindsConfig = { state: "valid"; kinds: Kind[] } | { state: "invalid"; error: string };
 

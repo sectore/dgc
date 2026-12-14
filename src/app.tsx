@@ -19,8 +19,12 @@ const removedNotice = (r: Removed | null): Notice | null =>
 const disk: Disk = {
   pickFolder: async () => (await Folders.pick()) ?? null,
   missingFolders: (folders) => Folders.missing(folders),
+  fullPath: (folder) => Folders.full(folder),
   loadKinds: async () => (await Kinds.load()).map((k) => ({ id: toKindId(k.id), name: k.name })),
-  configPath: () => Kinds.path() ?? null,
+  configPath: () => {
+    const path = Kinds.path();
+    return path ? { shown: path.shown, full: path.full } : null;
+  },
 };
 
 // `mount` waits for these `await`s: the first frame has the saved appearance, the kinds and the missing folders.
