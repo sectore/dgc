@@ -1,0 +1,30 @@
+# devgc: the kinds of build output to find. Format: https://github.com/sectore/devgc#kinds
+# Delete this file to get the current defaults of a new devgc version.
+
+[[kind]]
+id      = "rust"
+name    = "Rust"
+markers = ["Cargo.toml"]
+outputs = [{ path = "target", contains = "CACHEDIR.TAG" }]
+
+[[kind]]
+id      = "node"
+name    = "Node"
+markers = ["package.json"]
+outputs = [{ path = "node_modules" }]
+
+[[kind]]
+id      = "haskell"
+name    = "Haskell"
+markers = ["*.cabal", "cabal.project", "stack.yaml"]
+outputs = [{ path = "dist-newstyle" }, { path = ".stack-work" }]
+
+[[kind]]
+id      = "python"
+name    = "Python"
+markers = ["pyproject.toml", "setup.py", "requirements.txt"]
+outputs = [
+  { path = ".venv", contains = "pyvenv.cfg" },
+  { path = "venv", contains = "pyvenv.cfg" },
+  { path = ".tox" },
+]

@@ -5,7 +5,7 @@ import { barShadow } from "../utils";
 
 const REPOSITORY = "https://github.com/sectore/devgc";
 
-/** Left the app version, linked to the repository; right the scan state with Rescan (step 3: does nothing yet). */
+/** Left the app version, linked to the repository; right the scan state with Rescan (step 3b: does nothing yet). */
 export function Footer(props: { store: Store }) {
   return (
     <View

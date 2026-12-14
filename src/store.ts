@@ -5,10 +5,10 @@ import {
   type BarPart,
   type Kind,
   type KindFilter,
-  KINDS,
   type KindId,
   type KindStates,
   type KindTotal,
+  type KindsConfig,
   type Project,
   projectKey,
   SAMPLE_LAST_SCAN,
@@ -34,6 +34,10 @@ export type Disk = {
   pickFolder(): Promise<string | null>;
   /** The paths of `folders` that are not a folder now. */
   missingFolders(folders: string[]): Promise<string[]>;
+  /** The kinds of `config.toml`. Throws with the reason if there are none. */
+  loadKinds(): Promise<Kind[]>;
+  /** Where `config.toml` is, as the app shows it; `null` without one (headless tests). */
+  configPath(): string | null;
 };
 
 const passes = (filter: KindFilter, id: KindId) => filter.size === 0 || filter.has(id);
@@ -42,9 +46,9 @@ const passes = (filter: KindFilter, id: KindId) => filter.size === 0 || filter.h
 export const selectedKinds = (kinds: Kind[], saved: KindStates) =>
   new Set(kinds.filter((k) => saved[k.id] ?? true).map((k) => k.id));
 
-/** What to save: the state of each kind in the list. */
-export function kindStates(kinds: Kind[], selected: ReadonlySet<KindId>): KindStates {
-  const states: KindStates = {};
+/** What to save: the state of each kind in the list, and the `saved` states of kinds that did not load now. */
+export function kindStates(kinds: Kind[], selected: ReadonlySet<KindId>, saved: KindStates): KindStates {
+  const states: KindStates = { ...saved };
   for (const { id } of kinds) states[id] = selected.has(id);
   return states;
 }
@@ -125,10 +129,10 @@ export function barParts(results: Project[], folder: string, kinds: Kind[], sele
 export const shownKinds = (kinds: Kind[], filter: KindFilter) => kinds.filter((k) => passes(filter, k.id));
 
 /** What the folder bars are a share of: "total", the filtered kind's name or "in 2 kinds". */
-export function scaleName(filter: KindFilter): string {
+export function scaleName(filter: KindFilter, kinds: Kind[]): string {
   const [first] = filter;
   if (first === undefined) return "total";
-  return filter.size === 1 ? kindName(first) : `in ${filter.size} kinds`;
+  return filter.size === 1 ? kindName(kinds, first) : `in ${filter.size} kinds`;
 }
 
 /** The filter after a press on a kind (`null`: Total). A plain press selects only that kind; `toggle` adds or removes it. */
@@ -163,8 +167,6 @@ export function withFolderAt(folders: ScanFolder[], folder: ScanFolder, index: n
 /** The home folder stays. */
 export const withoutFolder = (folders: ScanFolder[], path: string) => folders.filter((f) => f.home || f.path !== path);
 
-export const withoutKind = (kinds: Kind[], id: KindId) => kinds.filter((k) => k.id !== id);
-
 /** A part of a whole, e.g. "77%"; "<1%" for a small non-zero part. */
 export function formatShare(part: number, whole: number): string {
   if (part === 0 || whole === 0) return "0%";
@@ -177,7 +179,7 @@ export function shareText(part: number, whole: number, of: string): string {
   return `${formatBytes(part)} of ${formatBytes(whole)} ${of}`;
 }
 
-/** The app's state: starts with the `saved` settings, the rest is sample data. */
+/** The app's state: starts with the `saved` settings; the kinds come with `loadKinds`; the projects are sample data. */
 export function createStore(saved: Settings, disk: Disk) {
   const folders = signal(saved.folders);
   /** Paths of folders not found: checked at start and on add, not saved. */
@@ -185,10 +187,17 @@ export function createStore(saved: Settings, disk: Disk) {
   /** `null`: nothing to undo. */
   const removed = signal<Removed | null>(null);
   let removals = 0;
+  /** The kinds of `config.toml`: none until `loadKinds`. */
+  const config = signal<KindsConfig>({ state: "valid", kinds: [] });
   /** The kinds in the sidebar. */
-  const kindList = signal(KINDS);
+  const kindList = computed(() => {
+    const c = config();
+    return c.state === "valid" ? c.kinds : [];
+  });
+  /** The saved states of the kinds, also of ids that are not loaded now. */
+  const kindStateMap = signal(saved.kinds);
   /** The selected kinds. */
-  const kinds = signal(selectedKinds(KINDS, saved.kinds));
+  const kinds = computed(() => selectedKinds(kindList(), kindStateMap()));
   /** The kinds pressed in Totals. `filter` is those that are still selected. */
   const pressed = signal<KindFilter>(new Set());
   const selection = signal(new Set<string>());
@@ -231,10 +240,19 @@ export function createStore(saved: Settings, disk: Disk) {
   const folderBytes = (path: string) => sumBytes(folderParts(path));
 
   /** What a folder's percent stands for, e.g. "27.3 GB of 52.5 GB total". */
-  const folderShare = (path: string) => shareText(folderBytes(path), folderScale(), scaleName(filter()));
+  const folderShare = (path: string) => shareText(folderBytes(path), folderScale(), scaleName(filter(), kindList()));
 
   /** A folder's share of `folderScale`. */
   const folderPercent = (path: string) => formatShare(folderBytes(path), folderScale());
+
+  /** Reads the kinds from `config.toml`. If that fails, no kinds, and why. */
+  async function loadKinds() {
+    try {
+      config.set({ state: "valid", kinds: await disk.loadKinds() });
+    } catch (error) {
+      config.set({ state: "invalid", error: error instanceof Error ? error.message : String(error) });
+    }
+  }
 
   /** Checks `paths` on disk and updates `missing` for them. The home folder is always there. */
   async function check(paths: string[]) {
@@ -252,6 +270,10 @@ export function createStore(saved: Settings, disk: Disk) {
     missing,
     removed,
     kindList,
+    /** The kinds of `config.toml`, or why there are none. */
+    config,
+    /** Where `config.toml` is; `null` without one (headless tests). */
+    configPath: disk.configPath(),
     kinds,
     filter,
     selection,
@@ -289,7 +311,7 @@ export function createStore(saved: Settings, disk: Disk) {
         sidebarWidth: sidebarWidth(),
         kindsHeight: kindsHeight(),
         totalsHeight: totalsHeight(),
-        kinds: kindStates(kindList(), kinds()),
+        kinds: kindStates(kindList(), kinds(), kindStateMap()),
         folders: folders(),
       }));
     },
@@ -334,11 +356,9 @@ export function createStore(saved: Settings, disk: Disk) {
       return check(untracked(() => folders()).map((f) => f.path));
     },
     setKind(id: KindId, on: boolean) {
-      kinds.update((set) => withMember(set, id, on));
+      kindStateMap.update((map) => ({ ...map, [id]: on }));
     },
-    removeKind(id: KindId) {
-      kindList.update((list) => withoutKind(list, id));
-    },
+    loadKinds,
     setSelected(p: Project, on: boolean) {
       selection.update((set) => withMember(set, projectKey(p), on));
     },

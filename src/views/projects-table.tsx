@@ -110,7 +110,7 @@ export function ProjectsTable(props: { store: Store }) {
       columns={COLUMNS}
       data={rows().map((p) => ({
         name: p.name,
-        kind: kindName(p.kind),
+        kind: kindName(s.kindList(), p.kind),
         created: p.created ?? "—",
         lastBuild: p.lastBuild,
         bytes: formatBytes(p.bytes),
@@ -146,7 +146,7 @@ export function ProjectsTable(props: { store: Store }) {
             <View class="items-center justify-center">
               <Checkbox
                 checked={s.selection().has(projectKey(p))}
-                accessibilityLabel={`Select ${p.name} (${kindName(p.kind)})`}
+                accessibilityLabel={`Select ${p.name} (${kindName(s.kindList(), p.kind)})`}
                 onChange={(on) => s.setSelected(p, on)}
               />
             </View>

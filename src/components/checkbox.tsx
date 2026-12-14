@@ -9,7 +9,7 @@ const BOX =
   "checked:border-primary checked:bg-primary";
 
 /**
- * A checkbox with an optional text label. Without `label`, give
+ * A checkbox with an optional text label, truncated at the end when the space is too small. Without `label`, give
  * `accessibilityLabel`. `class` is for layout only.
  */
 export function Checkbox(props: {
@@ -26,12 +26,12 @@ export function Checkbox(props: {
       disabled={props.disabled}
       accessibilityLabel={props.accessibilityLabel}
       onChange={({ checked }) => props.onChange(checked)}
-      class={`flex-row items-center gap-2 rounded-sm focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 ${props.class ?? ""}`}
+      class={`min-w-0 flex-row items-center gap-2 rounded-sm focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 ${props.class ?? ""}`}
       indicatorClass={BOX}
       indicator={<Mark checked={props.checked} />}
     >
       <If when={props.label}>
-        <Text class="text-sm text-foreground">{props.label}</Text>
+        <Text class="min-w-0 shrink truncate text-sm text-foreground">{props.label}</Text>
       </If>
     </BaseCheckbox>
   );

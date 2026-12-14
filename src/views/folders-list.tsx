@@ -11,7 +11,7 @@ export function FolderList(props: { store: Store }) {
         {(folder, index) => (
           <ListRow first={index() === 0}>
             <View class="min-w-0 flex-1 gap-1">
-              <View class="w-full flex-row items-center gap-2">
+              <View class="w-full flex-row items-center">
                 <View class="min-w-0 flex-1">
                   <Checkbox
                     checked={folder().selected && !s.missing().has(folder().path)}

@@ -1,7 +1,8 @@
-import { Folders } from "devgc-native";
+import { Folders, Kinds } from "devgc-native";
 import { effect, setColorScheme, View } from "nsh";
 import { Application, Menu } from "nsh/desktop";
 import { applicationMenu, menuPlace } from "./menu";
+import { toKindId } from "./model";
 import { loadSettings, saveSettings } from "./settings";
 import { createStore, type Disk, type Removed } from "./store";
 import { type Notice, Resizable, ResizablePanel, Toaster } from "./components";
@@ -18,11 +19,14 @@ const removedNotice = (r: Removed | null): Notice | null =>
 const disk: Disk = {
   pickFolder: async () => (await Folders.pick()) ?? null,
   missingFolders: (folders) => Folders.missing(folders),
+  loadKinds: async () => (await Kinds.load()).map((k) => ({ id: toKindId(k.id), name: k.name })),
+  configPath: () => Kinds.path() ?? null,
 };
 
-// `mount` waits for these `await`s: the first frame has the saved appearance and the missing folders.
+// `mount` waits for these `await`s: the first frame has the saved appearance, the kinds and the missing folders.
 const settings = await loadSettings();
 const store = createStore(settings, disk);
+await store.loadKinds();
 await store.checkFolders();
 effect(() => setColorScheme(store.appearance()));
 // At module level: closing the window disposes what `App` owns. Ctrl+C in `nsh run` kills the app: nothing is saved.

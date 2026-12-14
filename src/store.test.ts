@@ -1,5 +1,5 @@
 import { expect, test } from "nsh/test";
-import { type KindId, KINDS, type Project, projectKey, type ScanFolder } from "./model";
+import { type Kind, type Project, projectKey, type ScanFolder, toKindId } from "./model";
 import { DEFAULT_SETTINGS } from "./settings";
 import {
   barParts,
@@ -25,15 +25,14 @@ import {
   withFolderSelected,
   withMember,
   withoutFolder,
-  withoutKind,
 } from "./store";
-import { kindName, sumBytes } from "./utils";
+import { sumBytes } from "./utils";
 
-const row = (path: string, folder: string, kind: KindId, bytes: number): Project => ({
+const row = (path: string, folder: string, kind: string, bytes: number): Project => ({
   name: path,
   path,
   folder,
-  kind,
+  kind: toKindId(kind),
   bytes,
   created: null,
   lastBuild: "2026-01-01",
@@ -46,9 +45,14 @@ const site = row("~/b/site", "~/b", "node", 40);
 const rows = [appRust, appNode, lib, site];
 
 const folder = (path: string, selected: boolean): ScanFolder => ({ path, selected, home: false });
-const kinds = KINDS.filter((k) => k.id !== "nix-roots");
-const none = new Set<KindId>();
-const only = (...ids: KindId[]) => new Set<KindId>(ids);
+const rust = toKindId("rust");
+const node = toKindId("node");
+const kinds: Kind[] = [
+  { id: rust, name: "Rust" },
+  { id: node, name: "Node" },
+];
+const only = (...ids: string[]) => new Set(ids.map(toKindId));
+const none = only();
 const selection = new Set([projectKey(appRust), projectKey(site)]);
 
 test("scanResults keeps scanned folders and selected kinds only", () => {
@@ -127,21 +131,21 @@ test("shownKinds follows the filter", () => {
 });
 
 test("scaleName names the total, one kind or their number", () => {
-  expect(scaleName(none)).toBe("total");
-  expect(scaleName(only("nix-roots"))).toBe(kindName("nix-roots"));
-  expect(scaleName(only("rust", "node"))).toBe("in 2 kinds");
+  expect(scaleName(none, kinds)).toBe("total");
+  expect(scaleName(only("node"), kinds)).toBe("Node");
+  expect(scaleName(only("rust", "node"), kinds)).toBe("in 2 kinds");
 });
 
 test("filterOnPress selects one kind, or Total", () => {
-  expect([...filterOnPress(only("rust", "node"), "node", false)]).toEqual(["node"]);
+  expect([...filterOnPress(only("rust", "node"), node, false)]).toEqual(["node"]);
   expect([...filterOnPress(only("rust"), null, false)]).toEqual([]);
   expect([...filterOnPress(only("rust"), null, true)]).toEqual([]);
 });
 
 test("filterOnPress with toggle adds and removes kinds, down to Total", () => {
-  expect([...filterOnPress(only("rust"), "node", true)]).toEqual(["rust", "node"]);
-  expect([...filterOnPress(only("rust", "node"), "rust", true)]).toEqual(["node"]);
-  expect([...filterOnPress(only("rust"), "rust", true)]).toEqual([]);
+  expect([...filterOnPress(only("rust"), node, true)]).toEqual(["rust", "node"]);
+  expect([...filterOnPress(only("rust", "node"), rust, true)]).toEqual(["node"]);
+  expect([...filterOnPress(only("rust"), rust, true)]).toEqual([]);
 });
 
 test("withMember copies the set", () => {
@@ -178,16 +182,12 @@ test("withoutFolder never removes the home folder", () => {
 });
 
 test("selectedKinds uses the saved state, else on", () => {
-  expect([...selectedKinds(KINDS, {})]).toEqual(["rust", "node", "nix-roots"]);
-  expect([...selectedKinds(KINDS, { rust: false, node: true })]).toEqual(["node", "nix-roots"]);
+  expect([...selectedKinds(kinds, {})]).toEqual(["rust", "node"]);
+  expect([...selectedKinds(kinds, { rust: false, go: true })]).toEqual(["node"]);
 });
 
-test("kindStates saves each kind in the list", () => {
-  expect(kindStates(kinds, only("node"))).toEqual({ rust: false, node: true });
-});
-
-test("withoutKind removes one kind", () => {
-  expect(withoutKind(kinds, "rust").map((k) => k.id)).toEqual(["node"]);
+test("kindStates saves each kind in the list and keeps the states of kinds not loaded now", () => {
+  expect(kindStates(kinds, only("node"), { go: false, rust: true })).toEqual({ go: false, rust: false, node: true });
 });
 
 test("formatShare rounds to whole percents", () => {
@@ -206,7 +206,11 @@ test("shareText names both sizes", () => {
   expect(shareText(27.3e9, 52.5e9, "total")).toBe("27.3 GB of 52.5 GB total");
 });
 
-const fakeDisk = (picked: string | null, missing: string[]): Disk & { asked: string[][] } => {
+const fakeDisk = (
+  picked: string | null,
+  missing: string[],
+  load: () => Promise<Kind[]> = async () => kinds,
+): Disk & { asked: string[][] } => {
   const asked: string[][] = [];
   return {
     asked,
@@ -215,6 +219,8 @@ const fakeDisk = (picked: string | null, missing: string[]): Disk & { asked: str
       asked.push(folders);
       return folders.filter((f) => missing.includes(f));
     },
+    loadKinds: load,
+    configPath: () => "~/.config/devgc/config.toml",
   };
 };
 
@@ -254,9 +260,34 @@ test("undoRemove puts the removed folder back where it was", () => {
   expect(s.removed()).toBeNull();
 });
 
+test("toSettings keeps the saved state of a kind that did not load", async () => {
+  const saved = { ...DEFAULT_SETTINGS, kinds: { go: false } };
+  const s = createStore(saved, fakeDisk(null, []));
+  await s.loadKinds();
+  s.setKind(rust, false);
+  expect(s.toSettings().kinds).toEqual({ go: false, rust: false, node: true });
+});
+
 test("removeFolder keeps home and offers no undo for it", () => {
   const s = createStore(DEFAULT_SETTINGS, fakeDisk(null, []));
   s.removeFolder("~");
   expect(s.folders()).toEqual(DEFAULT_SETTINGS.folders);
   expect(s.removed()).toBeNull();
+});
+
+test("loadKinds keeps the selection of kinds over a reload", async () => {
+  const s = createStore({ ...DEFAULT_SETTINGS, kinds: { node: false } }, fakeDisk(null, []));
+  await s.loadKinds();
+  expect([...s.kinds()]).toEqual([rust]);
+  expect(s.config().state).toBe("valid");
+});
+
+test("a failing load gives no kinds and says why", async () => {
+  const s = createStore(
+    DEFAULT_SETTINGS,
+    fakeDisk(null, [], () => Promise.reject(new Error("panicked"))),
+  );
+  await s.loadKinds();
+  expect(s.kindList()).toEqual([]);
+  expect(s.config()).toEqual({ state: "invalid", error: "panicked" });
 });

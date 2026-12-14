@@ -10,6 +10,7 @@ import list from "./icons/list.svg";
 import plus from "./icons/plus.svg";
 import stack from "./icons/stack.svg";
 import warningBold from "./icons/warning-bold.svg";
+import warningCircleBold from "./icons/warning-circle-bold.svg";
 import x from "./icons/x.svg";
 
 export type IconName = keyof typeof ICONS;
@@ -30,6 +31,7 @@ const ICONS = {
   plus,
   stack,
   "warning-bold": warningBold,
+  "warning-circle-bold": warningCircleBold,
   x,
 };
 

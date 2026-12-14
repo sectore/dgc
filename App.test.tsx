@@ -1,4 +1,5 @@
 // Only the wiring of views, on static sample data (`src/model.ts`). Logic has its tests next to its file.
+// Headless tests have no app data folder: the app touches no `config.toml`, the kinds are those of `defaults.toml`.
 // `texts()` returns text as drawn: titles and buttons with the `uppercase` class are upper case.
 import { expect, open, test } from "nsh/test";
 
@@ -27,11 +28,16 @@ test("the Undo toast counts down, Undo brings the folder back", async () => {
   expect(listed()).toBe(1);
 });
 
-test("a removed kind hides its projects", async () => {
+test("a deselected kind hides its projects", async () => {
   const app = await openApp();
-  await app.press("label:Remove Node from list");
+  await app.press("role:checkbox[Node]");
   expect(app.texts()).not.toContain("docs-site");
   expect(app.texts()).toContain("chat-server");
+});
+
+test("the kinds of defaults.toml show", async () => {
+  const app = await openApp();
+  for (const name of ["Rust", "Node", "Haskell", "Python"]) expect(app.count(`role:checkbox[${name}]`)).toBe(1);
 });
 
 test("Clean shows only with a selection", async () => {

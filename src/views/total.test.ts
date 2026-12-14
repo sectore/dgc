@@ -1,9 +1,14 @@
 import { expect, test } from "nsh/test";
-import { type KindId, KINDS } from "../model";
+import { type Kind, toKindId } from "../model";
 import { headline, isToggle } from "./total";
 
+const KINDS: Kind[] = [
+  { id: toKindId("rust"), name: "Rust" },
+  { id: toKindId("node"), name: "Node" },
+  { id: toKindId("nix-roots"), name: "Nix roots" },
+];
 const totals = KINDS.map((kind) => ({ kind, bytes: kind.id.length, selected: 0, count: 0 }));
-const only = (...ids: KindId[]) => new Set<KindId>(ids);
+const only = (...ids: string[]) => new Set(ids.map(toKindId));
 
 // Bytes: rust 4, node 4, nix-roots 9.
 test("headline shows Total, one kind or several", () => {

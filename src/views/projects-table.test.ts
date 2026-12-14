@@ -1,12 +1,12 @@
 import { expect, test } from "nsh/test";
-import type { Project } from "../model";
+import { type Project, toKindId } from "../model";
 import { DEFAULT_SORT, nextSort, sortProjects, toSort } from "./projects-table";
 
 const p = (name: string, bytes: number, created: string | null): Project => ({
   name,
   path: `~/${name}`,
   folder: "~",
-  kind: "rust",
+  kind: toKindId("rust"),
   bytes,
   created,
   lastBuild: "2026-01-01",

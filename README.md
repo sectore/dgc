@@ -9,9 +9,34 @@ shows how much space it takes, and cleans the parts you pick:
 
 ## Platforms
 
-devgc is built and tested on **Linux** first. NSH also targets macOS and Windows, and the code
-keeps platform-specific parts small and separate. Ports to other platforms are welcome as
-contributions.
+devgc runs on **Linux** only for now. NSH also targets macOS and Windows, and ports are welcome as
+contributions. All code that depends on the operating system is in one file,
+[`ext/devgc-native/src/platform.rs`](ext/devgc-native/src/platform.rs): its first lines list what a port adds.
+On another OS, the build stops with a message that points there.
+
+## Kinds
+
+devgc finds the kinds in `~/.config/devgc/config.toml` (or in `$XDG_CONFIG_HOME`). Only the kinds of that file
+exist. On the first start, devgc writes its defaults there: **Rust**, **Node**, **Haskell** and **Python**. devgc
+never writes over a file that is there. Restart devgc after an edit.
+
+```toml
+[[kind]]
+id      = "python"                                        # a-z, 0-9 and -
+name    = "Python"                                        # the label in the app
+markers = ["pyproject.toml"]                              # a folder with one of these files is a project
+outputs = [{ path = ".venv", contains = "pyvenv.cfg" }]   # folders next to it that a clean moves to the trash
+```
+
+- `markers`: file names or globs (`*.cabal`).
+- `outputs`: `path` is a folder name next to the marker. `contains` (optional) is a file the build tool writes
+  into that folder, e.g. `CACHEDIR.TAG`, `pyvenv.cfg`, `CMakeCache.txt`. Use it for a common name such as `build`
+  or `env`, so a folder of your own is never cleaned.
+- An error in the file (TOML, a missing or unknown field, a bad kind, no kind) gives no kinds. The kinds box shows
+  the error with its line.
+- To get the defaults of a newer devgc version, delete the file and restart devgc.
+
+**For AI agents:** to add a kind, append a `[[kind]]` entry as above, with all four fields. Keep the other entries.
 
 ## Settings
 
