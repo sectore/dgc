@@ -169,9 +169,12 @@ export function ProjectsTable(props: { store: Store }) {
         );
       }}
       empty={
-        <Text class="px-2 py-6 text-center text-sm text-muted-foreground">
-          No projects. Select folders and kinds, then scan.
-        </Text>
+        <If
+          when={s.progress() === null}
+          else={<Text class="px-2 py-6 text-center text-sm italic text-muted-foreground">Scanning…</Text>}
+        >
+          <Text class="px-2 py-6 text-center text-sm text-muted-foreground">No projects found</Text>
+        </If>
       }
     />
   );

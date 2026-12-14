@@ -1,6 +1,6 @@
 import { type Modifiers, platform, Scroll, signal, Text, View } from "nsh";
 import { formatBytes, projectCount, sumBytes } from "../utils";
-import type { KindFilter, KindId, KindTotal } from "../model";
+import { BASE, type KindFilter, type KindId, type KindTotal } from "../model";
 import type { Store } from "../store";
 import { BusyBar, PressRow, Section, SizeBar } from "../components";
 
@@ -44,7 +44,14 @@ export function Totals(props: { store: Store }) {
           <Text class="text-2xl font-semibold uppercase text-foreground">{formatBytes(title().bytes)}</Text>
           <Text class="text-sm font-bold uppercase text-muted-foreground">{title().label}</Text>
         </View>
-        <If when={s.progress() === null || s.all().count > 0} else={<BusyBar large label="Scanning" />}>
+        <If
+          when={s.all().count > 0}
+          else={
+            <If when={s.progress() !== null} else={<View class={`h-12 w-full ${BASE}`} />}>
+              <BusyBar class="h-12" label="Scanning" />
+            </If>
+          }
+        >
           <SizeBar
             large
             parts={s.totals().map((t) => ({ bytes: t.bytes, selected: t.selected }))}

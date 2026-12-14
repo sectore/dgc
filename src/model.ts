@@ -87,6 +87,9 @@ export const APPEARANCES = [
 /** A highlighted kind: its bar segment, and its row while the mouse is on the segment. */
 export const HIGHLIGHT = "bg-muted-foreground/35";
 
+/** The lightest gray: the base of a bar. */
+export const BASE = "bg-muted-foreground/15";
+
 export const HOME = "~";
 
 /** The home folder: always in the list, first. */

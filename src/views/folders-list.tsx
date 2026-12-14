@@ -38,7 +38,7 @@ function ScanLine(props: { store: Store; path: string }) {
       </If>
       <If when={scan().state === "running"}>
         <View class="h-4 justify-center">
-          <BusyBar label={`Scanning ${props.path}`} />
+          <BusyBar class="h-1" label={`Scanning ${props.path}`} />
         </View>
       </If>
       <If when={error()}>{(e) => <Warning text={e()} />}</If>

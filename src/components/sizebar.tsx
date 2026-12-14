@@ -1,11 +1,10 @@
 import { type Modifiers, signal, View } from "nsh";
-import { type BarPart, HIGHLIGHT } from "../model";
+import { BASE, type BarPart, HIGHLIGHT } from "../model";
 import { sumBytes } from "../utils";
 
 type Percent = `${number}%`;
 
 // Three grays, from light to dark: the base, a highlighted kind, the selected projects.
-const BASE = "bg-muted-foreground/15";
 const SELECTED = "bg-muted-foreground";
 
 /** A width: `part` of `whole`, at most 100%; 0% of an empty whole. */
