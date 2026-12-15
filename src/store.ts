@@ -30,6 +30,9 @@ export type Removed = {
   scan: FolderScan;
 };
 
+/** What a running scan walks: all selected folders, or one folder only. */
+export type ScanScope = { of: "all" } | { of: "folder"; path: string };
+
 /** What the store asks of the disk. `src/app.tsx` gives the Rust module's functions. */
 export type Disk = {
   /** A folder the user picked, or `null` if cancelled. */
@@ -89,12 +92,18 @@ export function folderOf(path: string, folders: string[]): string | undefined {
     .reduce<string | undefined>((a, f) => (a && a.length >= f.length ? a : f), undefined);
 }
 
-/** The projects of scans that are done or running, of `folders` only. */
+/**
+ * The projects of scans that are done or running, of `folders` only. Each project of a kind once: two scans hold it
+ * after a scan of one nested folder. The most specific folder's scan wins, as the project counts there.
+ */
 export function scannedProjects(scans: ReadonlyMap<string, FolderScan>, folders: string[]): FoundProject[] {
-  return folders.flatMap((path) => {
+  const byKey = new Map<string, FoundProject>();
+  for (const path of [...folders].sort((a, b) => b.length - a.length)) {
     const scan = scans.get(path);
-    return scan?.state === "done" || scan?.state === "running" ? scan.projects : [];
-  });
+    if (scan?.state !== "done" && scan?.state !== "running") continue;
+    for (const p of scan.projects) if (!byKey.has(projectKey(p))) byKey.set(projectKey(p), p);
+  }
+  return [...byKey.values()];
 }
 
 /** The selected folders inside `folder`: its scan leaves them out. */
@@ -264,6 +273,8 @@ export function createStore(saved: Settings, disk: Disk) {
   const scanAtStart = signal(saved.scanAtStart);
   /** The scan of each folder, by path. A folder not in it is `idle`. */
   const scans = signal<ReadonlyMap<string, FolderScan>>(new Map());
+  /** `null`: no scan runs. */
+  const scope = signal<ScanScope | null>(null);
   /** Set by `cancel`: also between two folders, where Rust has no scan to end. */
   let cancelled = false;
 
@@ -325,29 +336,40 @@ export function createStore(saved: Settings, disk: Disk) {
     }
   }
 
-  /** Scans the selected folders one after the other, for all kinds. Clears all results and Undo first. No folder to scan: does nothing. */
-  async function scan() {
-    const paths = untracked(() => toScan());
-    if (untracked(() => progress()) !== null || paths.length === 0) return;
+  /**
+   * Scans the selected folders one after the other, for all kinds; with `only`, that folder alone and the other
+   * results stay. Clears Undo first. Nothing to scan (also `only` deselected or missing): does nothing.
+   */
+  async function scan(only?: string) {
+    const selected = untracked(() => toScan());
+    const paths = only === undefined ? selected : selected.filter((p) => p === only);
+    if (untracked(() => scope()) !== null || paths.length === 0) return;
     removed.set(null);
     const start: FolderScan = { state: "running", progress: { marked: 0, sized: null }, projects: [] };
-    scans.set(new Map(paths.map((path) => [path, start])));
+    scans.update((map) =>
+      only === undefined ? new Map(paths.map((path) => [path, start])) : withScan(map, only, start),
+    );
+    scope.set(only === undefined ? { of: "all" } : { of: "folder", path: only });
     cancelled = false;
-    for (const path of paths) {
-      let next: FolderScan;
-      try {
-        const found = await disk.scanFolder(path, nestedFolders(path, paths), (p, projects) =>
-          scans.update((map) => withScan(map, path, withProgress(map.get(path) ?? IDLE, p, projects))),
-        );
-        next = { state: "done", time: Date.now(), ...found };
-      } catch (error) {
-        next = { state: "error", error: message(error) };
+    try {
+      for (const path of paths) {
+        let next: FolderScan;
+        try {
+          const found = await disk.scanFolder(path, nestedFolders(path, selected), (p, projects) =>
+            scans.update((map) => withScan(map, path, withProgress(map.get(path) ?? IDLE, p, projects))),
+          );
+          next = { state: "done", time: Date.now(), ...found };
+        } catch (error) {
+          next = { state: "error", error: message(error) };
+        }
+        if (cancelled) {
+          scans.update((map) => paths.reduce((m, p) => withoutScan(m, p), map));
+          return;
+        }
+        setScan(path, next);
       }
-      if (cancelled) {
-        scans.set(new Map());
-        return;
-      }
-      setScan(path, next);
+    } finally {
+      scope.set(null);
     }
   }
 
@@ -390,8 +412,10 @@ export function createStore(saved: Settings, disk: Disk) {
     lastScan,
     progress,
     scanOf: (path: string) => scans().get(path) ?? IDLE,
+    /** What the running scan walks; `null`: no scan runs. */
+    scope,
     scan,
-    /** Ends the scan: all folders back to not scanned, no projects. */
+    /** Ends the scan: its folders back to not scanned, the other results stay. */
     cancel() {
       cancelled = true;
       disk.cancelScan();

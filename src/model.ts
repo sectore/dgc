@@ -87,7 +87,7 @@ export const HIGHLIGHT = "bg-muted-foreground/35";
 export const BASE = "bg-muted-foreground/15";
 
 /** A project's key: a folder can hold one entry per kind. */
-export const projectKey = (p: Project) => `${p.kind}:${p.path}`;
+export const projectKey = (p: FoundProject) => `${p.kind}:${p.path}`;
 
 /** The parser of kind ids: the one place that makes a `KindId`. */
 export function toKindId(id: string): KindId {

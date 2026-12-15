@@ -355,6 +355,17 @@ test("scannedProjects takes done and running scans of the given folders", () => 
   expect(lastScanTime(new Map())).toBeNull();
 });
 
+test("scannedProjects keeps each project of a kind once, from the most specific folder", () => {
+  const old = found("~/code/app", "rust", 1);
+  const app = found("~/code/app", "rust", 2);
+  const web = found("~/code/app", "node", 3);
+  const scans = new Map([
+    ["~", { state: "done" as const, time: 1, projects: [old, web], unreadable: [] }],
+    ["~/code", { state: "done" as const, time: 2, projects: [app], unreadable: [] }],
+  ]);
+  expect(scannedProjects(scans, ["~", "~/code"])).toEqual([app, web]);
+});
+
 test("withProgress adds projects to a running scan only", () => {
   const a = found("~/a", "rust", 1);
   const running = { state: "running" as const, progress: { marked: 0, sized: null }, projects: [] };
@@ -410,4 +421,32 @@ test("a folder that fails shows its error", async () => {
   await s.scan();
   expect(s.scanOf("~")).toEqual({ state: "error", error: "~: denied" });
   expect(s.lastScan()).toBeNull();
+});
+
+test("scan of one folder keeps the other results and leaves out the folders inside it", async () => {
+  const app = found("~/a/app", "rust", 5);
+  const disk = fakeDisk({ scans: { "~/a": { projects: [app], unreadable: [] } } });
+  const s = createStore(settingsWith(folder("~", true), folder("~/a", true), folder("~/b", false)), disk);
+  await s.loadKinds();
+  await s.scan();
+  const before = s.scanOf("~/a");
+  const scanning = s.scan("~");
+  expect(s.scope()).toEqual({ of: "folder", path: "~" });
+  await scanning;
+  expect(disk.scanned.at(-1)).toEqual({ folder: "~", exclude: ["~/a"] });
+  expect(s.scanOf("~/a")).toBe(before);
+  expect(s.visible()).toEqual([{ ...app, folder: "~/a" }]);
+  expect(s.scope()).toBeNull();
+  await s.scan("~/b");
+  expect(disk.scanned).toHaveLength(3);
+});
+
+test("cancel of one folder's scan sets only that folder back to not scanned", async () => {
+  const s = createStore(settingsWith(folder("~/a", true), folder("~/b", true)), fakeDisk());
+  await s.scan();
+  const scanning = s.scan("~/a");
+  s.cancel();
+  await scanning;
+  expect(s.scanOf("~/a")).toEqual({ state: "idle" });
+  expect(s.scanOf("~/b").state).toBe("done");
 });

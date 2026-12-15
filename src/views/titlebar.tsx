@@ -4,7 +4,7 @@ import { TitleBar as BaseTitleBar } from "nsh/base";
 import { Menu } from "nsh/desktop";
 import { popupMenu } from "../menu";
 import type { Store } from "../store";
-import { Button, TextButton } from "../components";
+import { IconButton, ScanButton, TextButton } from "../components";
 import { barShadow } from "../utils";
 
 /**
@@ -31,27 +31,18 @@ export function TitleBar(props: { store: Store; menu: boolean }) {
       <View class="min-h-10 flex-1 flex-row items-center justify-between pl-4">
         <Text class="text-sm font-semibold text-foreground">devgc</Text>
         <View class={`flex-row items-center gap-3 ${props.menu ? "" : "pr-4"}`}>
-          <If when={s.progress() !== null}>
+          <If when={s.scope()?.of === "all"}>
             <TextButton label="Cancel" action="Cancel scan" onPress={s.cancel} />
           </If>
-          <Button
+          <ScanButton
             label="Scan"
-            size="sm"
-            busy={s.progress() !== null}
-            disabled={s.toScan().length === 0}
-            accessibilityLabel="Scan"
+            action="Scan"
+            running={s.scope()?.of === "all"}
+            disabled={s.scope() !== null || s.toScan().length === 0}
             onPress={() => void s.scan()}
           />
           <If when={props.menu}>
-            <Button
-              icon="list"
-              size="icon"
-              variant="ghost"
-              open={open()}
-              accessibilityLabel="Main Menu"
-              tooltip="Main Menu"
-              onPress={showMenu}
-            />
+            <IconButton icon="list" label="Main Menu" open={open()} onPress={showMenu} />
           </If>
         </View>
       </View>

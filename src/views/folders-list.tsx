@@ -1,7 +1,7 @@
 import type { Store } from "../store";
 
 import { Text, View } from "nsh";
-import { Button, Checkbox, CopyButton, hint, Icon, ListRow, SizeBar } from "../components";
+import { Checkbox, CopyButton, hint, Icon, IconButton, ListRow, ScanButton, SizeBar, TextButton } from "../components";
 
 const MAX_LISTED = 5;
 
@@ -78,6 +78,10 @@ function ScanLine(props: { store: Store; path: string }) {
 
 export function FolderList(props: { store: Store }) {
   const s = props.store;
+  const scanning = (path: string) => {
+    const scope = s.scope();
+    return scope?.of === "folder" && scope.path === path;
+  };
   return (
     <View>
       <Each of={s.listedFolders()} key="index">
@@ -100,16 +104,31 @@ export function FolderList(props: { store: Store }) {
                   iconClass="tint-muted-foreground transition-colors group-hover:tint-foreground"
                 />
                 <View class="flex-1" />
-                <Button
-                  icon="x"
-                  size="icon"
-                  variant="ghost"
-                  accessibilityLabel={`Remove ${folder().path} from list`}
-                  tooltip="Remove from list"
-                  disabled={s.progress() !== null}
-                  class="-my-1.5 -mr-2"
-                  onPress={() => s.removeFolder(folder().path)}
-                />
+                <If when={!s.missing().has(folder().path)}>
+                  <ScanButton
+                    action={`Scan ${folder().path}`}
+                    tooltip="Scan folder"
+                    running={scanning(folder().path)}
+                    disabled={s.scope() !== null || !folder().selected}
+                    class="-my-1.5"
+                    onPress={() => void s.scan(folder().path)}
+                  />
+                </If>
+                <If
+                  when={scanning(folder().path)}
+                  else={
+                    <IconButton
+                      icon="x"
+                      label={`Remove ${folder().path} from list`}
+                      tooltip="Remove from list"
+                      disabled={s.progress() !== null}
+                      class="-my-1.5 -mr-2"
+                      onPress={() => s.removeFolder(folder().path)}
+                    />
+                  }
+                >
+                  <TextButton label="Cancel" action="Cancel scan" onPress={s.cancel} />
+                </If>
               </View>
               <ScanLine store={s} path={folder().path} />
             </View>
