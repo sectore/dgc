@@ -7,7 +7,7 @@ export function Kinds(props: { store: Store }) {
   const s = props.store;
   return (
     <Section
-      title="Kinds"
+      title="Project kinds"
       icon="stack"
       class="flex-1"
       scroll
