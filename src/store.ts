@@ -22,13 +22,17 @@ import { formatBytes, kindName, sumBytes } from "./utils";
 
 export type Store = ReturnType<typeof createStore>;
 
-/** The last removed folder, where it was and its scan, for Undo. `id` tells two removals apart. */
-export type Removed = {
-  id: number;
-  folder: ScanFolder;
-  index: number;
-  scan: FolderScan;
-};
+/**
+ * What the toast shows. `removed`: the last removed folder, where it was, its scan and the projects no other
+ * listed folder holds, for Undo. `listed`: a folder that was not added, as it is in the list. `id` tells two
+ * toasts apart.
+ */
+export type Note =
+  | { of: "removed"; id: number; folder: ScanFolder; index: number; scan: FolderScan; projects: FoundProject[] }
+  | { of: "listed"; id: number; path: string };
+
+/** The found projects, each once, by `projectKey`. */
+export type Found = ReadonlyMap<string, FoundProject>;
 
 /** What a running scan walks: all selected folders, or one folder only. */
 export type ScanScope = { of: "all" } | { of: "folder"; path: string };
@@ -46,12 +50,11 @@ export type Disk = {
   /** Where `config.toml` is; `null` without one (headless tests). */
   configPath(): ConfigPath | null;
   /**
-   * The projects in `folder` of all kinds, not inside `exclude`. Calls `onProgress` while it
-   * runs, with the projects complete since the last call. One scan at a time. Throws if `folder` can't be read.
+   * The projects in `folder` of all kinds. Calls `onProgress` while it runs, with the projects complete since
+   * the last call. One scan at a time. Throws if `folder` can't be read.
    */
   scanFolder(
     folder: string,
-    exclude: string[],
     onProgress: (progress: ScanProgress, projects: FoundProject[]) => void,
   ): Promise<FolderFound>;
   /** Ends the running scan early. */
@@ -85,30 +88,42 @@ export const rowsOfKinds = (list: Project[], kinds: Kind[]) => list.filter((p) =
 const holds = (folder: string, path: string) =>
   path === folder || path.startsWith(folder.endsWith("/") ? folder : `${folder}/`);
 
-/** The most specific of `folders` that holds `path`. */
+/** The deepest of `folders` that holds `path`. Paths are in the saved form (`~/…`), so strings compare. */
 export function folderOf(path: string, folders: string[]): string | undefined {
   return folders
     .filter((f) => holds(f, path))
     .reduce<string | undefined>((a, f) => (a && a.length >= f.length ? a : f), undefined);
 }
 
-/**
- * The projects of scans that are done or running, of `folders` only. Each project of a kind once: two scans hold it
- * after a scan of one nested folder. The most specific folder's scan wins, as the project counts there.
- */
-export function scannedProjects(scans: ReadonlyMap<string, FolderScan>, folders: string[]): FoundProject[] {
-  const byKey = new Map<string, FoundProject>();
-  for (const path of [...folders].sort((a, b) => b.length - a.length)) {
-    const scan = scans.get(path);
-    if (scan?.state !== "done" && scan?.state !== "running") continue;
-    for (const p of scan.projects) if (!byKey.has(projectKey(p))) byKey.set(projectKey(p), p);
-  }
-  return [...byKey.values()];
+/** The folders no other of `folders` holds: a walk of these covers all. */
+export const topFolders = (folders: string[]) => folders.filter((f) => !folders.some((o) => o !== f && holds(o, f)));
+
+/** The scan of a walked folder, as a folder inside it has it: the unreadable folders inside that one only. */
+export const coveredScan = (scan: FolderScan, path: string): FolderScan =>
+  scan.state === "done" ? { ...scan, unreadable: scan.unreadable.filter((u) => holds(path, u)) } : scan;
+
+/** `scans` with `scan` for `walked` and each of `listed` inside it: one walk covers them all. */
+export function withWalk(
+  scans: ReadonlyMap<string, FolderScan>,
+  walked: string,
+  scan: FolderScan,
+  listed: string[],
+): ReadonlyMap<string, FolderScan> {
+  const next = new Map(scans).set(walked, scan);
+  for (const path of listed) if (path !== walked && holds(walked, path)) next.set(path, coveredScan(scan, path));
+  return next;
 }
 
-/** The selected folders inside `folder`: its scan leaves them out. */
-export const nestedFolders = (folder: string, folders: string[]) =>
-  folders.filter((f) => f !== folder && holds(folder, f));
+/** `found` without the projects inside `folder`. */
+export const withoutInside = (found: Found, folder: string): Found =>
+  new Map([...found].filter(([, p]) => !holds(folder, p.path)));
+
+/** `found` with `projects` added; one found again replaces its old entry. */
+export function withProjects(found: Found, projects: FoundProject[]): Found {
+  const next = new Map(found);
+  for (const p of projects) next.set(projectKey(p), p);
+  return next;
+}
 
 export function lastScanTime(scans: ReadonlyMap<string, FolderScan>): number | null {
   const times = [...scans.values()].flatMap((s) => (s.state === "done" ? [s.time] : []));
@@ -129,11 +144,6 @@ export function withoutScan(scans: ReadonlyMap<string, FolderScan>, path: string
   return next;
 }
 
-/** A running scan after a progress report: the new progress, and the new projects added. */
-export function withProgress(scan: FolderScan, progress: ScanProgress, projects: FoundProject[]): FolderScan {
-  return scan.state === "running" ? { ...scan, progress, projects: [...scan.projects, ...projects] } : scan;
-}
-
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** The folders as listed: the missing ones last, each group in the saved order. */
@@ -142,13 +152,32 @@ export const foundFirst = (folders: ScanFolder[], missing: ReadonlySet<string>) 
   ...folders.filter((f) => missing.has(f.path)),
 ];
 
+/** Folders by name: those under the home folder (`~`) first, then the absolute ones. */
+const byName = (a: ScanFolder, b: ScanFolder) =>
+  Number(!a.path.startsWith("~")) - Number(!b.path.startsWith("~")) || a.path.localeCompare(b.path);
+
+/** The folders as listed, as a tree: each level by name, a nested folder right below its parent; the missing ones last. */
+export function listOrder(folders: ScanFolder[], missing: ReadonlySet<string>): ScanFolder[] {
+  const paths = folders.map((f) => f.path);
+  const parentOf = (path: string) =>
+    folderOf(
+      path,
+      paths.filter((p) => p !== path),
+    );
+  const below = (parent: string | undefined): ScanFolder[] => {
+    const children = folders.filter((f) => parentOf(f.path) === parent).sort(byName);
+    return children.flatMap((f) => [f, ...below(f.path)]);
+  };
+  return foundFirst(below(undefined), missing);
+}
+
 /** The folders to scan: selected and found. */
 export const scannedFolders = (folders: ScanFolder[], missing: ReadonlySet<string>) =>
   folders.filter((f) => f.selected && !missing.has(f.path)).map((f) => f.path);
 
-/** The projects in scanned folders, of selected kinds. Each counts in the most specific folder that holds it. */
-export function scanResults(found: FoundProject[], folders: string[], kinds: ReadonlySet<KindId>): Project[] {
-  return found.flatMap((p) => {
+/** The found projects in scanned folders, of selected kinds. Each counts in the deepest folder that holds it. */
+export function scanResults(found: Found, folders: string[], kinds: ReadonlySet<KindId>): Project[] {
+  return [...found.values()].flatMap((p) => {
     const folder = folderOf(p.path, folders);
     return folder !== undefined && kinds.has(p.kind) ? [{ ...p, folder }] : [];
   });
@@ -249,9 +278,9 @@ export function createStore(saved: Settings, disk: Disk) {
   const folders = signal(saved.folders);
   /** Paths of folders not found: checked at start and on add, not saved. */
   const missing = signal<ReadonlySet<string>>(new Set());
-  /** `null`: nothing to undo. A scan clears it: an Undo after it would bring back an old result. */
-  const removed = signal<Removed | null>(null);
-  let removals = 0;
+  /** `null`: no toast. An add or a scan clears it: an Undo after it would bring back an old result. */
+  const note = signal<Note | null>(null);
+  let notes = 0;
   /** The kinds of `config.toml`: none until `loadKinds`. */
   const config = signal<KindsConfig>({ state: "valid", kinds: [] });
   /** The kinds in the sidebar. */
@@ -273,6 +302,8 @@ export function createStore(saved: Settings, disk: Disk) {
   const scanAtStart = signal(saved.scanAtStart);
   /** The scan of each folder, by path. A folder not in it is `idle`. */
   const scans = signal<ReadonlyMap<string, FolderScan>>(new Map());
+  /** The projects of all scans, each once. Folders show the ones they hold. */
+  const found = signal<Found>(new Map());
   /** `null`: no scan runs. */
   const scope = signal<ScanScope | null>(null);
   /** Set by `cancel`: also between two folders, where Rust has no scan to end. */
@@ -287,15 +318,13 @@ export function createStore(saved: Settings, disk: Disk) {
 
   const toScan = computed(() => scannedFolders(folders(), missing()));
 
-  const listedFolders = computed(() => foundFirst(folders(), missing()));
+  const listedFolders = computed(() => listOrder(folders(), missing()));
 
-  const results = computed(() => scanResults(scannedProjects(scans(), toScan()), toScan(), activeIds()));
+  const results = computed(() => scanResults(found(), toScan(), activeIds()));
 
   const progress = computed(() => runningProgress(scans()));
 
   const lastScan = computed(() => lastScanTime(scans()));
-
-  const setScan = (path: string, scan: FolderScan) => scans.update((map) => withScan(map, path, scan));
 
   /** The project list. */
   const visible = computed(() => listRows(results(), filter()));
@@ -337,36 +366,47 @@ export function createStore(saved: Settings, disk: Disk) {
   }
 
   /**
-   * Scans the selected folders one after the other, for all kinds; with `only`, that folder alone and the other
-   * results stay. Clears Undo first. Nothing to scan (also `only` deselected or missing): does nothing.
+   * Scans the top selected folders one after the other, for all kinds: a walk covers the folders inside it. With
+   * `only`, that folder alone, and the other results stay. Clears Undo first. Nothing to scan (also `only`
+   * deselected or missing): does nothing.
    */
   async function scan(only?: string) {
     const selected = untracked(() => toScan());
-    const paths = only === undefined ? selected : selected.filter((p) => p === only);
+    const paths = only === undefined ? topFolders(selected) : selected.filter((p) => p === only);
     if (untracked(() => scope()) !== null || paths.length === 0) return;
-    removed.set(null);
-    const start: FolderScan = { state: "running", progress: { marked: 0, sized: null }, projects: [] };
-    scans.update((map) =>
-      only === undefined ? new Map(paths.map((path) => [path, start])) : withScan(map, only, start),
-    );
+    note.set(null);
+    // The list now: a folder added during the scan is covered too.
+    const walk = (map: ReadonlyMap<string, FolderScan>, path: string, scan: FolderScan) =>
+      withWalk(
+        map,
+        path,
+        scan,
+        untracked(() => folders()).map((f) => f.path),
+      );
+    const start: FolderScan = { state: "running", progress: { marked: 0, sized: null } };
+    scans.update((map) => paths.reduce((m, p) => walk(m, p, start), only === undefined ? new Map() : map));
+    found.update((map) => (only === undefined ? new Map() : withoutInside(map, only)));
     scope.set(only === undefined ? { of: "all" } : { of: "folder", path: only });
     cancelled = false;
     try {
       for (const path of paths) {
         let next: FolderScan;
         try {
-          const found = await disk.scanFolder(path, nestedFolders(path, selected), (p, projects) =>
-            scans.update((map) => withScan(map, path, withProgress(map.get(path) ?? IDLE, p, projects))),
-          );
-          next = { state: "done", time: Date.now(), ...found };
+          const result = await disk.scanFolder(path, (progress, projects) => {
+            scans.update((map) => walk(map, path, { state: "running", progress }));
+            found.update((map) => withProjects(map, projects));
+          });
+          found.update((map) => withProjects(map, result.projects));
+          next = { state: "done", time: Date.now(), unreadable: result.unreadable };
         } catch (error) {
           next = { state: "error", error: message(error) };
         }
         if (cancelled) {
-          scans.update((map) => paths.reduce((m, p) => withoutScan(m, p), map));
+          scans.update((map) => paths.reduce((m, p) => walk(m, p, IDLE), map));
+          found.update((map) => paths.reduce(withoutInside, map));
           return;
         }
-        setScan(path, next);
+        scans.update((map) => walk(map, path, next));
       }
     } finally {
       scope.set(null);
@@ -386,7 +426,7 @@ export function createStore(saved: Settings, disk: Disk) {
   return {
     folders,
     listedFolders,
-    removed,
+    note,
     /** The selected folders that are found: a scan walks these. */
     toScan,
     missing,
@@ -462,38 +502,60 @@ export function createStore(saved: Settings, disk: Disk) {
       if (untracked(() => progress()) !== null) return;
       folders.update((list) => withFolderSelected(list, path, selected));
     },
-    /** Removes a folder and its scan. Not during a scan: its result would come back when the scan ends. */
+    /**
+     * Removes a folder, its scan, and the projects no other listed folder holds. Not during a scan: its result
+     * would come back when the scan ends.
+     */
     removeFolder(path: string) {
       if (untracked(() => progress()) !== null) return;
       const list = untracked(() => folders());
       const index = list.findIndex((f) => f.path === path);
       const folder = list[index];
       if (folder === undefined) return;
+      const rest = list.filter((f) => f.path !== path);
+      const others = rest.map((f) => f.path);
+      const dropped = [...untracked(() => found()).values()].filter((p) => folderOf(p.path, others) === undefined);
       const scan = untracked(() => scans().get(path)) ?? IDLE;
-      folders.set(list.filter((f) => f.path !== path));
+      folders.set(rest);
       scans.update((map) => withoutScan(map, path));
-      removed.set({ id: ++removals, folder, index, scan });
+      const gone = new Set(dropped.map(projectKey));
+      found.update((map) => new Map([...map].filter(([key]) => !gone.has(key))));
+      note.set({ of: "removed", id: ++notes, folder, index, scan, projects: dropped });
     },
-    /** Puts the last removed folder back, with its scan. */
+    /** Puts the last removed folder back, with its scan and projects. */
     undoRemove() {
-      const last = untracked(() => removed());
-      if (last === null) return;
+      const last = untracked(() => note());
+      if (last?.of !== "removed") return;
       const back = !untracked(() => folders()).some((f) => f.path === last.folder.path);
       folders.update((list) => withFolderAt(list, last.folder, last.index));
-      if (back && last.scan.state !== "idle") setScan(last.folder.path, last.scan);
-      removed.set(null);
+      if (back && last.scan.state !== "idle") scans.update((map) => withScan(map, last.folder.path, last.scan));
+      if (back) found.update((map) => withProjects(map, last.projects));
+      note.set(null);
     },
-    /** Undo is no longer offered. */
-    forgetRemoved() {
-      removed.set(null);
+    /** The toast went away. */
+    forgetNote() {
+      note.set(null);
     },
-    /** Asks for a folder and adds it. */
+    /**
+     * Asks for a folder and adds it. A folder inside a listed one gets that one's scan: its walk found the projects.
+     * A listed folder is not added again: a toast says so.
+     */
     async addFolder() {
+      note.set(null);
       const path = await disk.pickFolder().catch((error: unknown) => {
         console.warn("folders: no folder dialog:", error);
         return null;
       });
       if (path === null) return;
+      const listed = untracked(() => folders()).map((f) => f.path);
+      if (listed.includes(path)) {
+        note.set({ of: "listed", id: ++notes, path });
+        return;
+      }
+      const parent = folderOf(path, listed);
+      const scan = parent === undefined ? undefined : untracked(() => scans().get(parent));
+      if (scan !== undefined && scan.state !== "running")
+        scans.update((map) => withScan(map, path, coveredScan(scan, path)));
       folders.update((list) => withFolder(list, path));
       await check([path]);
     },

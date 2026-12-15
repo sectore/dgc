@@ -4,7 +4,7 @@ import { Application, Menu } from "nsh/desktop";
 import { applicationMenu, menuPlace } from "./menu";
 import { type FoundProject, toKindId } from "./model";
 import { loadSettings, saveSettings } from "./settings";
-import { createStore, type Disk, type Removed } from "./store";
+import { createStore, type Disk, type Note } from "./store";
 import { type Notice, Resizable, ResizablePanel, Toaster } from "./components";
 import { Footer } from "./views/footer";
 import { Projects } from "./views/projects";
@@ -12,9 +12,14 @@ import { Totals } from "./views/total";
 import { Sidebar } from "./views/sidebar";
 import { TitleBar } from "./views/titlebar";
 
-/** The toast after a folder removal. */
-const removedNotice = (r: Removed | null): Notice | null =>
-  r && { id: `removed-${r.id}`, title: "Removed from list", detail: r.folder.path, action: "Undo" };
+/** The toast of a note: a removal with Undo, or a folder already in the list, with OK (it only closes the toast). */
+function toNotice(note: Note | null): Notice | null {
+  if (note === null) return null;
+  const id = `${note.of}-${note.id}`;
+  return note.of === "removed"
+    ? { id, title: "Removed from list", detail: note.folder.path, action: "Undo", countdown: true }
+    : { id, title: "Already in the list", detail: note.path, action: "OK", countdown: false };
+}
 
 const toFoundProject = (p: ProjectInfo): FoundProject => ({
   name: p.path.split("/").pop() ?? p.path,
@@ -38,9 +43,9 @@ const disk: Disk = {
     const path = Kinds.path();
     return path ? { shown: path.shown, full: path.full } : null;
   },
-  scanFolder: async (folder, exclude, onProgress) => {
+  scanFolder: async (folder, onProgress) => {
     if (rules === null) throw new Error("No kinds loaded");
-    const found = await rules.scan(folder, exclude, (p) =>
+    const found = await rules.scan(folder, (p) =>
       onProgress({ marked: p.marked, sized: p.sized ?? null }, p.projects.map(toFoundProject)),
     );
     return { projects: found.projects.map(toFoundProject), unreadable: found.unreadable };
@@ -89,7 +94,7 @@ export function App() {
         </Resizable>
       </View>
       <Footer store={store} />
-      <Toaster notice={removedNotice(store.removed())} onAction={store.undoRemove} onClose={store.forgetRemoved} />
+      <Toaster notice={toNotice(store.note())} onAction={store.undoRemove} onClose={store.forgetNote} />
     </View>
   );
 }
