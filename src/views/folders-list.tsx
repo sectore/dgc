@@ -1,7 +1,7 @@
 import type { Store } from "../store";
 
 import { Text, View } from "nsh";
-import { BusyBar, Button, Checkbox, CopyButton, hint, Icon, ListRow, SizeBar } from "../components";
+import { Button, Checkbox, CopyButton, hint, Icon, ListRow, SizeBar } from "../components";
 
 const MAX_LISTED = 5;
 
@@ -38,7 +38,7 @@ function ScanLine(props: { store: Store; path: string }) {
       </If>
       <If when={scan().state === "running"}>
         <View class="h-4 justify-center">
-          <BusyBar class="h-1" label={`Scanning ${props.path}`} />
+          <SizeBar state="busy" class="h-1 w-full" />
         </View>
       </If>
       <If when={error()}>{(e) => <Warning text={e()} />}</If>
@@ -46,7 +46,7 @@ function ScanLine(props: { store: Store; path: string }) {
         {(d) => (
           <View class="flex-row items-center gap-2">
             <View class="min-w-0 flex-1">
-              <SizeBar track parts={s.folderParts(props.path)} scale={s.folderScale()} />
+              <SizeBar state="done" class="h-1 w-full" track parts={s.folderParts(props.path)} max={s.folderScale()} />
             </View>
             <Text
               class="w-8 text-right text-xs text-muted-foreground"

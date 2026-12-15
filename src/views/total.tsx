@@ -1,8 +1,8 @@
 import { type Modifiers, platform, Scroll, signal, Text, View } from "nsh";
 import { formatBytes, projectCount, sumBytes } from "../utils";
-import { BASE, type KindFilter, type KindId, type KindTotal } from "../model";
+import type { KindFilter, KindId, KindTotal } from "../model";
 import type { Store } from "../store";
-import { BusyBar, PressRow, Section, SizeBar } from "../components";
+import { PressRow, Section, SizeBar } from "../components";
 
 /** The headline: the filtered kinds, else Total. */
 export function headline(totals: KindTotal[], filter: KindFilter) {
@@ -44,26 +44,18 @@ export function Totals(props: { store: Store }) {
           <Text class="text-2xl font-semibold uppercase text-foreground">{formatBytes(title().bytes)}</Text>
           <Text class="text-sm font-bold uppercase text-muted-foreground">{title().label}</Text>
         </View>
-        <If
-          when={s.all().count > 0}
-          else={
-            <If when={s.progress() !== null} else={<View class={`h-12 w-full ${BASE}`} />}>
-              <BusyBar class="h-12" label="Scanning" />
-            </If>
-          }
-        >
-          <SizeBar
-            large
-            parts={s.totals().map((t) => ({ bytes: t.bytes, selected: t.selected }))}
-            highlight={s.totals().flatMap((t, i) => (s.filter().has(t.kind.id) ? [i] : []))}
-            onHover={(i) => hovered.set(i)}
-            onSelect={(i, modifiers) => {
-              const total = s.totals()[i];
-              if (total) press(total.kind.id, modifiers);
-            }}
-            segmentLabel={(i) => `Show ${s.totals()[i]?.kind.name}`}
-          />
-        </If>
+        <SizeBar
+          state={s.all().count > 0 ? "done" : s.progress() !== null ? "busy" : "idle"}
+          class="h-12 w-full"
+          parts={s.totals().map((t) => ({ bytes: t.bytes, selected: t.selected }))}
+          highlight={s.totals().flatMap((t, i) => (s.filter().has(t.kind.id) ? [i] : []))}
+          onHover={(i) => hovered.set(i)}
+          onSelect={(i, modifiers) => {
+            const total = s.totals()[i];
+            if (total) press(total.kind.id, modifiers);
+          }}
+          segmentLabel={(i) => `Show ${s.totals()[i]?.kind.name}`}
+        />
       </View>
       <Scroll class="mx-2 mt-2 flex-1">
         <PressRow selected={s.filter().size === 0} onPress={() => s.pressKind(null, false)}>
