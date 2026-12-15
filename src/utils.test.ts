@@ -1,6 +1,6 @@
 import { expect, test } from "nsh/test";
 import { toKindId } from "./model";
-import { barShadow, formatBytes, kindName, projectCount, sumBytes } from "./utils";
+import { barShadow, formatBytes, formatTime, kindName, projectCount, sumBytes } from "./utils";
 
 test("formatBytes uses decimal units with one decimal", () => {
   expect(formatBytes(0)).toBe("0 B");
@@ -12,6 +12,12 @@ test("formatBytes uses decimal units with one decimal", () => {
 test("formatBytes moves to the next unit instead of rounding to 1000", () => {
   expect(formatBytes(999_949)).toBe("999.9 kB");
   expect(formatBytes(999_999)).toBe("1.0 MB");
+});
+
+test("formatTime gives the local date, and the time if asked", () => {
+  const ms = new Date(2026, 11, 1, 8, 5).getTime();
+  expect(formatTime(ms)).toBe("2026-12-01");
+  expect(formatTime(ms, true)).toBe("2026-12-01 08:05");
 });
 
 test("projectCount has a singular", () => {

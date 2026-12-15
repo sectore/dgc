@@ -22,6 +22,15 @@ export function projectCount(n: number): string {
   return n === 1 ? "1 project" : `${n} projects`;
 }
 
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** A time (ms since 1970) as a local date, "2026-12-01"; with `withTime`, "2026-12-01 18:30". */
+export function formatTime(ms: number, withTime = false): string {
+  const d = new Date(ms);
+  const day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return withTime ? `${day} ${pad(d.getHours())}:${pad(d.getMinutes())}` : day;
+}
+
 /** The bytes of all items. */
 export const sumBytes = (list: { bytes: number }[]) => list.reduce((n, item) => n + item.bytes, 0);
 

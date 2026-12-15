@@ -45,7 +45,8 @@ export function Totals(props: { store: Store }) {
           <Text class="text-sm font-bold uppercase text-muted-foreground">{title().label}</Text>
         </View>
         <SizeBar
-          large
+          state={s.all().count > 0 ? "done" : s.progress() !== null ? "busy" : "idle"}
+          class="h-12 w-full"
           parts={s.totals().map((t) => ({ bytes: t.bytes, selected: t.selected }))}
           highlight={s.totals().flatMap((t, i) => (s.filter().has(t.kind.id) ? [i] : []))}
           onHover={(i) => hovered.set(i)}

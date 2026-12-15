@@ -13,6 +13,7 @@ test("parseSettings reads what was saved", () => {
       { path: "~/code", home: false, selected: true },
       { path: "/mnt/src", home: false, selected: false },
     ],
+    scanAtStart: false,
   };
   expect(parseSettings(JSON.stringify(settings))).toEqual(settings);
 });

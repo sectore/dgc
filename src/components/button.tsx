@@ -1,4 +1,4 @@
-import { Text } from "nsh";
+import { Text, View } from "nsh";
 import { Button as BaseButton } from "nsh/base";
 import { Icon, type IconName, type Tint } from "./icon";
 import { hint } from "./tooltip";
@@ -9,11 +9,12 @@ export type ButtonSize = "default" | "sm" | "icon";
 /**
  * A button with a label, an icon or both. An icon-only button is `size="icon"` and needs
  * `accessibilityLabel`. `class` is for layout only (width, flex, margin). `open` keeps it
- * pressed while a menu or popup it opened shows.
+ * pressed while a menu or popup it opened shows. `busy` disables it and adds a spinner before the label.
  */
 type ButtonProps = {
   variant?: ButtonVariant;
   disabled?: boolean;
+  busy?: boolean;
   open?: boolean;
   tooltip?: string;
   class?: string;
@@ -61,11 +62,16 @@ export function Button(props: ButtonProps) {
   return (
     <BaseButton
       onPress={props.onPress}
-      disabled={props.disabled}
+      disabled={props.disabled || props.busy}
       accessibilityLabel={props.accessibilityLabel}
       tooltip={props.tooltip ? hint(props.tooltip) : undefined}
       class={`${BASE} ${variant().class} ${props.open ? "bg-accent" : ""} ${SIZES[props.size ?? "default"]} ${props.class ?? ""}`}
     >
+      <If when={props.busy}>
+        <View class="animate-spin">
+          <Icon name="arrows-clockwise" tint={variant().tint} />
+        </View>
+      </If>
       <If when={props.icon}>{(name) => <Icon name={name()} tint={variant().tint} />}</If>
       <If when={props.label}>
         <Text class={`font-medium uppercase ${props.size === "sm" ? "text-xs" : "text-sm"}`}>{props.label}</Text>

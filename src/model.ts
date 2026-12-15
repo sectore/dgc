@@ -1,4 +1,4 @@
-// The app's data types and the constants that several files use, and static sample data until the scan (step 3b) exists.
+// The app's data types and the constants that several files use.
 
 export type Appearance = (typeof APPEARANCES)[number]["id"];
 
@@ -25,14 +25,28 @@ export type Project = {
   folder: string;
   kind: KindId;
   bytes: number;
-  /** Birth time of the project folder (ISO date); `null` if the file system has none. */
-  created: string | null;
-  /** Newest change inside the outputs (ISO date). */
-  lastBuild: string;
+  /** Newest change inside the outputs (ms since 1970); `null` if unknown. */
+  lastBuild: number | null;
 };
 
 /** A project as the scan finds it. `scanResults` gives it its `folder`. */
 export type FoundProject = Omit<Project, "folder">;
+
+/** How far the scan of one folder is: the folders with a marker found so far, and how many of them are sized (`null` while finding). */
+export type ScanProgress = { marked: number; sized: number | null };
+
+/** What the scan of one folder found. */
+export type FolderFound = { projects: FoundProject[]; unreadable: string[] };
+
+/**
+ * The scan of one folder. `idle`: not scanned (not yet, or skipped). `running`: in the running scan, from its
+ * start; the first in scan order is the one scanned now. `time`: when it ended (ms since 1970).
+ */
+export type FolderScan =
+  | { state: "idle" }
+  | { state: "running"; progress: ScanProgress; projects: FoundProject[] }
+  | ({ state: "done"; time: number } & FolderFound)
+  | { state: "error"; error: string };
 
 /** Kinds the user selected (`true`) or deselected (`false`), by id; also ids that are not loaded now. A kind not in it is on. */
 export type KindStates = Record<string, boolean>;
@@ -71,80 +85,18 @@ export const APPEARANCES = [
 /** A highlighted kind: its bar segment, and its row while the mouse is on the segment. */
 export const HIGHLIGHT = "bg-muted-foreground/35";
 
+/** The lightest gray: the base of a bar. */
+export const BASE = "bg-muted-foreground/15";
+
 export const HOME = "~";
 
 /** The home folder: always in the list, first. */
 export const HOME_FOLDER: ScanFolder = { path: HOME, home: true, selected: true };
 
-const GB = 1e9;
-const MB = 1e6;
-
-export const SAMPLE_PROJECTS: FoundProject[] = [
-  {
-    name: "image-tool",
-    path: "~/code/graphics/experiments/2026/rendering/prototypes/image-tool",
-    kind: toKindId("rust"),
-    bytes: 14.2 * GB,
-    created: "2025-11-04",
-    lastBuild: "2026-11-30",
-  },
-  {
-    name: "chat-server",
-    path: "~/code/chat-server",
-    kind: toKindId("rust"),
-    bytes: 8.4 * GB,
-    created: "2026-02-17",
-    lastBuild: "2026-10-02",
-  },
-  {
-    name: "docs-site",
-    path: "~/code/docs-site",
-    kind: toKindId("node"),
-    bytes: 640 * MB,
-    created: "2026-05-30",
-    lastBuild: "2026-08-14",
-  },
-  {
-    name: "billing",
-    path: "~/work/billing",
-    kind: toKindId("rust"),
-    bytes: 21.7 * GB,
-    created: "2024-09-12",
-    lastBuild: "2026-12-08",
-  },
-  {
-    name: "billing",
-    path: "~/work/billing",
-    kind: toKindId("node"),
-    bytes: 1.1 * GB,
-    created: "2024-09-12",
-    lastBuild: "2026-12-08",
-  },
-  {
-    name: "dashboard",
-    path: "~/work/dashboard",
-    kind: toKindId("node"),
-    bytes: 860 * MB,
-    created: "2025-07-01",
-    lastBuild: "2026-06-21",
-  },
-  {
-    name: "hello-world",
-    path: "~/scratch/hello-world",
-    kind: toKindId("rust"),
-    bytes: 420 * MB,
-    created: "2025-03-09",
-    lastBuild: "2025-03-09",
-  },
-];
-
-/** When the sample results were scanned. */
-export const SAMPLE_LAST_SCAN = "2026-12-01 18:30";
-
 /** A project's key: a folder can hold one entry per kind. */
 export const projectKey = (p: Project) => `${p.kind}:${p.path}`;
 
-/** The parser of kind ids: the one place that makes a `KindId`. A declaration: the sample data above uses it. */
+/** The parser of kind ids: the one place that makes a `KindId`. */
 export function toKindId(id: string): KindId {
   return id as KindId;
 }

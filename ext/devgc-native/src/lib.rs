@@ -15,7 +15,9 @@ use nsh_core::prelude::*;
 use std::fs::{self, File};
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
-use std::time::UNIX_EPOCH;
+use std::sync::Arc;
+use std::sync::atomic::Ordering::Relaxed;
+use std::time::{Duration, UNIX_EPOCH};
 
 /// What the nshm exports to TSX, imported from `devgc-native`.
 #[native_module("devgc-native")]
@@ -40,11 +42,11 @@ impl Kinds {
     /// `sys` is filled in by the call, not passed from TSX.
     pub async fn load(sys: System) -> Result<Rules, String> {
         let Some(path) = config_file(&sys) else {
-            return config::parse(config::DEFAULTS).map(|rules| Rules { rules });
+            return config::parse(config::DEFAULTS).map(Rules::new);
         };
         blocking(move || {
             let text = read_or_create(&path).map_err(|e| e.to_string())?;
-            config::parse(&text).map(|rules| Rules { rules })
+            config::parse(&text).map(Rules::new)
         })
         .await
         .map_err(|e| e.to_string())? // the blocking task panicked or was cancelled
@@ -77,6 +79,17 @@ pub struct ConfigPath {
 #[class]
 pub struct Rules {
     rules: Vec<Rule>,
+    /// What the running scan shares; `None` before the first scan.
+    running: Option<Arc<scan::Shared>>,
+}
+
+impl Rules {
+    fn new(rules: Vec<Rule>) -> Self {
+        Rules {
+            rules,
+            running: None,
+        }
+    }
 }
 
 #[class]
@@ -87,8 +100,9 @@ impl Rules {
         self.rules.iter().map(KindInfo::from).collect()
     }
 
-    /// The projects in `folder` of the kinds `kinds` (ids), not inside `exclude` (the selected
-    /// folders inside it). Errors: `folder` is not a readable folder.
+    /// The projects in `folder` of all kinds, not inside `exclude` (the selected folders inside
+    /// it). Calls `onProgress` while it runs, when something changed. A cancel ends it early.
+    /// One scan at a time. Errors: `folder` is not a readable folder.
     ///
     /// # Rust
     ///
@@ -97,20 +111,80 @@ impl Rules {
         this: Instance<Self>,
         folder: String,
         exclude: Vec<String>,
-        kinds: Vec<String>,
+        #[args(progress)] on_progress: Callback<ScanProgress>,
         sys: System,
     ) -> Result<Scanned, String> {
         let home = home(&sys);
-        let rules = this.with(|r| r.rules.clone());
-        blocking(move || {
-            let home = home.as_deref();
-            let exclude: Vec<_> = exclude.iter().map(|f| expanded(f, home)).collect();
-            let found = scan::scan(&expanded(&folder, home), &exclude, &rules, &kinds)
-                .map_err(|e| format!("{folder}: {e}"))?;
-            Ok(Scanned::new(found, home))
-        })
-        .await
-        .map_err(|e| e.to_string())? // the blocking task panicked or was cancelled
+        // Paths go back in the form of `folder`, so TSX finds each project in its folder: `~/…`
+        // under `~`, absolute under an absolute folder (also one under the home folder).
+        let shown_home = if folder.starts_with('~') {
+            home.clone()
+        } else {
+            None
+        };
+        let shared = Arc::new(scan::Shared::default());
+        let rules = this.with_mut(|r| {
+            r.running = Some(shared.clone());
+            r.rules.clone()
+        });
+        let work = {
+            let (shared, shown_home) = (shared.clone(), shown_home.clone());
+            blocking(move || {
+                let home = home.as_deref();
+                let exclude: Vec<_> = exclude.iter().map(|f| expanded(f, home)).collect();
+                let root = expanded(&folder, home);
+                let found = scan::scan(&root, &exclude, &rules, &shared)
+                    .map_err(|e| format!("{folder}: {e}"))?;
+                Ok(Scanned::new(found, shown_home.as_deref()))
+            })
+        };
+        // A `Callback` posts only on the engine thread, so this task copies the progress over.
+        let mut last = (0, None);
+        while !work.is_finished() {
+            timer(Duration::from_millis(100)).await;
+            let progress = ScanProgress::new(&shared, shown_home.as_deref());
+            if progress.projects.is_empty() && (progress.marked, progress.sized) == last {
+                continue;
+            }
+            last = (progress.marked, progress.sized);
+            on_progress.post(progress);
+        }
+        work.await.map_err(|e| e.to_string())? // the blocking task panicked or was cancelled
+    }
+
+    /// Ends the running scan early.
+    pub fn cancel(&self) {
+        if let Some(shared) = &self.running {
+            shared.cancel.store(true, Relaxed);
+        }
+    }
+}
+
+/// How far a scan is.
+#[derive(Debug, Clone, PartialEq, JsObject)]
+pub struct ScanProgress {
+    /// The folders with a marker found so far.
+    pub marked: usize,
+    /// How many of them are sized; `null` while the walk still finds them.
+    pub sized: Option<usize>,
+    /// The projects complete since the last call.
+    pub projects: Vec<ProjectInfo>,
+}
+
+impl ScanProgress {
+    fn new(shared: &scan::Shared, home: Option<&Path>) -> Self {
+        ScanProgress {
+            marked: shared.marked.load(Relaxed),
+            sized: shared
+                .sizing
+                .load(Relaxed)
+                .then(|| shared.sized.load(Relaxed)),
+            projects: shared
+                .take()
+                .into_iter()
+                .map(|p| ProjectInfo::new(p, home))
+                .collect(),
+        }
     }
 }
 
@@ -127,18 +201,7 @@ impl Scanned {
         let projects = found
             .projects
             .into_iter()
-            .map(|p| ProjectInfo {
-                path: shown(&p.path, home),
-                kind: p.kind,
-                outputs: p.outputs.iter().map(|o| shown(o, home)).collect(),
-                bytes: p.size.bytes,
-                shared: p.size.shared,
-                last_build: p
-                    .size
-                    .last_build
-                    .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                    .and_then(|d| u64::try_from(d.as_millis()).ok()),
-            })
+            .map(|p| ProjectInfo::new(p, home))
             .collect();
         let unreadable = found.unreadable.iter().map(|f| shown(f, home)).collect();
         Scanned {
@@ -164,6 +227,23 @@ pub struct ProjectInfo {
     pub shared: u64,
     /// The newest change inside the outputs, in ms since 1970.
     pub last_build: Option<u64>,
+}
+
+impl ProjectInfo {
+    fn new(p: scan::Project, home: Option<&Path>) -> Self {
+        ProjectInfo {
+            path: shown(&p.path, home),
+            kind: p.kind,
+            outputs: p.outputs.iter().map(|o| shown(o, home)).collect(),
+            bytes: p.size.bytes,
+            shared: p.size.shared,
+            last_build: p
+                .size
+                .last_build
+                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                .and_then(|d| u64::try_from(d.as_millis()).ok()),
+        }
+    }
 }
 
 /// The scan folders on disk.

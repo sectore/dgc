@@ -8,6 +8,7 @@ export function Folders(props: { store: Store }) {
     <Section
       title="Folders to scan"
       icon="folder"
+      busy={s.progress() !== null}
       action={
         <Button
           icon="plus"

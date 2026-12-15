@@ -1,18 +1,17 @@
 import { expect, test } from "nsh/test";
 import { type Project, toKindId } from "../model";
-import { DEFAULT_SORT, nextSort, sortProjects, toSort } from "./projects-table";
+import { DEFAULT_SORT, emptyText, nextSort, sortProjects, toSort } from "./projects-table";
 
-const p = (name: string, bytes: number, created: string | null): Project => ({
+const p = (name: string, bytes: number, lastBuild: number | null): Project => ({
   name,
   path: `~/${name}`,
   folder: "~",
   kind: toKindId("rust"),
   bytes,
-  created,
-  lastBuild: "2026-01-01",
+  lastBuild,
 });
 
-const list = [p("b", 2, "2025-01-01"), p("a", 3, null), p("c", 1, "2024-01-01")];
+const list = [p("b", 2, 2000), p("a", 3, null), p("c", 1, 1000)];
 const names = (l: Project[]) => l.map((x) => x.name).join("");
 
 test("the default sort is largest first", () => {
@@ -26,7 +25,14 @@ test("sorts by text, both ways", () => {
 });
 
 test("a missing date counts as the oldest", () => {
-  expect(names(sortProjects(list, { key: "created", direction: "ascending" }))).toBe("acb");
+  expect(names(sortProjects(list, { key: "lastBuild", direction: "ascending" }))).toBe("acb");
+});
+
+test("emptyText says scanning, not scanned yet, or none found", () => {
+  expect(emptyText(true, null)).toBe("Scanning…");
+  expect(emptyText(true, 1000)).toBe("Scanning…");
+  expect(emptyText(false, null)).toBe("Not scanned yet");
+  expect(emptyText(false, 1000)).toBe("No projects found");
 });
 
 test("does not change its input", () => {
