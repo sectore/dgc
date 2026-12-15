@@ -9,15 +9,15 @@ const REPOSITORY = "https://github.com/sectore/devgc";
 export const progressText = (p: ScanProgress) =>
   p.sized === null ? `Finding projects… ${p.marked}` : `Sizing ${p.sized} of ${p.marked}`;
 
-export const lastScanText = (time: number | null) =>
-  time === null ? "Not scanned yet" : `Last scan: ${formatTime(time, true)}`;
+export const lastScanText = (time: number) => `Last scan: ${formatTime(time, true)}`;
 
-/** Left the app version, linked to the repository; right the scan state. */
+/** Left the app version, linked to the repository; right the scan state (nothing before the first scan). */
 export function Footer(props: { store: Store }) {
   const s = props.store;
   const text = () => {
     const p = s.progress();
-    return p ? progressText(p) : lastScanText(s.lastScan());
+    const time = s.lastScan();
+    return p ? progressText(p) : time === null ? null : lastScanText(time);
   };
   return (
     <View
@@ -26,7 +26,7 @@ export function Footer(props: { store: Store }) {
     >
       {/* `version` of nsh.json. Later: link to the release page. */}
       <Link label={`v${appInfo().version}`} icon="github-logo" url={REPOSITORY} />
-      <Text class="text-xs uppercase text-muted-foreground">{text()}</Text>
+      <If when={text()}>{(t) => <Text class="text-xs uppercase text-muted-foreground">{t()}</Text>}</If>
     </View>
   );
 }

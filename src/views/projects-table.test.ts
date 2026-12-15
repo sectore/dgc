@@ -1,6 +1,6 @@
 import { expect, test } from "nsh/test";
 import { type Project, toKindId } from "../model";
-import { DEFAULT_SORT, nextSort, sortProjects, toSort } from "./projects-table";
+import { DEFAULT_SORT, emptyText, nextSort, sortProjects, toSort } from "./projects-table";
 
 const p = (name: string, bytes: number, lastBuild: number | null): Project => ({
   name,
@@ -26,6 +26,13 @@ test("sorts by text, both ways", () => {
 
 test("a missing date counts as the oldest", () => {
   expect(names(sortProjects(list, { key: "lastBuild", direction: "ascending" }))).toBe("acb");
+});
+
+test("emptyText says scanning, not scanned yet, or none found", () => {
+  expect(emptyText(true, null)).toBe("Scanning…");
+  expect(emptyText(true, 1000)).toBe("Scanning…");
+  expect(emptyText(false, null)).toBe("Not scanned yet");
+  expect(emptyText(false, 1000)).toBe("No projects found");
 });
 
 test("does not change its input", () => {

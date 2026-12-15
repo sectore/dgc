@@ -29,6 +29,7 @@ test("before the first scan: Scan, folders not scanned, no projects", async () =
   expect(app.count("role:button[Scan]")).toBe(1);
   expect(app.texts()).toContain("NOT SCANNED");
   expect(app.texts()).toContain("0 PROJECTS");
+  expect(app.texts()).toContain("NOT SCANNED YET");
 });
 
 test("a scan lists the projects", async () => {
