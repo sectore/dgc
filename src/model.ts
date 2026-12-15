@@ -25,8 +25,6 @@ export type Project = {
   folder: string;
   kind: KindId;
   bytes: number;
-  /** Birth time of the project folder (ms since 1970); `null` if the file system has none (until step 8: always). */
-  created: number | null;
   /** Newest change inside the outputs (ms since 1970); `null` if unknown. */
   lastBuild: number | null;
 };

@@ -2,14 +2,13 @@ import { expect, test } from "nsh/test";
 import { type Project, toKindId } from "../model";
 import { DEFAULT_SORT, nextSort, sortProjects, toSort } from "./projects-table";
 
-const p = (name: string, bytes: number, created: number | null): Project => ({
+const p = (name: string, bytes: number, lastBuild: number | null): Project => ({
   name,
   path: `~/${name}`,
   folder: "~",
   kind: toKindId("rust"),
   bytes,
-  created,
-  lastBuild: null,
+  lastBuild,
 });
 
 const list = [p("b", 2, 2000), p("a", 3, null), p("c", 1, 1000)];
@@ -26,7 +25,7 @@ test("sorts by text, both ways", () => {
 });
 
 test("a missing date counts as the oldest", () => {
-  expect(names(sortProjects(list, { key: "created", direction: "ascending" }))).toBe("acb");
+  expect(names(sortProjects(list, { key: "lastBuild", direction: "ascending" }))).toBe("acb");
 });
 
 test("does not change its input", () => {

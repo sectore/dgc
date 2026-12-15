@@ -14,7 +14,7 @@ type Sort = {
 /** What shows when no column is sorted: largest first. */
 export const DEFAULT_SORT: Sort = { key: "bytes", direction: "descending" };
 
-const SORT_KEYS = ["name", "kind", "created", "lastBuild", "bytes"] as const;
+const SORT_KEYS = ["name", "kind", "lastBuild", "bytes"] as const;
 
 /** Every row has this height: the name and the path in two lines. */
 const ROW_HEIGHT = 48;
@@ -25,7 +25,6 @@ const COLUMNS: DataTableColumn[] = [
   { key: "name", title: "Project", width: 280, grow: 1, minWidth: 140 },
   // Fits its widest name once, within 90 to 140, so a long kind never takes Project's space.
   { key: "kind", title: "Kind", width: 90, minWidth: 90, maxWidth: 140, autoFit: true, fitPadding: 16 },
-  { key: "created", title: "Created", width: 110 },
   { key: "lastBuild", title: "Last build", width: 110 },
   { key: "bytes", title: "Size", width: 90 },
 ];
@@ -111,7 +110,6 @@ export function ProjectsTable(props: { store: Store }) {
       data={rows().map((p) => ({
         name: p.name,
         kind: kindName(s.kindList(), p.kind),
-        created: date(p.created),
         lastBuild: date(p.lastBuild),
         bytes: formatBytes(p.bytes),
       }))}

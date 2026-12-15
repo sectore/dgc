@@ -21,7 +21,6 @@ const toFoundProject = (p: ProjectInfo): FoundProject => ({
   path: p.path,
   kind: toKindId(p.kind),
   bytes: p.bytes,
-  created: null,
   lastBuild: p.lastBuild ?? null,
 });
 

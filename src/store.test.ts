@@ -46,7 +46,6 @@ const found = (path: string, kind: string, bytes: number): FoundProject => ({
   path,
   kind: toKindId(kind),
   bytes,
-  created: null,
   lastBuild: null,
 });
 
