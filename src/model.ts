@@ -13,8 +13,6 @@ export type Kind = {
 /** A path as the app shows and saves it: `~` or `~/…` under the home folder, else absolute. */
 export type ScanFolder = {
   path: string;
-  /** `~`: always in the list, can't be removed. */
-  home: boolean;
   selected: boolean;
 };
 
@@ -87,11 +85,6 @@ export const HIGHLIGHT = "bg-muted-foreground/35";
 
 /** The lightest gray: the base of a bar. */
 export const BASE = "bg-muted-foreground/15";
-
-export const HOME = "~";
-
-/** The home folder: always in the list, first. */
-export const HOME_FOLDER: ScanFolder = { path: HOME, home: true, selected: true };
 
 /** A project's key: a folder can hold one entry per kind. */
 export const projectKey = (p: Project) => `${p.kind}:${p.path}`;

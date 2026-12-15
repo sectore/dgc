@@ -1,5 +1,5 @@
 import { Storage } from "nsh";
-import { APPEARANCES, type Appearance, HOME, HOME_FOLDER, type KindStates, type ScanFolder } from "./model";
+import { APPEARANCES, type Appearance, type KindStates, type ScanFolder } from "./model";
 
 /** What the app keeps between runs. */
 export type Settings = {
@@ -11,7 +11,6 @@ export type Settings = {
   /** The Total box, above the projects. */
   totalsHeight: number;
   kinds: KindStates;
-  /** The home folder first. */
   folders: ScanFolder[];
   scanAtStart: boolean;
 };
@@ -22,11 +21,13 @@ export const DEFAULT_SETTINGS: Settings = {
   kindsHeight: 250,
   totalsHeight: 250,
   kinds: {},
-  folders: [HOME_FOLDER],
+  folders: [],
   scanAtStart: true,
 };
 
 const KEY = "settings";
+
+const HOME = "~";
 
 /** The saved settings, or the defaults if the storage can't be read. */
 export async function loadSettings(): Promise<Settings> {
@@ -72,14 +73,14 @@ function parseKinds(value: unknown): KindStates {
 const isFolderPath = (path: unknown): path is string =>
   typeof path === "string" && (path === HOME || path.startsWith(`${HOME}/`) || path.startsWith("/"));
 
-/** The saved folders, home first. A bad entry or a second one of a path drops out. */
+/** The saved folders. A bad entry or a second one of a path drops out. */
 function parseFolders(value: unknown): ScanFolder[] {
-  const folders: ScanFolder[] = [HOME_FOLDER];
+  const folders: ScanFolder[] = [];
   for (const item of Array.isArray(value) ? value : []) {
     const { path, selected } = toObject(item);
-    if (!isFolderPath(path) || typeof selected !== "boolean") continue;
-    if (path === HOME) folders[0] = { ...HOME_FOLDER, selected };
-    else if (!folders.some((f) => f.path === path)) folders.push({ path, home: false, selected });
+    if (isFolderPath(path) && typeof selected === "boolean" && !folders.some((f) => f.path === path)) {
+      folders.push({ path, selected });
+    }
   }
   return folders;
 }

@@ -14,7 +14,6 @@ import {
   type KindsConfig,
   type Project,
   projectKey,
-  HOME,
   type ScanFolder,
   type ScanProgress,
 } from "./model";
@@ -23,11 +22,12 @@ import { formatBytes, kindName, sumBytes } from "./utils";
 
 export type Store = ReturnType<typeof createStore>;
 
-/** The last removed folder and where it was, for Undo. `id` tells two removals apart. */
+/** The last removed folder, where it was and its scan, for Undo. `id` tells two removals apart. */
 export type Removed = {
   id: number;
   folder: ScanFolder;
   index: number;
+  scan: FolderScan;
 };
 
 /** What the store asks of the disk. `src/app.tsx` gives the Rust module's functions. */
@@ -113,6 +113,12 @@ export function runningProgress(scans: ReadonlyMap<string, FolderScan>): ScanPro
 
 export const withScan = (scans: ReadonlyMap<string, FolderScan>, path: string, scan: FolderScan) =>
   new Map(scans).set(path, scan);
+
+export function withoutScan(scans: ReadonlyMap<string, FolderScan>, path: string): ReadonlyMap<string, FolderScan> {
+  const next = new Map(scans);
+  next.delete(path);
+  return next;
+}
 
 /** A running scan after a progress report: the new progress, and the new projects added. */
 export function withProgress(scan: FolderScan, progress: ScanProgress, projects: FoundProject[]): FolderScan {
@@ -207,20 +213,15 @@ export function withMember<T>(set: ReadonlySet<T>, item: T, on: boolean): Set<T>
 export const withFolderSelected = (folders: ScanFolder[], path: string, selected: boolean) =>
   folders.map((f) => (f.path === path ? { ...f, selected } : f));
 
-/** Adds `path` selected, or selects it if it is in the list. */
+/** Adds `path` selected. A folder already in the list stays as it is. */
 export const withFolder = (folders: ScanFolder[], path: string) =>
-  folders.some((f) => f.path === path)
-    ? withFolderSelected(folders, path, true)
-    : [...folders, { path, home: false, selected: true }];
+  folders.some((f) => f.path === path) ? folders : [...folders, { path, selected: true }];
 
 /** Puts `folder` back at `index`, unless its path is in the list again. */
 export function withFolderAt(folders: ScanFolder[], folder: ScanFolder, index: number): ScanFolder[] {
   if (folders.some((f) => f.path === folder.path)) return folders;
   return [...folders.slice(0, index), folder, ...folders.slice(index)];
 }
-
-/** The home folder stays. */
-export const withoutFolder = (folders: ScanFolder[], path: string) => folders.filter((f) => f.home || f.path !== path);
 
 /** A part of a whole, e.g. "77%"; "<1%" for a small non-zero part. */
 export function formatShare(part: number, whole: number): string {
@@ -239,7 +240,7 @@ export function createStore(saved: Settings, disk: Disk) {
   const folders = signal(saved.folders);
   /** Paths of folders not found: checked at start and on add, not saved. */
   const missing = signal<ReadonlySet<string>>(new Set());
-  /** `null`: nothing to undo. */
+  /** `null`: nothing to undo. A scan clears it: an Undo after it would bring back an old result. */
   const removed = signal<Removed | null>(null);
   let removals = 0;
   /** The kinds of `config.toml`: none until `loadKinds`. */
@@ -324,10 +325,11 @@ export function createStore(saved: Settings, disk: Disk) {
     }
   }
 
-  /** Scans the selected folders one after the other, for all kinds. Clears all results first. */
+  /** Scans the selected folders one after the other, for all kinds. Clears all results and Undo first. No folder to scan: does nothing. */
   async function scan() {
-    if (untracked(() => progress()) !== null) return;
     const paths = untracked(() => toScan());
+    if (untracked(() => progress()) !== null || paths.length === 0) return;
+    removed.set(null);
     const start: FolderScan = { state: "running", progress: { marked: 0, sized: null }, projects: [] };
     scans.set(new Map(paths.map((path) => [path, start])));
     cancelled = false;
@@ -349,12 +351,11 @@ export function createStore(saved: Settings, disk: Disk) {
     }
   }
 
-  /** Checks `paths` on disk and updates `missing` for them. The home folder is always there. */
+  /** Checks `paths` on disk and updates `missing` for them. */
   async function check(paths: string[]) {
-    const asked = paths.filter((p) => p !== HOME);
     try {
-      const found = new Set(await disk.missingFolders(asked));
-      missing.update((set) => asked.reduce<ReadonlySet<string>>((next, p) => withMember(next, p, found.has(p)), set));
+      const found = new Set(await disk.missingFolders(paths));
+      missing.update((set) => paths.reduce<ReadonlySet<string>>((next, p) => withMember(next, p, found.has(p)), set));
     } catch (error) {
       console.warn("folders: not checked:", error);
     }
@@ -363,8 +364,10 @@ export function createStore(saved: Settings, disk: Disk) {
   return {
     folders,
     listedFolders,
-    missing,
     removed,
+    /** The selected folders that are found: a scan walks these. */
+    toScan,
+    missing,
     kindList,
     /** The kinds of `config.toml`, or why there are none. */
     config,
@@ -430,22 +433,30 @@ export function createStore(saved: Settings, disk: Disk) {
     pressKind(id: KindId | null, toggle: boolean) {
       pressed.set(filterOnPress(filter(), id, toggle));
     },
+    /** Not during a scan: the user cancels first. */
     setFolderSelected(path: string, selected: boolean) {
+      if (untracked(() => progress()) !== null) return;
       folders.update((list) => withFolderSelected(list, path, selected));
     },
+    /** Removes a folder and its scan. Not during a scan: its result would come back when the scan ends. */
     removeFolder(path: string) {
+      if (untracked(() => progress()) !== null) return;
       const list = untracked(() => folders());
       const index = list.findIndex((f) => f.path === path);
       const folder = list[index];
-      if (folder === undefined || folder.home) return;
-      folders.set(withoutFolder(list, path));
-      removed.set({ id: ++removals, folder, index });
+      if (folder === undefined) return;
+      const scan = untracked(() => scans().get(path)) ?? IDLE;
+      folders.set(list.filter((f) => f.path !== path));
+      scans.update((map) => withoutScan(map, path));
+      removed.set({ id: ++removals, folder, index, scan });
     },
-    /** Puts the last removed folder back. */
+    /** Puts the last removed folder back, with its scan. */
     undoRemove() {
       const last = untracked(() => removed());
       if (last === null) return;
+      const back = !untracked(() => folders()).some((f) => f.path === last.folder.path);
       folders.update((list) => withFolderAt(list, last.folder, last.index));
+      if (back && last.scan.state !== "idle") setScan(last.folder.path, last.scan);
       removed.set(null);
     },
     /** Undo is no longer offered. */

@@ -45,9 +45,12 @@ function compare(a: Project, b: Project, key: SortKey): number {
 
 const date = (ms: number | null) => (ms === null ? "—" : formatTime(ms));
 
-/** Why the list is empty: a scan runs, none ran yet, or it found nothing (also with all its kinds deselected). */
-export const emptyText = (scanning: boolean, lastScan: number | null) =>
-  scanning ? "Scanning…" : lastScan === null ? "Not scanned yet" : "No projects found";
+/** Why the list is empty: a scan runs, no folder to scan, none ran yet, or it found nothing (also with all its kinds deselected). */
+export function emptyText(scanning: boolean, folders: number, lastScan: number | null): string {
+  if (scanning) return "Scanning…";
+  if (folders === 0) return "No folders to scan";
+  return lastScan === null ? "Not scanned yet" : "No projects found";
+}
 
 /** A sorted copy. The sort is stable: ties keep their order, so rows do not jump. */
 export function sortProjects(list: Project[], sort: Sort = DEFAULT_SORT): Project[] {
@@ -172,7 +175,7 @@ export function ProjectsTable(props: { store: Store }) {
       }}
       empty={
         <Text class="px-2 py-6 text-center text-sm uppercase text-muted-foreground">
-          {emptyText(s.progress() !== null, s.lastScan())}
+          {emptyText(s.progress() !== null, s.toScan().length, s.lastScan())}
         </Text>
       }
     />

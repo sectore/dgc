@@ -38,6 +38,7 @@ export function TitleBar(props: { store: Store; menu: boolean }) {
             label="Scan"
             size="sm"
             busy={s.progress() !== null}
+            disabled={s.toScan().length === 0}
             accessibilityLabel="Scan"
             onPress={() => void s.scan()}
           />

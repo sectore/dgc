@@ -9,9 +9,9 @@ test("parseSettings reads what was saved", () => {
     totalsHeight: 200.5,
     kinds: { rust: true, node: false },
     folders: [
-      { path: "~", home: true, selected: false },
-      { path: "~/code", home: false, selected: true },
-      { path: "/mnt/src", home: false, selected: false },
+      { path: "~", selected: false },
+      { path: "~/code", selected: true },
+      { path: "/mnt/src", selected: false },
     ],
     scanAtStart: false,
   };
@@ -41,7 +41,7 @@ test("parseSettings keeps kinds of any id with a boolean state", () => {
   }
 });
 
-test("parseSettings keeps valid folders once, home first", () => {
+test("parseSettings keeps valid folders once, in their order", () => {
   const folders = [
     { path: "~/a", selected: true },
     { path: "~", selected: false },
@@ -52,8 +52,8 @@ test("parseSettings keeps valid folders once, home first", () => {
     "~/c",
   ];
   expect(parseSettings(JSON.stringify({ folders })).folders).toEqual([
-    { path: "~", home: true, selected: false },
-    { path: "~/a", home: false, selected: true },
+    { path: "~/a", selected: true },
+    { path: "~", selected: false },
   ]);
   for (const value of ["{}", "null", '"~"']) {
     expect(parseSettings(`{"folders":${value}}`).folders).toEqual(DEFAULT_SETTINGS.folders);
