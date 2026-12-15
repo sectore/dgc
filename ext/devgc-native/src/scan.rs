@@ -2,7 +2,7 @@
 //!
 //! A project is the outermost folder of its kind with a marker and an output. The outputs of
 //! nested markers (workspace members) are added to it. The walk does not go into hidden folders,
-//! links, other devices, outputs of any kind, or the excluded folders.
+//! links, other devices or outputs of any kind.
 //!
 //! Two passes: the walk notes the folders with a marker, then each one with outputs becomes a
 //! project or joins the project around it. A running scan shares its progress and each complete
@@ -91,15 +91,10 @@ pub struct Found {
     pub unreadable: Vec<PathBuf>,
 }
 
-/// The projects in `root` of all `rules`, not inside `exclude`. The walk goes into no output.
+/// The projects in `root` of all `rules`. The walk goes into no output.
 /// A cancel (`shared.cancel`) ends it early, with what it found so far.
 /// Errors: `root` is not a readable folder.
-pub fn scan(
-    root: &Path,
-    exclude: &[PathBuf],
-    rules: &[Rule],
-    shared: &Shared,
-) -> io::Result<Found> {
+pub fn scan(root: &Path, rules: &[Rule], shared: &Shared) -> io::Result<Found> {
     let meta = fs::metadata(root)?;
     if !meta.is_dir() {
         return Err(io::ErrorKind::NotADirectory.into());
@@ -120,7 +115,7 @@ pub fn scan(
     let walk = WalkDir::new(root)
         .same_file_system(true)
         .into_iter()
-        .filter_entry(|e| e.depth() == 0 || !e.file_type().is_dir() || enter(e, rules, exclude));
+        .filter_entry(|e| e.depth() == 0 || !e.file_type().is_dir() || enter(e, rules));
     for entry in walk {
         if shared.cancelled() {
             return Ok(found);
@@ -199,15 +194,15 @@ fn markers(rule: &Rule) -> Result<GlobSet, globset::Error> {
     set.build()
 }
 
-/// Whether the walk goes into the folder `e`: not hidden, not excluded, not an output of any kind
+/// Whether the walk goes into the folder `e`: not hidden, not an output of any kind
 /// (with or without a marker next to it).
-fn enter(e: &DirEntry, rules: &[Rule], exclude: &[PathBuf]) -> bool {
+fn enter(e: &DirEntry, rules: &[Rule]) -> bool {
     let name = e.file_name();
     let is_output = rules
         .iter()
         .flat_map(|rule| &rule.outputs)
         .any(|output| name == output.path.as_str() && holds(e.path(), output));
-    !platform::is_hidden(name) && !exclude.iter().any(|x| x == e.path()) && !is_output
+    !platform::is_hidden(name) && !is_output
 }
 
 /// The folder of `output` in `dir`, if it is one: a real folder on `device`, with its `contains`
@@ -272,9 +267,9 @@ mod tests {
     }
 
     /// A scan of `root` with the default kinds.
-    fn scanned(root: &Path, exclude: &[PathBuf]) -> Found {
+    fn scanned(root: &Path) -> Found {
         let rules = config::parse(config::DEFAULTS).unwrap();
-        scan(root, exclude, &rules, &Shared::default()).unwrap()
+        scan(root, &rules, &Shared::default()).unwrap()
     }
 
     /// The projects as (path in `root`, kind), sorted.
@@ -301,7 +296,7 @@ mod tests {
         put(tmp.path(), "a/Cargo.toml");
         put(tmp.path(), "a/target/CACHEDIR.TAG");
         put(tmp.path(), "a/target/debug/bin");
-        let found = scanned(tmp.path(), &[]);
+        let found = scanned(tmp.path());
         assert_eq!(listed(tmp.path(), &found), [pair("a", "rust")]);
         let size = found.projects[0].size;
         assert!(size.bytes >= 2 * 8192, "{size:?}");
@@ -315,7 +310,7 @@ mod tests {
         put(tmp.path(), "a/package.json");
         put(tmp.path(), "b/Cargo.toml");
         put(tmp.path(), "b/target/debug/bin");
-        assert!(scanned(tmp.path(), &[]).projects.is_empty());
+        assert!(scanned(tmp.path()).projects.is_empty());
     }
 
     #[test]
@@ -328,7 +323,7 @@ mod tests {
             tmp.path().join("a/node_modules"),
         )
         .unwrap();
-        assert!(scanned(tmp.path(), &[]).projects.is_empty());
+        assert!(scanned(tmp.path()).projects.is_empty());
     }
 
     #[test]
@@ -338,7 +333,7 @@ mod tests {
         put(tmp.path(), ".hidden/a/node_modules/x");
         put(tmp.path(), "py/pyproject.toml");
         put(tmp.path(), "py/.venv/pyvenv.cfg");
-        let found = scanned(tmp.path(), &[]);
+        let found = scanned(tmp.path());
         assert_eq!(listed(tmp.path(), &found), [pair("py", "python")]);
     }
 
@@ -354,7 +349,7 @@ mod tests {
         // A stray output, with no marker next to it.
         put(tmp.path(), "b/node_modules/dep/package.json");
         put(tmp.path(), "b/node_modules/dep/node_modules/x");
-        let found = scanned(tmp.path(), &[]);
+        let found = scanned(tmp.path());
         assert_eq!(listed(tmp.path(), &found), [pair("a", "node")]);
         assert_eq!(found.projects[0].outputs.len(), 1);
     }
@@ -369,7 +364,7 @@ mod tests {
         // A Node project inside counts on its own: another kind.
         put(tmp.path(), "w/web/package.json");
         put(tmp.path(), "w/web/node_modules/x");
-        let found = scanned(tmp.path(), &[]);
+        let found = scanned(tmp.path());
         assert_eq!(
             listed(tmp.path(), &found),
             [pair("w", "rust"), pair("w/web", "node")]
@@ -379,20 +374,11 @@ mod tests {
     }
 
     #[test]
-    fn an_excluded_folder_is_left_out() {
-        let tmp = tempfile::tempdir().unwrap();
-        put(tmp.path(), "code/a/package.json");
-        put(tmp.path(), "code/a/node_modules/x");
-        let found = scanned(tmp.path(), &[tmp.path().join("code")]);
-        assert!(found.projects.is_empty());
-    }
-
-    #[test]
     fn a_hard_link_counts_once_and_as_shared() {
         let tmp = tempfile::tempdir().unwrap();
         put(tmp.path(), "a/package.json");
         put(tmp.path(), "a/node_modules/x");
-        let size = || scanned(tmp.path(), &[]).projects[0].size;
+        let size = || scanned(tmp.path()).projects[0].size;
         let alone = size();
         fs::hard_link(
             tmp.path().join("a/node_modules/x"),
@@ -411,7 +397,7 @@ mod tests {
         put(tmp.path(), "locked/x");
         let locked = tmp.path().join("locked");
         fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
-        let found = scanned(tmp.path(), &[]);
+        let found = scanned(tmp.path());
         fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
         assert_eq!(found.unreadable, [locked]);
     }
@@ -421,7 +407,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let rules = config::parse(config::DEFAULTS).unwrap();
         let shared = Shared::default();
-        assert!(scan(&tmp.path().join("gone"), &[], &rules, &shared).is_err());
+        assert!(scan(&tmp.path().join("gone"), &rules, &shared).is_err());
     }
 
     #[test]
@@ -432,7 +418,7 @@ mod tests {
         let rules = config::parse(config::DEFAULTS).unwrap();
         let shared = Shared::default();
         shared.cancel.store(true, Relaxed);
-        let found = scan(tmp.path(), &[], &rules, &shared).unwrap();
+        let found = scan(tmp.path(), &rules, &shared).unwrap();
         assert!(found.projects.is_empty());
         assert!(shared.take().is_empty());
     }
@@ -450,7 +436,7 @@ mod tests {
         put(tmp.path(), "y/Cargo.toml");
         let rules = config::parse(config::DEFAULTS).unwrap();
         let shared = Shared::default();
-        let found = scan(tmp.path(), &[], &rules, &shared).unwrap();
+        let found = scan(tmp.path(), &rules, &shared).unwrap();
         let complete = shared.take();
         let paths: Vec<_> = complete.iter().map(|p| p.path.clone()).collect();
         assert_eq!(paths, [tmp.path().join("w"), tmp.path().join("x")]);

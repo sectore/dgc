@@ -100,8 +100,8 @@ impl Rules {
         self.rules.iter().map(KindInfo::from).collect()
     }
 
-    /// The projects in `folder` of all kinds, not inside `exclude` (the selected folders inside
-    /// it). Calls `onProgress` while it runs, when something changed. A cancel ends it early.
+    /// The projects in `folder` of all kinds. Calls `onProgress` while it runs, when something
+    /// changed. A cancel ends it early.
     /// One scan at a time. Errors: `folder` is not a readable folder.
     ///
     /// # Rust
@@ -110,7 +110,6 @@ impl Rules {
     pub async fn scan(
         this: Instance<Self>,
         folder: String,
-        exclude: Vec<String>,
         #[args(progress)] on_progress: Callback<ScanProgress>,
         sys: System,
     ) -> Result<Scanned, String> {
@@ -131,10 +130,9 @@ impl Rules {
             let (shared, shown_home) = (shared.clone(), shown_home.clone());
             blocking(move || {
                 let home = home.as_deref();
-                let exclude: Vec<_> = exclude.iter().map(|f| expanded(f, home)).collect();
                 let root = expanded(&folder, home);
-                let found = scan::scan(&root, &exclude, &rules, &shared)
-                    .map_err(|e| format!("{folder}: {e}"))?;
+                let found =
+                    scan::scan(&root, &rules, &shared).map_err(|e| format!("{folder}: {e}"))?;
                 Ok(Scanned::new(found, shown_home.as_deref()))
             })
         };

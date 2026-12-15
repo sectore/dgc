@@ -19,7 +19,7 @@ export type ScanFolder = {
 export type Project = {
   name: string;
   path: string;
-  /** The most specific selected scan folder that holds it. */
+  /** The deepest selected scan folder that holds it. */
   folder: string;
   kind: KindId;
   bytes: number;
@@ -37,13 +37,14 @@ export type ScanProgress = { marked: number; sized: number | null };
 export type FolderFound = { projects: FoundProject[]; unreadable: string[] };
 
 /**
- * The scan of one folder. `idle`: not scanned (not yet, or skipped). `running`: in the running scan, from its
- * start; the first in scan order is the one scanned now. `time`: when it ended (ms since 1970).
+ * The scan of one folder; a walk of a folder sets it for the listed folders inside too. `idle`: not scanned (not
+ * yet, or skipped). `running`: in the running scan, from its start; the first in scan order is the one scanned now.
+ * `time`: when it ended (ms since 1970). The projects are not here: the store keeps each project once.
  */
 export type FolderScan =
   | { state: "idle" }
-  | { state: "running"; progress: ScanProgress; projects: FoundProject[] }
-  | ({ state: "done"; time: number } & FolderFound)
+  | { state: "running"; progress: ScanProgress }
+  | { state: "done"; time: number; unreadable: string[] }
   | { state: "error"; error: string };
 
 /** Kinds the user selected (`true`) or deselected (`false`), by id; also ids that are not loaded now. A kind not in it is on. */

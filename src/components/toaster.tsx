@@ -9,10 +9,13 @@ export type Notice = {
   /** What it happened to, e.g. a path: the second line, truncated at the end. */
   detail: string;
   action: string;
+  /** Show the time left below the action. */
+  countdown: boolean;
 };
 
 /**
- * Shows `notice` at the top center for `DURATION`; the time left shows below the action.
+ * Shows `notice` at the top center for `DURATION`; with `countdown`, the time left shows below the action. It slides out from behind
+ * the title bar and back: the overlay starts below the bar and clips it.
  * `onAction`: the user pressed the action. `onClose`: the notice went away by itself (time out,
  * Escape, swipe).
  */
@@ -26,6 +29,8 @@ type ToasterProps = {
 const DURATION = 5000;
 /** How often the lifecycle advances while a toast is mounted (ms). */
 const TICK = 50;
+/** A frame's time (ms): the slide in starts then, if no frame came. */
+const FRAME = 16;
 
 export function Toaster(props: ToasterProps) {
   const manager = new ToastManager();
@@ -81,7 +86,7 @@ export function Toaster(props: ToasterProps) {
   });
 
   return (
-    <Overlay class="inset-x-0 top-0 items-center px-4 pt-12" style={{ pointerEvents: "box-none" }}>
+    <Overlay class="inset-x-0 top-10 items-center overflow-hidden px-4" style={{ pointerEvents: "box-none" }}>
       <ToastStack
         placement="topCenter"
         class="w-[440px] max-w-full"
@@ -94,38 +99,51 @@ export function Toaster(props: ToasterProps) {
         }}
       >
         <Each of={shown()} key={(e: ToastEntry) => e.id}>
-          {(entry) => (
-            <Toast
-              transitionStatus={entry().status}
-              accessibilityLabel={`${notices.get(entry().id)?.title ?? ""} ${notices.get(entry().id)?.detail ?? ""}`}
-              onDismissRequest={() => dismiss(entry().id)}
-              class="flex-row overflow-hidden rounded-lg bg-card shadow-lg transition-all duration-200 ease-out"
-              startingClass="opacity-0 -translate-y-4"
-              endingClass="opacity-0 scale-95"
-              swipingClass="transition-none"
-              swipeDirection="up"
-            >
-              <View class="min-w-0 flex-1 items-center justify-center gap-0.5 px-4">
-                <Text class="text-sm font-bold uppercase text-card-foreground">
-                  {notices.get(entry().id)?.title ?? ""}
-                </Text>
-                <Text class="max-w-full truncate text-sm text-card-foreground">
-                  {notices.get(entry().id)?.detail ?? ""}
-                </Text>
-              </View>
-              <BaseButton
-                accessibilityLabel={notices.get(entry().id)?.action ?? ""}
-                onPress={() => {
-                  dismiss(entry().id);
-                  props.onAction();
-                }}
-                class="w-20 items-center justify-center gap-0.5 bg-primary py-2.5 text-primary-foreground transition-colors hover:bg-primary/90 active:bg-primary/80 focus-visible:ring-2 focus-visible:ring-ring"
+          {(entry) => {
+            // The slide is on an inner view: `Toast` binds its own translate (for the swipe), over a class.
+            const entered = signal(false);
+            const enter = () => entered.set(true);
+            requestAnimationFrame(enter);
+            setTimeout(enter, FRAME);
+            const out = () => !entered() || entry().status === "ending";
+            return (
+              <Toast
+                transitionStatus={entry().status}
+                accessibilityLabel={`${notices.get(entry().id)?.title ?? ""} ${notices.get(entry().id)?.detail ?? ""}`}
+                onDismissRequest={() => dismiss(entry().id)}
+                swipingClass="transition-none"
+                swipeDirection="up"
               >
-                <Text class="text-sm font-bold uppercase">{notices.get(entry().id)?.action ?? ""}</Text>
-                <Text class="text-xs">{`${Math.ceil(left() / 1000)} sec`}</Text>
-              </BaseButton>
-            </Toast>
-          )}
+                <View
+                  class={`pt-2 pb-6 transition-transform duration-200 ease-out ${out() ? "-translate-y-full" : ""}`}
+                >
+                  <View class="flex-row overflow-hidden rounded-lg bg-card shadow-lg">
+                    <View class="min-w-0 flex-1 items-center justify-center gap-0.5 px-4 py-2.5">
+                      <Text class="text-sm font-bold uppercase text-card-foreground">
+                        {notices.get(entry().id)?.title ?? ""}
+                      </Text>
+                      <Text class="max-w-full truncate text-sm text-card-foreground">
+                        {notices.get(entry().id)?.detail ?? ""}
+                      </Text>
+                    </View>
+                    <BaseButton
+                      accessibilityLabel={notices.get(entry().id)?.action ?? ""}
+                      onPress={() => {
+                        dismiss(entry().id);
+                        props.onAction();
+                      }}
+                      class="w-20 items-center justify-center gap-0.5 bg-primary py-2.5 text-primary-foreground transition-colors hover:bg-primary/90 active:bg-primary/80 focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <Text class="text-sm font-bold uppercase">{notices.get(entry().id)?.action ?? ""}</Text>
+                      <If when={notices.get(entry().id)?.countdown}>
+                        <Text class="text-xs">{`${Math.ceil(left() / 1000)} sec`}</Text>
+                      </If>
+                    </BaseButton>
+                  </View>
+                </View>
+              </Toast>
+            );
+          }}
         </Each>
       </ToastStack>
     </Overlay>

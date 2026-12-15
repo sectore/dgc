@@ -1,6 +1,7 @@
 import { expect, test } from "nsh/test";
 import {
   type FolderFound,
+  type FolderScan,
   type FoundProject,
   type Kind,
   type Project,
@@ -15,20 +16,20 @@ import {
   createStore,
   type Disk,
   filterOnPress,
-  folderOf,
   formatShare,
   grandTotal,
   kindStates,
   kindTotals,
   lastScanTime,
   listRows,
-  nestedFolders,
   rowsOfKinds,
   scaleName,
   scanResults,
   foundFirst,
+  folderOf,
+  listOrder,
+  topFolders,
   scannedFolders,
-  scannedProjects,
   selectedKinds,
   shareText,
   shownKinds,
@@ -36,7 +37,9 @@ import {
   withFolderAt,
   withFolderSelected,
   withMember,
-  withProgress,
+  withProjects,
+  withWalk,
+  withoutInside,
 } from "./store";
 import { sumBytes } from "./utils";
 
@@ -70,22 +73,64 @@ const only = (...ids: string[]) => new Set(ids.map(toKindId));
 const none = only();
 const selection = new Set([projectKey(appRust), projectKey(site)]);
 
+const strip = ({ folder: _, ...p }: Project): FoundProject => p;
+const foundOf = (list: Project[]) => withProjects(new Map(), list.map(strip));
+
 test("scanResults keeps scanned folders and selected kinds only", () => {
-  expect(scanResults(rows, ["~/a"], only("rust", "node"))).toEqual([appRust, appNode, lib]);
-  expect(scanResults(rows, ["~/a"], only("node"))).toEqual([appNode]);
+  expect(scanResults(foundOf(rows), ["~/a"], only("rust", "node"))).toEqual([appRust, appNode, lib]);
+  expect(scanResults(foundOf(rows), ["~/a"], only("node"))).toEqual([appNode]);
 });
 
-test("scanResults counts a project in the most specific folder", () => {
-  expect(scanResults([site], ["~"], only("node"))).toEqual([{ ...site, folder: "~" }]);
-  expect(scanResults([site], ["~", "~/b"], only("node"))).toEqual([site]);
+test("scanResults counts a project in the deepest folder", () => {
+  expect(scanResults(foundOf([site]), ["~"], only("node"))).toEqual([{ ...site, folder: "~" }]);
+  expect(scanResults(foundOf([site]), ["~", "~/b"], only("node"))).toEqual([site]);
 });
 
 test("folderOf matches whole path parts", () => {
   expect(folderOf("~/ab/x", ["~/a", "~"])).toBe("~");
   expect(folderOf("~/a/x", ["~", "~/a"])).toBe("~/a");
-  expect(folderOf("~/a", ["~/a"])).toBe("~/a");
-  expect(folderOf("/mnt/x", ["~", "/"])).toBe("/");
   expect(folderOf("/mnt/x", ["~"])).toBeUndefined();
+});
+
+test("topFolders leaves out the folders inside others", () => {
+  expect(topFolders(["~/a", "~", "/mnt", "~/a/b"])).toEqual(["~", "/mnt"]);
+});
+
+test("withWalk sets the scan of a folder and the listed ones inside it", () => {
+  const done: FolderScan = { state: "done", time: 5, unreadable: ["~/a/x", "~/b/y"] };
+  const scans = withWalk(new Map(), "~", done, ["~", "~/a", "/mnt"]);
+  expect(scans.get("~")).toEqual(done);
+  expect(scans.get("~/a")).toEqual({ state: "done", time: 5, unreadable: ["~/a/x"] });
+  expect(scans.has("/mnt")).toBe(false);
+  expect(lastScanTime(scans)).toBe(5);
+  expect(lastScanTime(new Map())).toBeNull();
+});
+
+test("withProjects keeps each project of a kind once; withoutInside drops a folder's", () => {
+  const twice = withProjects(foundOf([appRust]), [{ ...strip(appRust), bytes: 99 }]);
+  expect([...twice.values()].map((p) => p.bytes)).toEqual([99]);
+  expect([...withoutInside(foundOf(rows), "~/a").values()]).toEqual([strip(site)]);
+});
+
+test("listOrder sorts each level by name, ~ first, nested right below the parent, missing last", () => {
+  const folders = [
+    folder("~/work", true),
+    folder("/mnt", true),
+    folder("~/a-b", true),
+    folder("~/a/c", true),
+    folder("~/home", false),
+    folder("/data", true),
+    folder("~/a", true),
+  ];
+  expect(listOrder(folders, new Set(["/data", "~/a/c"])).map((f) => f.path)).toEqual([
+    "~/a",
+    "~/a-b",
+    "~/home",
+    "~/work",
+    "/mnt",
+    "~/a/c",
+    "/data",
+  ]);
 });
 
 test("scannedFolders skips deselected and missing folders", () => {
@@ -220,8 +265,6 @@ test("shareText names both sizes", () => {
   expect(shareText(27.3e9, 52.5e9, "total")).toBe("27.3 GB of 52.5 GB total");
 });
 
-type ScanCall = { folder: string; exclude: string[] };
-
 /** The defaults, with `folders`. */
 const settingsWith = (...folders: ScanFolder[]) => ({ ...DEFAULT_SETTINGS, folders });
 
@@ -235,14 +278,14 @@ const fakeDisk = ({
   missing?: string[];
   load?: () => Promise<Kind[]>;
   scans?: Record<string, FolderFound | Error>;
-} = {}): Disk & { asked: string[][]; scanned: ScanCall[] } => {
+} = {}): Disk & { asked: string[][]; scanned: string[] } => {
   const asked: string[][] = [];
-  const scanned: ScanCall[] = [];
+  const scanned: string[] = [];
   return {
     asked,
     scanned,
-    scanFolder: async (folder, exclude, onProgress) => {
-      scanned.push({ folder, exclude });
+    scanFolder: async (folder, onProgress) => {
+      scanned.push(folder);
       onProgress({ marked: 1, sized: null }, []);
       const result = scans[folder] ?? { projects: [], unreadable: [] };
       if (result instanceof Error) throw result;
@@ -276,6 +319,26 @@ test("addFolder adds the picked folder and checks it", async () => {
   expect(s.toSettings().folders).toEqual(s.folders());
 });
 
+test("addFolder does not add a listed folder again, and says so", async () => {
+  const s = createStore(settingsWith(folder("~/code", false)), fakeDisk({ picked: "~/code" }));
+  await s.addFolder();
+  expect(s.folders()).toEqual([folder("~/code", false)]);
+  expect(s.note()).toMatchObject({ of: "listed", path: "~/code" });
+});
+
+test("addFolder of a nested folder shows its projects at once, with the parent's scan", async () => {
+  const app = found("~/code/app", "rust", 10);
+  const s = createStore(
+    settingsWith(folder("~", true)),
+    fakeDisk({ picked: "~/code", scans: { "~": { projects: [app], unreadable: [] } } }),
+  );
+  await s.loadKinds();
+  await s.scan();
+  await s.addFolder();
+  expect(s.scanOf("~/code").state).toBe("done");
+  expect(s.visible()).toEqual([{ ...app, folder: "~/code" }]);
+});
+
 test("addFolder does nothing when cancelled", async () => {
   const s = createStore(DEFAULT_SETTINGS, fakeDisk());
   await s.addFolder();
@@ -284,25 +347,28 @@ test("addFolder does nothing when cancelled", async () => {
 
 test("removeFolder drops the folder's scan, undoRemove puts both back where they were", async () => {
   const app = found("~/a/app", "rust", 10);
-  const saved = settingsWith(folder("~", false), folder("~/a", true), folder("~/b", true));
+  const saved = settingsWith(folder("/mnt", false), folder("~/a", true), folder("~/b", true));
   const s = createStore(saved, fakeDisk({ scans: { "~/a": { projects: [app], unreadable: [] } } }));
   await s.loadKinds();
   await s.scan();
   s.removeFolder("~/a");
-  expect(s.folders().map((f) => f.path)).toEqual(["~", "~/b"]);
+  expect(s.folders().map((f) => f.path)).toEqual(["/mnt", "~/b"]);
   expect(s.scanOf("~/a")).toEqual({ state: "idle" });
   expect(s.visible()).toEqual([]);
   s.undoRemove();
   expect(s.folders()).toEqual(saved.folders);
   expect(s.visible()).toEqual([{ ...app, folder: "~/a" }]);
-  expect(s.removed()).toBeNull();
+  expect(s.note()).toBeNull();
 });
 
-test("a scan ends the Undo", async () => {
+test("a scan or an add ends the Undo", async () => {
   const s = createStore(settingsWith(folder("~/a", true), folder("~/b", true)), fakeDisk());
   s.removeFolder("~/a");
   await s.scan();
-  expect(s.removed()).toBeNull();
+  expect(s.note()).toBeNull();
+  s.removeFolder("~/b");
+  await s.addFolder();
+  expect(s.note()).toBeNull();
 });
 
 test("no folder change during a scan", async () => {
@@ -342,60 +408,17 @@ test("a failing load gives no kinds and says why", async () => {
   expect(s.config()).toEqual({ state: "invalid", error: "panicked" });
 });
 
-test("scannedProjects takes done and running scans of the given folders", () => {
-  const a = found("~/a/x", "rust", 1);
-  const b = found("~/b/y", "node", 2);
-  const scans = new Map([
-    ["~/a", { state: "done" as const, time: 5, projects: [a], unreadable: [] }],
-    ["~/b", { state: "running" as const, progress: { marked: 1, sized: 0 }, projects: [b] }],
-  ]);
-  expect(scannedProjects(scans, ["~/a", "~/b"])).toEqual([a, b]);
-  expect(scannedProjects(scans, ["~/a"])).toEqual([a]);
-  expect(lastScanTime(scans)).toBe(5);
-  expect(lastScanTime(new Map())).toBeNull();
-});
-
-test("scannedProjects keeps each project of a kind once, from the most specific folder", () => {
-  const old = found("~/code/app", "rust", 1);
-  const app = found("~/code/app", "rust", 2);
-  const web = found("~/code/app", "node", 3);
-  const scans = new Map([
-    ["~", { state: "done" as const, time: 1, projects: [old, web], unreadable: [] }],
-    ["~/code", { state: "done" as const, time: 2, projects: [app], unreadable: [] }],
-  ]);
-  expect(scannedProjects(scans, ["~", "~/code"])).toEqual([app, web]);
-});
-
-test("withProgress adds projects to a running scan only", () => {
-  const a = found("~/a", "rust", 1);
-  const running = { state: "running" as const, progress: { marked: 0, sized: null }, projects: [] };
-  expect(withProgress(running, { marked: 2, sized: 1 }, [a])).toEqual({
-    state: "running",
-    progress: { marked: 2, sized: 1 },
-    projects: [a],
-  });
-  expect(withProgress({ state: "idle" }, { marked: 2, sized: 1 }, [a])).toEqual({ state: "idle" });
-});
-
-test("nestedFolders gives the folders inside one", () => {
-  expect(nestedFolders("~", ["~", "~/a", "/mnt"])).toEqual(["~/a"]);
-  expect(nestedFolders("~/a", ["~", "~/a", "~/ab"])).toEqual([]);
-});
-
-test("scan runs the selected folders in order, each without the folders inside it", async () => {
+test("scan runs the selected folders in order", async () => {
   const app = found("~/code/app", "rust", 10);
   const disk = fakeDisk({ scans: { "~/code": { projects: [app], unreadable: ["~/code/x"] } } });
-  const s = createStore(settingsWith(folder("~", true), folder("~/code", true), folder("~/b", false)), disk);
+  const s = createStore(settingsWith(folder("/mnt", true), folder("~/code", true), folder("~/b", false)), disk);
   await s.loadKinds();
   const scanning = s.scan();
-  expect(s.scanOf("~").state).toBe("running");
+  expect(s.scanOf("/mnt").state).toBe("running");
   expect(s.scanOf("~/code").state).toBe("running");
   await scanning;
-  expect(disk.scanned).toEqual([
-    { folder: "~", exclude: ["~/code"] },
-    { folder: "~/code", exclude: [] },
-  ]);
-  expect(s.scanOf("~/code")).toMatchObject({ state: "done", projects: [app], unreadable: ["~/code/x"] });
+  expect(disk.scanned).toEqual(["/mnt", "~/code"]);
+  expect(s.scanOf("~/code")).toMatchObject({ state: "done", unreadable: ["~/code/x"] });
   expect(s.scanOf("~/b")).toEqual({ state: "idle" });
   expect(s.visible()).toEqual([{ ...app, folder: "~/code" }]);
   expect(s.progress()).toBeNull();
@@ -404,14 +427,14 @@ test("scan runs the selected folders in order, each without the folders inside i
 
 test("cancel ends the scan: all folders back to not scanned, no projects", async () => {
   const app = found("~/app", "rust", 5);
-  const disk = fakeDisk({ scans: { "~": { projects: [app], unreadable: [] } } });
-  const s = createStore(settingsWith(folder("~", true), folder("~/a", true), folder("~/b", true)), disk);
+  const disk = fakeDisk({ scans: { "/mnt": { projects: [app], unreadable: [] } } });
+  const s = createStore(settingsWith(folder("/mnt", true), folder("~/a", true), folder("~/b", true)), disk);
   await s.loadKinds();
   const scanning = s.scan();
   s.cancel();
   await scanning;
-  expect(disk.scanned.map((x) => x.folder)).toEqual(["~"]);
-  for (const path of ["~", "~/a", "~/b"]) expect(s.scanOf(path)).toEqual({ state: "idle" });
+  expect(disk.scanned).toEqual(["/mnt"]);
+  for (const path of ["/mnt", "~/a", "~/b"]) expect(s.scanOf(path)).toEqual({ state: "idle" });
   expect(s.visible()).toEqual([]);
   expect(s.progress()).toBeNull();
 });
@@ -423,22 +446,38 @@ test("a folder that fails shows its error", async () => {
   expect(s.lastScan()).toBeNull();
 });
 
-test("scan of one folder keeps the other results and leaves out the folders inside it", async () => {
+test("scan of one folder keeps the other results", async () => {
   const app = found("~/a/app", "rust", 5);
   const disk = fakeDisk({ scans: { "~/a": { projects: [app], unreadable: [] } } });
-  const s = createStore(settingsWith(folder("~", true), folder("~/a", true), folder("~/b", false)), disk);
+  const s = createStore(settingsWith(folder("/mnt", true), folder("~/a", true), folder("~/b", false)), disk);
   await s.loadKinds();
   await s.scan();
   const before = s.scanOf("~/a");
-  const scanning = s.scan("~");
-  expect(s.scope()).toEqual({ of: "folder", path: "~" });
+  const scanning = s.scan("/mnt");
+  expect(s.scope()).toEqual({ of: "folder", path: "/mnt" });
   await scanning;
-  expect(disk.scanned.at(-1)).toEqual({ folder: "~", exclude: ["~/a"] });
+  expect(disk.scanned.at(-1)).toBe("/mnt");
   expect(s.scanOf("~/a")).toBe(before);
   expect(s.visible()).toEqual([{ ...app, folder: "~/a" }]);
   expect(s.scope()).toBeNull();
   await s.scan("~/b");
   expect(disk.scanned).toHaveLength(3);
+});
+
+test("a scan walks only the top folders; a nested one shows once and moves to its parent when deselected", async () => {
+  const app = found("~/code/app", "rust", 10);
+  const disk = fakeDisk({
+    scans: { "~": { projects: [app], unreadable: [] }, "~/code": { projects: [app], unreadable: [] } },
+  });
+  const s = createStore(settingsWith(folder("~", true), folder("~/code", true)), disk);
+  await s.loadKinds();
+  await s.scan();
+  expect(disk.scanned).toEqual(["~"]);
+  expect(s.scanOf("~/code").state).toBe("done");
+  await s.scan("~/code");
+  expect(s.visible()).toEqual([{ ...app, folder: "~/code" }]);
+  s.setFolderSelected("~/code", false);
+  expect(s.visible()).toEqual([{ ...app, folder: "~" }]);
 });
 
 test("cancel of one folder's scan sets only that folder back to not scanned", async () => {
