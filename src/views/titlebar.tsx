@@ -1,4 +1,4 @@
-import { signal, Text, View } from "nsh";
+import { signal, Text, View, type ViewRef } from "nsh";
 // The one feature on `nsh/base` directly: the bar is used once, a `ui/` wrapper would add nothing.
 import { TitleBar as BaseTitleBar } from "nsh/base";
 import { Menu } from "nsh/desktop";
@@ -18,10 +18,14 @@ import { barShadow } from "../utils";
 export function TitleBar(props: { store: Store; menu: boolean }) {
   const s = props.store;
   const open = signal(false);
+  let anchor: ViewRef | undefined;
   const showMenu = async () => {
     open.set(true);
     try {
-      await Menu.popup(popupMenu(s));
+      // Below the button, not at the pointer.
+      const m = await anchor?.measure();
+      const at = m ? { x: m.pagePosition.x, y: m.pagePosition.y + m.bounds.size.height } : undefined;
+      await Menu.popup(popupMenu(s), at);
     } finally {
       open.set(false);
     }
@@ -42,7 +46,9 @@ export function TitleBar(props: { store: Store; menu: boolean }) {
             onPress={() => void s.scan()}
           />
           <If when={props.menu}>
-            <IconButton icon="list" label="Main Menu" open={open()} onPress={showMenu} />
+            <View ref={anchor}>
+              <IconButton icon="list" label="Main Menu" open={open()} onPress={showMenu} />
+            </View>
           </If>
         </View>
       </View>
