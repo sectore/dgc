@@ -26,6 +26,7 @@ import {
   rowsOfKinds,
   scaleName,
   scanResults,
+  foundFirst,
   scannedFolders,
   scannedProjects,
   selectedKinds,
@@ -92,6 +93,12 @@ test("folderOf matches whole path parts", () => {
 test("scannedFolders skips deselected and missing folders", () => {
   const folders = [folder("~/a", true), folder("~/b", false), folder("/mnt/c", true)];
   expect(scannedFolders(folders, new Set(["/mnt/c"]))).toEqual(["~/a"]);
+});
+
+test("foundFirst lists missing folders last, each group in the saved order", () => {
+  const folders = [folder("/mnt/c", true), folder("~/a", true), folder("/mnt/d", false), folder("~/b", false)];
+  const listed = foundFirst(folders, new Set(["/mnt/c", "/mnt/d"]));
+  expect(listed.map((f) => f.path)).toEqual(["~/a", "~/b", "/mnt/c", "/mnt/d"]);
 });
 
 test("listRows filters by kind and sorts largest first", () => {

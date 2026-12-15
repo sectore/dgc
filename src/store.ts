@@ -121,6 +121,12 @@ export function withProgress(scan: FolderScan, progress: ScanProgress, projects:
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
+/** The folders as listed: the missing ones last, each group in the saved order. */
+export const foundFirst = (folders: ScanFolder[], missing: ReadonlySet<string>) => [
+  ...folders.filter((f) => !missing.has(f.path)),
+  ...folders.filter((f) => missing.has(f.path)),
+];
+
 /** The folders to scan: selected and found. */
 export const scannedFolders = (folders: ScanFolder[], missing: ReadonlySet<string>) =>
   folders.filter((f) => f.selected && !missing.has(f.path)).map((f) => f.path);
@@ -268,6 +274,8 @@ export function createStore(saved: Settings, disk: Disk) {
 
   const toScan = computed(() => scannedFolders(folders(), missing()));
 
+  const listedFolders = computed(() => foundFirst(folders(), missing()));
+
   const results = computed(() => scanResults(scannedProjects(scans(), toScan()), toScan(), activeIds()));
 
   const progress = computed(() => runningProgress(scans()));
@@ -353,6 +361,7 @@ export function createStore(saved: Settings, disk: Disk) {
 
   return {
     folders,
+    listedFolders,
     missing,
     removed,
     kindList,

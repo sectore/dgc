@@ -71,7 +71,7 @@ export function FolderList(props: { store: Store }) {
   const s = props.store;
   return (
     <View>
-      <Each of={s.folders()} key="index">
+      <Each of={s.listedFolders()} key="index">
         {(folder, index) => (
           <ListRow first={index() === 0}>
             <View class="min-w-0 flex-1 gap-1">
