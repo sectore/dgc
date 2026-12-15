@@ -91,14 +91,13 @@ pub struct Found {
     pub unreadable: Vec<PathBuf>,
 }
 
-/// The projects in `root` of the kinds `selected` (ids), not inside `exclude`. `rules` are all
-/// rules: the walk goes into no output of any of them. A cancel (`shared.cancel`) ends it early, with what it found so far.
+/// The projects in `root` of all `rules`, not inside `exclude`. The walk goes into no output.
+/// A cancel (`shared.cancel`) ends it early, with what it found so far.
 /// Errors: `root` is not a readable folder.
 pub fn scan(
     root: &Path,
     exclude: &[PathBuf],
     rules: &[Rule],
-    selected: &[String],
     shared: &Shared,
 ) -> io::Result<Found> {
     let meta = fs::metadata(root)?;
@@ -109,7 +108,7 @@ pub fn scan(
     let device = platform::device(&meta);
     let markers = rules
         .iter()
-        .map(|rule| markers(rule, selected))
+        .map(markers)
         .collect::<Result<Vec<_>, _>>()
         .map_err(io::Error::other)?;
     let mut found = Found::default();
@@ -191,13 +190,11 @@ pub fn scan(
     Ok(found)
 }
 
-/// The markers of `rule` as one glob set; none if `rule` is not `selected`.
-fn markers(rule: &Rule, selected: &[String]) -> Result<GlobSet, globset::Error> {
+/// The markers of `rule` as one glob set.
+fn markers(rule: &Rule) -> Result<GlobSet, globset::Error> {
     let mut set = GlobSetBuilder::new();
-    if selected.contains(&rule.id) {
-        for marker in &rule.markers {
-            set.add(Glob::new(marker)?);
-        }
+    for marker in &rule.markers {
+        set.add(Glob::new(marker)?);
     }
     set.build()
 }
@@ -274,11 +271,10 @@ mod tests {
         fs::write(path, [b'x'; 8192]).unwrap();
     }
 
-    /// A scan of `root` with the default kinds, all selected.
+    /// A scan of `root` with the default kinds.
     fn scanned(root: &Path, exclude: &[PathBuf]) -> Found {
         let rules = config::parse(config::DEFAULTS).unwrap();
-        let ids: Vec<_> = rules.iter().map(|r| r.id.clone()).collect();
-        scan(root, exclude, &rules, &ids, &Shared::default()).unwrap()
+        scan(root, exclude, &rules, &Shared::default()).unwrap()
     }
 
     /// The projects as (path in `root`, kind), sorted.
@@ -352,30 +348,15 @@ mod tests {
         put(tmp.path(), "a/package.json");
         put(tmp.path(), "a/node_modules/dep/package.json");
         put(tmp.path(), "a/node_modules/dep/node_modules/x");
+        // Another kind inside an output.
+        put(tmp.path(), "a/node_modules/dep/Cargo.toml");
+        put(tmp.path(), "a/node_modules/dep/target/CACHEDIR.TAG");
         // A stray output, with no marker next to it.
         put(tmp.path(), "b/node_modules/dep/package.json");
         put(tmp.path(), "b/node_modules/dep/node_modules/x");
         let found = scanned(tmp.path(), &[]);
         assert_eq!(listed(tmp.path(), &found), [pair("a", "node")]);
         assert_eq!(found.projects[0].outputs.len(), 1);
-    }
-
-    #[test]
-    fn the_outputs_of_a_deselected_kind_are_left_out_too() {
-        let tmp = tempfile::tempdir().unwrap();
-        put(tmp.path(), "a/package.json");
-        put(tmp.path(), "a/node_modules/dep/Cargo.toml");
-        put(tmp.path(), "a/node_modules/dep/target/CACHEDIR.TAG");
-        let rules = config::parse(config::DEFAULTS).unwrap();
-        let found = scan(
-            tmp.path(),
-            &[],
-            &rules,
-            &["rust".into()],
-            &Shared::default(),
-        )
-        .unwrap();
-        assert!(found.projects.is_empty());
     }
 
     #[test]
@@ -440,7 +421,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let rules = config::parse(config::DEFAULTS).unwrap();
         let shared = Shared::default();
-        assert!(scan(&tmp.path().join("gone"), &[], &rules, &[], &shared).is_err());
+        assert!(scan(&tmp.path().join("gone"), &[], &rules, &shared).is_err());
     }
 
     #[test]
@@ -451,7 +432,7 @@ mod tests {
         let rules = config::parse(config::DEFAULTS).unwrap();
         let shared = Shared::default();
         shared.cancel.store(true, Relaxed);
-        let found = scan(tmp.path(), &[], &rules, &["node".into()], &shared).unwrap();
+        let found = scan(tmp.path(), &[], &rules, &shared).unwrap();
         assert!(found.projects.is_empty());
         assert!(shared.take().is_empty());
     }
@@ -469,7 +450,7 @@ mod tests {
         put(tmp.path(), "y/Cargo.toml");
         let rules = config::parse(config::DEFAULTS).unwrap();
         let shared = Shared::default();
-        let found = scan(tmp.path(), &[], &rules, &["rust".into()], &shared).unwrap();
+        let found = scan(tmp.path(), &[], &rules, &shared).unwrap();
         let complete = shared.take();
         let paths: Vec<_> = complete.iter().map(|p| p.path.clone()).collect();
         assert_eq!(paths, [tmp.path().join("w"), tmp.path().join("x")]);

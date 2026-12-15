@@ -222,7 +222,7 @@ test("shareText names both sizes", () => {
   expect(shareText(27.3e9, 52.5e9, "total")).toBe("27.3 GB of 52.5 GB total");
 });
 
-type ScanCall = { folder: string; exclude: string[]; kinds: string[] };
+type ScanCall = { folder: string; exclude: string[] };
 
 /** The defaults, with `folders` after home. */
 const settingsWith = (...folders: ScanFolder[]) => ({
@@ -246,8 +246,8 @@ const fakeDisk = ({
   return {
     asked,
     scanned,
-    scanFolder: async (folder, exclude, kinds, onProgress) => {
-      scanned.push({ folder, exclude, kinds });
+    scanFolder: async (folder, exclude, onProgress) => {
+      scanned.push({ folder, exclude });
       onProgress({ marked: 1, sized: null }, []);
       const result = scans[folder] ?? { projects: [], unreadable: [] };
       if (result instanceof Error) throw result;
@@ -364,8 +364,8 @@ test("scan runs the selected folders in order, each without the folders inside i
   expect(s.scanOf("~/code").state).toBe("running");
   await scanning;
   expect(disk.scanned).toEqual([
-    { folder: "~", exclude: ["~/code"], kinds: [rust, node] },
-    { folder: "~/code", exclude: [], kinds: [rust, node] },
+    { folder: "~", exclude: ["~/code"] },
+    { folder: "~/code", exclude: [] },
   ]);
   expect(s.scanOf("~/code")).toMatchObject({ state: "done", projects: [app], unreadable: ["~/code/x"] });
   expect(s.scanOf("~/b")).toEqual({ state: "idle" });

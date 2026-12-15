@@ -9,18 +9,18 @@ const openApp = () => open("./App.tsx", { platform: "linux", width: 1100, height
 /** Python projects billing and chat-server, Haskell project docs-site: an absolute path, beside this file. */
 const FIXTURE = decodeURIComponent(new URL("./tests/fixture", import.meta.url).pathname);
 
-/** The app with only the fixture selected, after a scan of it. */
-async function openScanned() {
+/** The app with only the fixture selected, after a scan of it. `kinds` are the saved kind states. */
+async function openScanned(kinds = {}, projects = 3) {
   const folders = [
     { path: "~", selected: false },
     { path: FIXTURE, selected: true },
   ];
-  const storage = { settings: JSON.stringify({ folders }) };
+  const storage = { settings: JSON.stringify({ folders, kinds }) };
   const app = await open("./App.tsx", { platform: "linux", width: 1100, height: 760, storage });
   await app.press("role:button[Scan]");
   // Until the footer shows no progress: a failed check below then shows what the app has (an error, a missing folder).
   await app.waitUntil(() => app.count("role:button[Cancel]") === 0);
-  expect(app.texts()).toContain("3 PROJECTS");
+  expect(app.texts()).toContain(`${projects} PROJECTS`);
   return app;
 }
 
@@ -64,6 +64,12 @@ test("a deselected kind hides its projects", async () => {
   await app.press("role:checkbox[Haskell]");
   expect(app.texts()).not.toContain("docs-site");
   expect(app.texts()).toContain("chat-server");
+});
+
+test("a scan finds all kinds: one selected later shows with no new scan", async () => {
+  const app = await openScanned({ haskell: false }, 2);
+  await app.press("role:checkbox[Haskell]");
+  expect(app.texts()).toContain("docs-site");
 });
 
 test("the kinds of defaults.toml show", async () => {

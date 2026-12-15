@@ -39,9 +39,9 @@ const disk: Disk = {
     const path = Kinds.path();
     return path ? { shown: path.shown, full: path.full } : null;
   },
-  scanFolder: async (folder, exclude, kinds, onProgress) => {
+  scanFolder: async (folder, exclude, onProgress) => {
     if (rules === null) throw new Error("No kinds loaded");
-    const found = await rules.scan(folder, exclude, kinds, (p) =>
+    const found = await rules.scan(folder, exclude, (p) =>
       onProgress({ marked: p.marked, sized: p.sized ?? null }, p.projects.map(toFoundProject)),
     );
     return { projects: found.projects.map(toFoundProject), unreadable: found.unreadable };

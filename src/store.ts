@@ -43,13 +43,12 @@ export type Disk = {
   /** Where `config.toml` is; `null` without one (headless tests). */
   configPath(): ConfigPath | null;
   /**
-   * The projects in `folder` of `kinds`, not inside `exclude`. Calls `onProgress` while it
+   * The projects in `folder` of all kinds, not inside `exclude`. Calls `onProgress` while it
    * runs, with the projects complete since the last call. One scan at a time. Throws if `folder` can't be read.
    */
   scanFolder(
     folder: string,
     exclude: string[],
-    kinds: KindId[],
     onProgress: (progress: ScanProgress, projects: FoundProject[]) => void,
   ): Promise<FolderFound>;
   /** Ends the running scan early. */
@@ -316,18 +315,17 @@ export function createStore(saved: Settings, disk: Disk) {
     }
   }
 
-  /** Scans the selected folders one after the other, with the selected kinds. Clears all results first. */
+  /** Scans the selected folders one after the other, for all kinds. Clears all results first. */
   async function scan() {
     if (untracked(() => progress()) !== null) return;
     const paths = untracked(() => toScan());
-    const kinds = [...untracked(() => activeIds())];
     const start: FolderScan = { state: "running", progress: { marked: 0, sized: null }, projects: [] };
     scans.set(new Map(paths.map((path) => [path, start])));
     cancelled = false;
     for (const path of paths) {
       let next: FolderScan;
       try {
-        const found = await disk.scanFolder(path, nestedFolders(path, paths), kinds, (p, projects) =>
+        const found = await disk.scanFolder(path, nestedFolders(path, paths), (p, projects) =>
           scans.update((map) => withScan(map, path, withProgress(map.get(path) ?? IDLE, p, projects))),
         );
         next = { state: "done", time: Date.now(), ...found };
