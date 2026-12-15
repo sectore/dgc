@@ -8,16 +8,16 @@ export type ButtonSize = "default" | "sm" | "icon";
 
 /**
  * A button with a label, an icon or both. An icon-only button is `size="icon"` and needs
- * `accessibilityLabel`. `class` is for layout only (width, flex, margin). `open` keeps it
- * pressed while a menu or popup it opened shows. `busy` disables it and adds a spinner before the label.
+ * `accessibilityLabel`. `class` is for layout only (width, flex, margin); `iconClass` is for the
+ * icon's box (e.g. `animate-spin`). `open` keeps it pressed while a menu or popup it opened shows.
  */
 type ButtonProps = {
   variant?: ButtonVariant;
   disabled?: boolean;
-  busy?: boolean;
   open?: boolean;
   tooltip?: string;
   class?: string;
+  iconClass?: string;
   onPress?: () => void;
 } & (
   | { size: "icon"; icon: IconName; accessibilityLabel: string; label?: never }
@@ -62,20 +62,53 @@ export function Button(props: ButtonProps) {
   return (
     <BaseButton
       onPress={props.onPress}
-      disabled={props.disabled || props.busy}
+      disabled={props.disabled}
       accessibilityLabel={props.accessibilityLabel}
       tooltip={props.tooltip ? hint(props.tooltip) : undefined}
       class={`${BASE} ${variant().class} ${props.open ? "bg-accent" : ""} ${SIZES[props.size ?? "default"]} ${props.class ?? ""}`}
     >
-      <If when={props.busy}>
-        <View class="animate-spin">
-          <Icon name="arrows-clockwise" tint={variant().tint} />
-        </View>
+      <If when={props.icon}>
+        {(name) => (
+          // A new box when `iconClass` goes: an ended `animate-spin` keeps its last angle.
+          <If when={props.iconClass} else={<Icon name={name()} tint={variant().tint} />}>
+            {(iconClass) => (
+              <View class={iconClass()}>
+                <Icon name={name()} tint={variant().tint} />
+              </View>
+            )}
+          </If>
+        )}
       </If>
-      <If when={props.icon}>{(name) => <Icon name={name()} tint={variant().tint} />}</If>
       <If when={props.label}>
         <Text class={`font-medium uppercase ${props.size === "sm" ? "text-xs" : "text-sm"}`}>{props.label}</Text>
       </If>
     </BaseButton>
+  );
+}
+
+/** An icon-only ghost button. `label` names it for screen readers and is the tooltip, unless `tooltip` is shorter. */
+export function IconButton(props: {
+  icon: IconName;
+  label: string;
+  tooltip?: string;
+  disabled?: boolean;
+  open?: boolean;
+  class?: string;
+  iconClass?: string;
+  onPress?: () => void;
+}) {
+  return (
+    <Button
+      icon={props.icon}
+      size="icon"
+      variant="ghost"
+      accessibilityLabel={props.label}
+      tooltip={props.tooltip ?? props.label}
+      disabled={props.disabled}
+      open={props.open}
+      class={props.class}
+      iconClass={props.iconClass}
+      onPress={props.onPress}
+    />
   );
 }
