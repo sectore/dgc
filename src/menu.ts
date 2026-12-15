@@ -1,6 +1,7 @@
 import { platform } from "nsh";
 import { isAvailable, type MenuItem } from "nsh/desktop";
 import { APPEARANCES, type Appearance } from "./model";
+import type { Store } from "./store";
 
 /** One checked item per appearance: a check mark on `current`. */
 export function appearanceItems(current: Appearance, choose: (a: Appearance) => void): MenuItem[] {
@@ -20,15 +21,26 @@ export function menuPlace(): "bar" | "button" | "none" {
   return platform.os === "macos" ? "bar" : "button";
 }
 
-/** The `☰` menu: a section with a title that is not an item, as the NSH design guide shows. */
-export function popupMenu(current: Appearance, choose: (a: Appearance) => void): MenuItem[] {
-  return [{ label: "Appearance", disabled: true }, ...appearanceItems(current, choose)];
+const scanAtStartItem = (s: Store): MenuItem => ({
+  label: "Scan at Startup",
+  checked: s.scanAtStart(),
+  onSelect: () => s.setScanAtStart(!s.scanAtStart()),
+});
+
+/** The `☰` menu: Scan at Startup, then a section with a title that is not an item, as the NSH design guide shows. */
+export function popupMenu(s: Store): MenuItem[] {
+  return [
+    scanAtStartItem(s),
+    { type: "separator" },
+    { label: "Appearance", disabled: true },
+    ...appearanceItems(s.appearance(), s.setAppearance),
+  ];
 }
 
-/** macOS's menu bar: the app menu, then View with Appearance as a submenu. */
-export function applicationMenu(current: Appearance, choose: (a: Appearance) => void): MenuItem[] {
+/** macOS's menu bar: the app menu with Scan at Startup, then View with Appearance as a submenu. */
+export function applicationMenu(s: Store): MenuItem[] {
   return [
-    { label: "devgc", submenu: [{ role: "quit" }] },
-    { label: "View", submenu: [{ label: "Appearance", submenu: appearanceItems(current, choose) }] },
+    { label: "devgc", submenu: [scanAtStartItem(s), { type: "separator" }, { role: "quit" }] },
+    { label: "View", submenu: [{ label: "Appearance", submenu: appearanceItems(s.appearance(), s.setAppearance) }] },
   ];
 }

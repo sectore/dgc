@@ -3,20 +3,26 @@
 // `texts()` returns text as drawn: titles and buttons with the `uppercase` class are upper case.
 import { expect, open, test } from "nsh/test";
 
-// The default is an iOS phone (390x844): the right column would be outside the screen.
-const openApp = () => open("./App.tsx", { platform: "linux", width: 1100, height: 760 });
-
 /** Python projects billing and chat-server, Haskell project docs-site: an absolute path, beside this file. */
 const FIXTURE = decodeURIComponent(new URL("./tests/fixture", import.meta.url).pathname);
 
-/** The app with only the fixture selected, after a scan of it. `kinds` are the saved kind states. */
-async function openScanned(kinds = {}, projects = 3) {
+/**
+ * The app with only the fixture selected and no scan at start: no test reads this machine's files.
+ * `saved` adds or replaces saved settings. The default platform is an iOS phone (390x844): the right
+ * column would be outside the screen.
+ */
+const openApp = (saved = {}, options = {}) => {
   const folders = [
     { path: "~", selected: false },
     { path: FIXTURE, selected: true },
   ];
-  const storage = { settings: JSON.stringify({ folders, kinds }) };
-  const app = await open("./App.tsx", { platform: "linux", width: 1100, height: 760, storage });
+  const storage = { settings: JSON.stringify({ folders, scanAtStart: false, ...saved }) };
+  return open("./App.tsx", { platform: "linux", width: 1100, height: 760, storage, ...options });
+};
+
+/** The app after a scan of the fixture. `kinds` are the saved kind states. */
+async function openScanned(kinds = {}, projects = 3) {
+  const app = await openApp({ kinds });
   await app.press("role:button[Scan]");
   // Until the footer shows no progress: a failed check below then shows what the app has (an error, a missing folder).
   await app.waitUntil(() => app.count("role:button[Cancel scan]") === 0);
@@ -32,6 +38,11 @@ test("before the first scan: Scan, folders not scanned, no projects", async () =
   expect(app.texts()).toContain("NOT SCANNED YET");
 });
 
+test("Scan at Startup scans when the app opens", async () => {
+  const app = await openApp({ scanAtStart: true });
+  await app.waitUntil(() => app.texts().includes("3 PROJECTS"));
+});
+
 test("a scan lists the projects", async () => {
   const app = await openScanned();
   for (const name of ["billing", "chat-server", "docs-site"]) expect(app.texts()).toContain(name);
@@ -45,12 +56,10 @@ test("a deselected folder hides its projects", async () => {
 });
 
 test("the Undo toast counts down, Undo brings the folder back", async () => {
-  const folders = [{ path: "~/code", selected: true }];
-  const storage = { settings: JSON.stringify({ folders }) };
-  const app = await open("./App.tsx", { platform: "linux", width: 1100, height: 760, storage, clock: {} });
+  const app = await openApp({}, { clock: {} });
   // By the x's label: the toast shows the path too.
-  const listed = () => app.count("label:Remove ~/code from list");
-  await app.press("label:Remove ~/code from list");
+  const listed = () => app.count(`label:Remove ${FIXTURE} from list`);
+  await app.press(`label:Remove ${FIXTURE} from list`);
   expect(listed()).toBe(0);
   expect(app.texts()).toContain("5 sec");
   await app.wait(2000);
@@ -102,7 +111,7 @@ test("Ctrl+press adds a kind to the filter", async () => {
   expect(app.texts()).toContain("2 KINDS");
 });
 
-test("the menu switches the appearance and checks the choice", async () => {
+test("the menu switches the appearance and Scan at Startup, and checks the choices", async () => {
   const app = await openApp();
   await app.press("label:Main Menu");
   const checked = () =>
@@ -110,17 +119,18 @@ test("the menu switches the appearance and checks the choice", async () => {
       .menu()
       ?.filter((e) => e.checked)
       .map((e) => e.label);
-  expect(app.menu()?.map((e) => e.label)).toEqual(["Appearance", "System", "Light", "Dark"]);
-  expect(app.menu()?.[0]?.disabled).toBe(true);
+  expect(app.menu()?.map((e) => e.label)).toEqual(["Scan at Startup", "Appearance", "System", "Light", "Dark"]);
+  expect(app.menu()?.[1]?.disabled).toBe(true);
   expect(checked()).toEqual(["System"]);
   await app.chooseMenuItem("Dark");
   await app.press("label:Main Menu");
-  expect(checked()).toEqual(["Dark"]);
+  await app.chooseMenuItem("Scan at Startup");
+  await app.press("label:Main Menu");
+  expect(checked()).toEqual(["Scan at Startup", "Dark"]);
 });
 
 test("the saved appearance is checked at start", async () => {
-  const storage = { settings: JSON.stringify({ appearance: "dark" }) };
-  const app = await open("./App.tsx", { platform: "linux", width: 1100, height: 760, storage });
+  const app = await openApp({ appearance: "dark" });
   await app.press("label:Main Menu");
   expect(
     app
@@ -131,6 +141,6 @@ test("the saved appearance is checked at start", async () => {
 });
 
 test("macOS has no menu button: the menu bar holds the menu", async () => {
-  const app = await open("./App.tsx", { platform: "macos", width: 1100, height: 760 });
+  const app = await openApp({}, { platform: "macos" });
   await expect(app.press("label:Main Menu")).rejects.toMatchObject({ code: "ERR_NSH_TEST_NOT_FOUND" });
 });

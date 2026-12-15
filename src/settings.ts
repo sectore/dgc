@@ -13,6 +13,7 @@ export type Settings = {
   kinds: KindStates;
   /** The home folder first. */
   folders: ScanFolder[];
+  scanAtStart: boolean;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -22,6 +23,7 @@ export const DEFAULT_SETTINGS: Settings = {
   totalsHeight: 250,
   kinds: {},
   folders: [HOME_FOLDER],
+  scanAtStart: true,
 };
 
 const KEY = "settings";
@@ -51,6 +53,7 @@ export function parseSettings(json: string | null): Settings {
     totalsHeight: parseSize(saved.totalsHeight) ?? DEFAULT_SETTINGS.totalsHeight,
     kinds: parseKinds(saved.kinds),
     folders: parseFolders(saved.folders),
+    scanAtStart: typeof saved.scanAtStart === "boolean" ? saved.scanAtStart : DEFAULT_SETTINGS.scanAtStart,
   };
 }
 

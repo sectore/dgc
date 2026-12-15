@@ -21,7 +21,7 @@ export function TitleBar(props: { store: Store; menu: boolean }) {
   const showMenu = async () => {
     open.set(true);
     try {
-      await Menu.popup(popupMenu(s.appearance(), s.setAppearance));
+      await Menu.popup(popupMenu(s));
     } finally {
       open.set(false);
     }

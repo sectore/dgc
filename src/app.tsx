@@ -53,6 +53,8 @@ const settings = await loadSettings();
 const store = createStore(settings, disk);
 await store.loadKinds();
 await store.checkFolders();
+// Not awaited: the window opens at once and shows the scan running.
+if (store.scanAtStart() && store.kindList().length > 0) void store.scan();
 effect(() => setColorScheme(store.appearance()));
 // At module level: closing the window disposes what `App` owns. Ctrl+C in `nsh run` kills the app: nothing is saved.
 Application.on("quit", () => saveSettings(store.toSettings()));
@@ -60,7 +62,7 @@ Application.on("quit", () => saveSettings(store.toSettings()));
 /** The window's content. Export components only: a hot update then stops here (see `App.tsx`). */
 export function App() {
   const place = menuPlace();
-  if (place === "bar") effect(() => Menu.setApplicationMenu(applicationMenu(store.appearance(), store.setAppearance)));
+  if (place === "bar") effect(() => Menu.setApplicationMenu(applicationMenu(store)));
   return (
     <View class="flex-1 bg-background text-foreground">
       <TitleBar store={store} menu={place === "button"} />

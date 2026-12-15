@@ -260,6 +260,7 @@ export function createStore(saved: Settings, disk: Disk) {
   const sidebarWidth = signal(saved.sidebarWidth);
   const kindsHeight = signal(saved.kindsHeight);
   const totalsHeight = signal(saved.totalsHeight);
+  const scanAtStart = signal(saved.scanAtStart);
   /** The scan of each folder, by path. A folder not in it is `idle`. */
   const scans = signal<ReadonlyMap<string, FolderScan>>(new Map());
   /** Set by `cancel`: also between two folders, where Rust has no scan to end. */
@@ -396,6 +397,7 @@ export function createStore(saved: Settings, disk: Disk) {
     sidebarWidth,
     kindsHeight,
     totalsHeight,
+    scanAtStart,
 
     setAppearance(a: Appearance) {
       appearance.set(a);
@@ -409,6 +411,9 @@ export function createStore(saved: Settings, disk: Disk) {
     setTotalsHeight(height: number) {
       totalsHeight.set(height);
     },
+    setScanAtStart(on: boolean) {
+      scanAtStart.set(on);
+    },
     /** What to save on exit. */
     toSettings(): Settings {
       return untracked(() => ({
@@ -418,6 +423,7 @@ export function createStore(saved: Settings, disk: Disk) {
         totalsHeight: totalsHeight(),
         kinds: kindStates(kindList(), kinds(), kindStateMap()),
         folders: folders(),
+        scanAtStart: scanAtStart(),
       }));
     },
 
