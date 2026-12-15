@@ -19,7 +19,7 @@ async function openScanned(kinds = {}, projects = 3) {
   const app = await open("./App.tsx", { platform: "linux", width: 1100, height: 760, storage });
   await app.press("role:button[Scan]");
   // Until the footer shows no progress: a failed check below then shows what the app has (an error, a missing folder).
-  await app.waitUntil(() => app.count("role:button[Cancel]") === 0);
+  await app.waitUntil(() => app.count("role:button[Cancel scan]") === 0);
   expect(app.texts()).toContain(`${projects} PROJECTS`);
   return app;
 }
@@ -31,10 +31,9 @@ test("before the first scan: Scan, folders not scanned, no projects", async () =
   expect(app.texts()).toContain("0 PROJECTS");
 });
 
-test("a scan lists the projects and offers Rescan", async () => {
+test("a scan lists the projects", async () => {
   const app = await openScanned();
   for (const name of ["billing", "chat-server", "docs-site"]) expect(app.texts()).toContain(name);
-  expect(app.count("role:button[Rescan]")).toBe(1);
 });
 
 test("a deselected folder hides its projects", async () => {

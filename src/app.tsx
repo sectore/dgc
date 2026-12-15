@@ -64,9 +64,7 @@ export function App() {
   if (place === "bar") effect(() => Menu.setApplicationMenu(applicationMenu(store.appearance(), store.setAppearance)));
   return (
     <View class="flex-1 bg-background text-foreground">
-      <If when={place !== "none"}>
-        <TitleBar store={store} menu={place === "button"} />
-      </If>
+      <TitleBar store={store} menu={place === "button"} />
       <View class="min-h-0 flex-1">
         <Resizable label="Resize the left column">
           <ResizablePanel

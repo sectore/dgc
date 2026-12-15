@@ -23,10 +23,10 @@ export function Link(props: { label: string; icon: IconName; url: string }) {
 }
 
 /**
- * A small muted button: its text, then an icon. `action` says what a press does
- * (the tooltip, and what screen readers say before the text).
+ * A small muted button with text only. `action` says what a press does (the tooltip, and
+ * what screen readers say before the text).
  */
-export function TextButton(props: { label: string; icon: IconName; action: string; onPress: () => void }) {
+export function TextButton(props: { label: string; action: string; onPress: () => void }) {
   return (
     <BaseButton
       onPress={() => props.onPress()}
@@ -36,7 +36,6 @@ export function TextButton(props: { label: string; icon: IconName; action: strin
       class={QUIET}
     >
       <Text class="text-xs uppercase">{props.label}</Text>
-      <Icon name={props.icon} tintClass={TINT} />
     </BaseButton>
   );
 }
