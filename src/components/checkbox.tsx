@@ -10,11 +10,12 @@ const BOX =
 
 /**
  * A checkbox with an optional text label, truncated at the end when the space is too small. Without `label`, give
- * `accessibilityLabel`. `class` is for layout only.
+ * `accessibilityLabel`. `class` is for layout only. `disabled`: `"box"` fades only the box (the label stays readable),
+ * `"all"` fades the label too.
  */
 export function Checkbox(props: {
   checked: boolean;
-  disabled?: boolean;
+  disabled?: "box" | "all";
   label?: string;
   accessibilityLabel?: string;
   class?: string;
@@ -23,15 +24,17 @@ export function Checkbox(props: {
   return (
     <BaseCheckbox
       checked={props.checked}
-      disabled={props.disabled}
+      disabled={props.disabled !== undefined}
       accessibilityLabel={props.accessibilityLabel}
       onChange={({ checked }) => props.onChange(checked)}
-      class={`min-w-0 flex-row items-center gap-2 rounded-sm focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 ${props.class ?? ""}`}
-      indicatorClass={BOX}
+      class={`min-w-0 flex-row items-center gap-2 rounded-sm focus-visible:ring-2 focus-visible:ring-ring ${props.class ?? ""}`}
+      indicatorClass={`${BOX} ${props.disabled ? "opacity-50" : ""}`}
       indicator={<Mark checked={props.checked} />}
     >
       <If when={props.label}>
-        <Text class="min-w-0 shrink truncate text-sm text-foreground">{props.label}</Text>
+        <Text class={`min-w-0 shrink truncate text-sm text-foreground ${props.disabled === "all" ? "opacity-50" : ""}`}>
+          {props.label}
+        </Text>
       </If>
     </BaseCheckbox>
   );
