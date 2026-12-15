@@ -12,10 +12,7 @@ const FIXTURE = decodeURIComponent(new URL("./tests/fixture", import.meta.url).p
  * column would be outside the screen.
  */
 const openApp = (saved = {}, options = {}) => {
-  const folders = [
-    { path: "~", selected: false },
-    { path: FIXTURE, selected: true },
-  ];
+  const folders = [{ path: FIXTURE, selected: true }];
   const storage = { settings: JSON.stringify({ folders, scanAtStart: false, ...saved }) };
   return open("./App.tsx", { platform: "linux", width: 1100, height: 760, storage, ...options });
 };
@@ -36,6 +33,13 @@ test("before the first scan: Scan, folders not scanned, no projects", async () =
   expect(app.texts()).toContain("NOT SCANNED");
   expect(app.texts()).toContain("0 PROJECTS");
   expect(app.texts()).toContain("NOT SCANNED YET");
+});
+
+test("with no folders: Add folder in the box, Scan disabled, no scan at start", async () => {
+  const app = await openApp({ folders: [], scanAtStart: true });
+  expect(app.texts()).toContain("ADD FOLDER");
+  expect(app.enabled("role:button[Scan]")).toBe(false);
+  expect(app.texts()).toContain("NO FOLDERS TO SCAN");
 });
 
 test("Scan at Startup scans when the app opens", async () => {
@@ -61,6 +65,7 @@ test("the Undo toast counts down, Undo brings the folder back", async () => {
   const listed = () => app.count(`label:Remove ${FIXTURE} from list`);
   await app.press(`label:Remove ${FIXTURE} from list`);
   expect(listed()).toBe(0);
+  expect(app.texts()).toContain("NO FOLDERS TO SCAN");
   expect(app.texts()).toContain("5 sec");
   await app.wait(2000);
   expect(app.texts()).toContain("3 sec");

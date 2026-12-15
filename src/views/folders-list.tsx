@@ -88,7 +88,7 @@ export function FolderList(props: { store: Store }) {
                 <View class="min-w-0 shrink">
                   <Checkbox
                     checked={folder().selected && !s.missing().has(folder().path)}
-                    disabled={s.missing().has(folder().path)}
+                    disabled={s.missing().has(folder().path) ? "all" : s.progress() !== null ? "box" : undefined}
                     label={folder().path}
                     onChange={(on) => s.setFolderSelected(folder().path, on)}
                   />
@@ -100,17 +100,16 @@ export function FolderList(props: { store: Store }) {
                   iconClass="tint-muted-foreground transition-colors group-hover:tint-foreground"
                 />
                 <View class="flex-1" />
-                <If when={!folder().home}>
-                  <Button
-                    icon="x"
-                    size="icon"
-                    variant="ghost"
-                    accessibilityLabel={`Remove ${folder().path} from list`}
-                    tooltip="Remove from list"
-                    class="-my-1.5 -mr-2"
-                    onPress={() => s.removeFolder(folder().path)}
-                  />
-                </If>
+                <Button
+                  icon="x"
+                  size="icon"
+                  variant="ghost"
+                  accessibilityLabel={`Remove ${folder().path} from list`}
+                  tooltip="Remove from list"
+                  disabled={s.progress() !== null}
+                  class="-my-1.5 -mr-2"
+                  onPress={() => s.removeFolder(folder().path)}
+                />
               </View>
               <ScanLine store={s} path={folder().path} />
             </View>

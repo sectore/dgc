@@ -28,11 +28,12 @@ test("a missing date counts as the oldest", () => {
   expect(names(sortProjects(list, { key: "lastBuild", direction: "ascending" }))).toBe("acb");
 });
 
-test("emptyText says scanning, not scanned yet, or none found", () => {
-  expect(emptyText(true, null)).toBe("Scanning…");
-  expect(emptyText(true, 1000)).toBe("Scanning…");
-  expect(emptyText(false, null)).toBe("Not scanned yet");
-  expect(emptyText(false, 1000)).toBe("No projects found");
+test("emptyText says scanning, no folders, not scanned yet, or none found", () => {
+  expect(emptyText(true, 1, null)).toBe("Scanning…");
+  expect(emptyText(true, 1, 1000)).toBe("Scanning…");
+  expect(emptyText(false, 0, 1000)).toBe("No folders to scan");
+  expect(emptyText(false, 1, null)).toBe("Not scanned yet");
+  expect(emptyText(false, 1, 1000)).toBe("No projects found");
 });
 
 test("does not change its input", () => {
