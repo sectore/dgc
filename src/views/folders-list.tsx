@@ -11,11 +11,17 @@ export function unreadableText(paths: string[]): string {
   return [title, ...paths.slice(0, MAX_LISTED), ...more].join("\n");
 }
 
-function Warning(props: { text: string; class?: string }) {
+/** A warning (the folder is missing) or an error (its scan failed), as the kinds box shows its error. */
+function Problem(props: { level: "warning" | "error"; text: string; class?: string }) {
+  const error = () => props.level === "error";
   return (
     <View class="flex-row items-center gap-1.5" tooltip={hint(props.text)}>
-      <Icon name="warning-bold" tint="warning" small />
-      <Text class={`min-w-0 shrink truncate text-xs text-warning ${props.class ?? ""}`}>{props.text}</Text>
+      <Icon name={error() ? "warning-circle-bold" : "warning-bold"} tint={error() ? "destructive" : "warning"} small />
+      <Text
+        class={`min-w-0 shrink truncate text-xs ${error() ? "text-destructive" : "text-warning"} ${props.class ?? ""}`}
+      >
+        {props.text}
+      </Text>
     </View>
   );
 }
@@ -32,7 +38,10 @@ function ScanLine(props: { store: Store; path: string }) {
     return x.state === "error" ? x.error : null;
   };
   return (
-    <If when={!s.missing().has(props.path)} else={<Warning text="Folder not found" class="uppercase" />}>
+    <If
+      when={!s.missing().has(props.path)}
+      else={<Problem level="warning" text="Folder not found" class="uppercase" />}
+    >
       <If when={scan().state === "idle"}>
         <Text class="text-xs uppercase text-muted-foreground">Not scanned</Text>
       </If>
@@ -41,7 +50,7 @@ function ScanLine(props: { store: Store; path: string }) {
           <SizeBar state="busy" class="h-1 w-full" />
         </View>
       </If>
-      <If when={error()}>{(e) => <Warning text={e()} />}</If>
+      <If when={error()}>{(e) => <Problem level="error" text={e()} />}</If>
       <If when={done()}>
         {(d) => (
           <View class="flex-row items-center gap-2">
