@@ -9,6 +9,7 @@ const p = (name: string, bytes: number, lastBuild: number | null): Project => ({
   kind: toKindId("rust"),
   bytes,
   lastBuild,
+  outputs: [],
 });
 
 const list = [p("b", 2, 2000), p("a", 3, null), p("c", 1, 1000)];

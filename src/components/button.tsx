@@ -8,7 +8,7 @@ export type ButtonSize = "default" | "sm" | "icon";
 
 /**
  * A button with a label, an icon or both. An icon-only button is `size="icon"` and needs
- * `accessibilityLabel`. `class` is for layout only (width, flex, margin); `iconClass` is for the
+ * `accessibilityLabel`; else the label names it (as written, not as drawn in upper case). `class` is for layout only (width, flex, margin); `iconClass` is for the
  * icon's box (e.g. `animate-spin`). `open` keeps it pressed while a menu or popup it opened shows.
  */
 type ButtonProps = {
@@ -63,7 +63,7 @@ export function Button(props: ButtonProps) {
     <BaseButton
       onPress={props.onPress}
       disabled={props.disabled}
-      accessibilityLabel={props.accessibilityLabel}
+      accessibilityLabel={props.accessibilityLabel ?? props.label}
       tooltip={props.tooltip ? hint(props.tooltip) : undefined}
       class={`${BASE} ${variant().class} ${props.open ? "bg-accent" : ""} ${SIZES[props.size ?? "default"]} ${props.class ?? ""}`}
     >

@@ -1,0 +1,374 @@
+//! The remover: the one module that removes anything. All other code only reads.
+//!
+//! Right before the outputs of a project go to the trash, [`check`] proves again on the disk that
+//! each one is build output. A failed check removes nothing. Never a permanent delete: every
+//! clean can be undone from the trash. [`clean`] has the only `move_to_trash` call of devgc, and
+//! it trashes only the paths that `check` returned.
+
+use crate::config::Rule;
+use crate::{platform, scan};
+use globset::GlobSet;
+use nsh_core::prelude::*;
+use std::fs;
+use std::io::{self, ErrorKind};
+use std::path::{Component, Path, PathBuf};
+use std::process::Command;
+use walkdir::WalkDir;
+
+/// A project to clean.
+#[derive(Debug, Clone)]
+pub struct Target {
+    /// The folder with the marker.
+    pub path: PathBuf,
+    /// Its output folders, as the scan found them.
+    pub outputs: Vec<PathBuf>,
+}
+
+/// Checks `target` again, then moves its outputs to the trash, one after the other. Stops at the
+/// first problem: the outputs before it stay in the trash. `folders`: the selected scan folders.
+pub async fn clean(
+    target: Target,
+    rule: Rule,
+    folders: Vec<PathBuf>,
+    home: Option<PathBuf>,
+) -> Result<(), String> {
+    let project = target.path.clone();
+    let checked = blocking(move || check(&target, &rule, &folders, home.as_deref()))
+        .await
+        .map_err(|e| e.to_string())??; // the blocking task panicked or was cancelled
+    for output in checked {
+        let shown = shown(&output, &project);
+        move_to_trash(output)
+            .await
+            .map_err(|e| format!("{shown}: {e}"))?;
+    }
+    Ok(())
+}
+
+/// The outputs of `target`, if each is build output of `rule` on the disk now: the scan's checks
+/// again, and Git tracks no file inside. `folders`: the selected scan folders.
+pub fn check(
+    target: &Target,
+    rule: &Rule,
+    folders: &[PathBuf],
+    home: Option<&Path>,
+) -> Result<Vec<PathBuf>, String> {
+    if target.outputs.is_empty() {
+        return Err("no outputs".into());
+    }
+    let markers = scan::markers(rule).map_err(|e| e.to_string())?;
+    let project = fs::symlink_metadata(&target.path).map_err(reason)?;
+    let place = Place {
+        project: &target.path,
+        device: platform::device(&project),
+        folders,
+        home,
+    };
+    target
+        .outputs
+        .iter()
+        .map(|output| {
+            check_output(output, rule, &markers, &place)
+                .map(|()| output.clone())
+                .map_err(|e| format!("{}: {e}", shown(output, &target.path)))
+        })
+        .collect()
+}
+
+/// Where an output must be.
+struct Place<'a> {
+    project: &'a Path,
+    /// The project's file system.
+    device: u64,
+    folders: &'a [PathBuf],
+    home: Option<&'a Path>,
+}
+
+fn check_output(
+    output: &Path,
+    rule: &Rule,
+    markers: &GlobSet,
+    place: &Place,
+) -> Result<(), String> {
+    let plain = output.is_absolute()
+        && !output
+            .components()
+            .any(|c| matches!(c, Component::ParentDir | Component::CurDir));
+    if !plain {
+        return Err("not a plain absolute path".into());
+    }
+    if output == place.project || !output.starts_with(place.project) {
+        return Err("not inside its project".into());
+    }
+    if Some(output) == place.home || output.parent().is_none() {
+        return Err("the home folder or `/`".into());
+    }
+    // An output may be a listed folder too: it must be inside another one.
+    if !place
+        .folders
+        .iter()
+        .any(|f| output != f && output.starts_with(f))
+    {
+        return Err("not inside a selected scan folder".into());
+    }
+    let spec = output
+        .file_name()
+        .and_then(|name| rule.outputs.iter().find(|o| name == o.path.as_str()))
+        .ok_or("not an output of its kind")?;
+    let meta = fs::symlink_metadata(output).map_err(reason)?;
+    if meta.is_symlink() {
+        return Err("a link".into());
+    }
+    if !meta.is_dir() {
+        return Err("not a folder".into());
+    }
+    if platform::device(&meta) != place.device {
+        return Err("on another file system".into());
+    }
+    if !output.parent().is_some_and(|dir| has_marker(dir, markers)) {
+        return Err("no marker next to it".into());
+    }
+    if !scan::holds(output, spec) {
+        let file = spec.contains.as_deref().unwrap_or_default();
+        return Err(format!("no `{file}` inside"));
+    }
+    one_device(output, place.device)?;
+    untracked(output)
+}
+
+/// Whether `dir` has a file that is a marker.
+fn has_marker(dir: &Path, markers: &GlobSet) -> bool {
+    fs::read_dir(dir).is_ok_and(|entries| {
+        entries
+            .flatten()
+            .any(|e| markers.is_match(e.file_name()) && e.file_type().is_ok_and(|t| !t.is_dir()))
+    })
+}
+
+/// Nothing inside `output` is on another file system: a mount point inside would go to the trash
+/// with it. Links are not followed. A part it can't read fails too.
+fn one_device(output: &Path, device: u64) -> Result<(), String> {
+    for entry in WalkDir::new(output) {
+        let entry = entry.map_err(|e| e.to_string())?;
+        let meta = entry.metadata().map_err(|e| e.to_string())?;
+        if platform::device(&meta) != device {
+            return Err(format!("holds a mount point: {}", entry.path().display()));
+        }
+    }
+    Ok(())
+}
+
+/// Git tracks no file inside `output`. Outside a repository, or without Git, nothing is tracked.
+fn untracked(output: &Path) -> Result<(), String> {
+    let run = Command::new("git")
+        .arg("-C")
+        .arg(output)
+        .args(["ls-files", "-z"])
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        // Git's messages in English: one tells "not a repository".
+        .env("LC_ALL", "C")
+        .output();
+    let out = match run {
+        Ok(out) => out,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(format!("git: {e}")),
+    };
+    if !out.status.success() {
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        return if stderr.contains("not a git repository") {
+            Ok(())
+        } else {
+            Err(format!("git: {}", stderr.trim()))
+        };
+    }
+    if out.stdout.is_empty() {
+        Ok(())
+    } else {
+        Err("Git tracks files inside".into())
+    }
+}
+
+/// `output` in `project` (`target`, `crates/m/target`), for a reason.
+fn shown(output: &Path, project: &Path) -> String {
+    output
+        .strip_prefix(project)
+        .unwrap_or(output)
+        .display()
+        .to_string()
+}
+
+fn reason(e: io::Error) -> String {
+    if e.kind() == ErrorKind::NotFound {
+        "not found".into()
+    } else {
+        e.to_string()
+    }
+}
+
+/// Each test ends with nothing removed, except the happy paths. The trash is a stand-in: a rename
+/// into the test's folder. A mount point inside an output needs root to set up: no test.
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config;
+    use std::os::unix::fs::symlink;
+
+    fn rust() -> Rule {
+        let rules = config::parse(config::DEFAULTS).unwrap();
+        rules.into_iter().find(|r| r.id == "rust").unwrap()
+    }
+
+    /// A guard: a test writes, moves and deletes only in the temporary folder.
+    fn in_temp(path: &Path) {
+        let temp = std::env::temp_dir();
+        assert!(
+            path.starts_with(&temp),
+            "{} is outside {}",
+            path.display(),
+            temp.display()
+        );
+    }
+
+    /// A file at `rel` in `root`, with its folders.
+    fn put(root: &Path, rel: &str) {
+        let path = root.join(rel);
+        in_temp(&path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, "x").unwrap();
+    }
+
+    /// A Rust project `a` in `root`, with its `target`.
+    fn project(root: &Path) -> Target {
+        put(root, "a/Cargo.toml");
+        put(root, "a/target/CACHEDIR.TAG");
+        put(root, "a/target/debug/bin");
+        Target {
+            path: root.join("a"),
+            outputs: vec![root.join("a/target")],
+        }
+    }
+
+    /// `check`, then the stand-in trash: it takes only what `check` gave.
+    fn cleaned(root: &Path, target: &Target, folders: &[PathBuf]) -> Result<(), String> {
+        let checked = check(target, &rust(), folders, None)?;
+        in_temp(root);
+        let trash = root.join("trash");
+        fs::create_dir_all(&trash).unwrap();
+        for (i, output) in checked.into_iter().enumerate() {
+            in_temp(&output);
+            fs::rename(output, trash.join(i.to_string())).unwrap();
+        }
+        Ok(())
+    }
+
+    /// All paths in `root`, sorted.
+    fn files(root: &Path) -> Vec<PathBuf> {
+        let mut list: Vec<_> = WalkDir::new(root)
+            .into_iter()
+            .map(|e| e.unwrap().into_path())
+            .collect();
+        list.sort();
+        list
+    }
+
+    /// Sets up project `a` in a scan folder, lets `change` break it, then asserts that the clean
+    /// fails and every file stays. Returns the reason.
+    fn refused(change: impl FnOnce(&Path, &mut Target, &mut Vec<PathBuf>)) -> String {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        in_temp(root);
+        let mut target = project(root);
+        let mut folders = vec![root.to_path_buf()];
+        change(root, &mut target, &mut folders);
+        let before = files(root);
+        let reason = cleaned(root, &target, &folders).unwrap_err();
+        assert_eq!(files(root), before);
+        reason
+    }
+
+    #[test]
+    fn a_checked_output_goes_to_the_trash() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        let target = project(root);
+        // The output is a listed folder too, inside another one.
+        let folders = [root.to_path_buf(), root.join("a/target")];
+        cleaned(root, &target, &folders).unwrap();
+        assert!(!root.join("a/target").exists());
+        assert!(root.join("a/Cargo.toml").exists());
+    }
+
+    #[test]
+    fn a_link_inside_an_output_moves_but_its_target_stays() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        let target = project(root);
+        put(root, "keep/x");
+        symlink(root.join("keep"), root.join("a/target/link")).unwrap();
+        cleaned(root, &target, &[root.to_path_buf()]).unwrap();
+        assert!(root.join("keep/x").exists());
+    }
+
+    #[test]
+    fn a_linked_output_is_refused() {
+        let reason = refused(|root, _, _| {
+            fs::rename(root.join("a/target"), root.join("elsewhere")).unwrap();
+            symlink(root.join("elsewhere"), root.join("a/target")).unwrap();
+        });
+        assert_eq!(reason, "target: a link");
+    }
+
+    #[test]
+    fn a_git_tracked_file_inside_is_refused() {
+        let reason = refused(|root, _, _| {
+            let git = |args: &[&str]| {
+                let ok = Command::new("git")
+                    .arg("-C")
+                    .arg(root.join("a"))
+                    .args(args)
+                    .status()
+                    .unwrap()
+                    .success();
+                assert!(ok);
+            };
+            git(&["init", "-q"]);
+            git(&["add", "-f", "target/debug/bin"]);
+        });
+        assert_eq!(reason, "target: Git tracks files inside");
+    }
+
+    #[test]
+    fn a_path_with_dots_is_refused() {
+        let reason = refused(|root, target, _| target.outputs = vec![root.join("a/../a/target")]);
+        assert!(reason.ends_with("not a plain absolute path"), "{reason}");
+    }
+
+    #[test]
+    fn a_missing_marker_or_contains_file_is_refused() {
+        let reason = refused(|root, _, _| fs::remove_file(root.join("a/Cargo.toml")).unwrap());
+        assert_eq!(reason, "target: no marker next to it");
+        let reason =
+            refused(|root, _, _| fs::remove_file(root.join("a/target/CACHEDIR.TAG")).unwrap());
+        assert_eq!(reason, "target: no `CACHEDIR.TAG` inside");
+    }
+
+    #[test]
+    fn a_missing_output_is_not_found() {
+        let reason = refused(|root, _, _| fs::remove_dir_all(root.join("a/target")).unwrap());
+        assert_eq!(reason, "target: not found");
+    }
+
+    #[test]
+    fn an_output_outside_the_scan_folders_or_not_of_its_kind_is_refused() {
+        let reason = refused(|root, _, folders| *folders = vec![root.join("b")]);
+        assert_eq!(reason, "target: not inside a selected scan folder");
+        let reason = refused(|root, _, folders| *folders = vec![root.join("a/target")]);
+        assert_eq!(reason, "target: not inside a selected scan folder");
+        let reason = refused(|root, target, _| {
+            put(root, "a/src/main.rs");
+            target.outputs = vec![root.join("a/src")];
+        });
+        assert_eq!(reason, "src: not an output of its kind");
+    }
+}

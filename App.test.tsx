@@ -93,10 +93,20 @@ test("the kinds of defaults.toml show", async () => {
 
 test("Clean shows only with a selection", async () => {
   const app = await openScanned();
-  const clean = () => app.texts().some((t) => t.startsWith("CLEAN"));
+  const clean = () => app.count("role:button[/^Clean /]") === 1;
   expect(clean()).toBe(false);
   await app.press("label:Select billing (Python)");
   expect(clean()).toBe(true);
+});
+
+test("Clean asks first with the selected projects; Cancel closes it", async () => {
+  const app = await openScanned();
+  await app.press("label:Select billing (Python)");
+  await app.press("role:button[/^Clean/]");
+  expect(app.texts()).toContain("CLEAN 1 PROJECT");
+  expect(app.count("role:button[/^Trash /]")).toBe(1);
+  await app.press("role:button[Cancel]");
+  await app.waitUntil(() => app.count("role:button[/^Trash /]") === 0);
 });
 
 test("a press on a bar segment filters the list", async () => {

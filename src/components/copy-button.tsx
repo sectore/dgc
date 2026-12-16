@@ -3,6 +3,11 @@ import { Button as BaseButton } from "nsh/base";
 import { Icon } from "./icon";
 import { hint } from "./tooltip";
 
+/** The look of a small icon button that turns its icon `foreground` on hover (with `group-hover:` in `iconClass`). */
+export const ICON_BUTTON =
+  "group size-7 items-center justify-center rounded-md transition-colors hover:bg-accent active:bg-accent/70 " +
+  "focus-visible:ring-2 focus-visible:ring-ring";
+
 /** How long the check shows after a copy (ms). */
 const COPIED_FOR = 2000;
 
@@ -28,10 +33,7 @@ export function CopyButton(props: { text: string; label: string; class?: string;
       onPress={() => void copy()}
       accessibilityLabel={copied() ? "Copied" : props.label}
       tooltip={hint(copied() ? "Copied" : props.label)}
-      class={
-        "group size-7 items-center justify-center rounded-md transition-colors hover:bg-accent active:bg-accent/70 " +
-        `focus-visible:ring-2 focus-visible:ring-ring ${props.class ?? ""}`
-      }
+      class={`${ICON_BUTTON} ${props.class ?? ""}`}
     >
       <Icon name={copied() ? "check" : "copy"} tintClass={props.iconClass} />
     </BaseButton>

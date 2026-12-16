@@ -5,6 +5,7 @@
 //! Paths cross to TSX in the form the app shows and saves: `~` or `~/…` under
 //! the home folder, else absolute.
 
+mod clean;
 mod config;
 mod platform;
 mod scan;
@@ -156,6 +157,61 @@ impl Rules {
             shared.cancel.store(true, Relaxed);
         }
     }
+
+    /// Moves the outputs of `projects` to the trash, one project after the other, each checked
+    /// again on the disk right before. `folders`: the selected scan folders. One result per
+    /// project, in order.
+    ///
+    /// # Rust
+    ///
+    /// `sys` is filled in by the call, not passed from TSX.
+    pub async fn clean(
+        this: Instance<Self>,
+        projects: Vec<CleanItem>,
+        folders: Vec<String>,
+        sys: System,
+    ) -> Vec<CleanResult> {
+        let home = home(&sys);
+        let h = home.as_deref();
+        let rules = this.with_mut(|r| r.rules.clone());
+        let folders: Vec<_> = folders.iter().map(|f| expanded(f, h)).collect();
+        let mut results = Vec::new();
+        for item in projects {
+            let error = match rules.iter().find(|r| r.id == item.kind) {
+                None => Some(format!("unknown kind `{}`", item.kind)),
+                Some(rule) => {
+                    let target = clean::Target {
+                        path: expanded(&item.path, h),
+                        outputs: item.outputs.iter().map(|o| expanded(o, h)).collect(),
+                    };
+                    clean::clean(target, rule.clone(), folders.clone(), home.clone())
+                        .await
+                        .err()
+                }
+            };
+            results.push(CleanResult { error });
+        }
+        results
+    }
+}
+
+/// A project to clean, as the scan found it.
+#[derive(Debug, Clone, PartialEq, JsObject)]
+pub struct CleanItem {
+    /// The folder with the marker.
+    pub path: String,
+    /// The kind's `id`.
+    pub kind: String,
+    /// Its output folders.
+    pub outputs: Vec<String>,
+}
+
+/// What a clean did to one project.
+#[derive(Debug, Clone, PartialEq, JsObject)]
+pub struct CleanResult {
+    /// `null`: its outputs are in the trash. Else why not: the outputs before the problem are in
+    /// the trash.
+    pub error: Option<String>,
 }
 
 /// How far a scan is.
@@ -277,6 +333,15 @@ impl Folders {
         })
         .await
         .map_err(|e| e.to_string()) // the blocking task panicked or was cancelled
+    }
+
+    /// Opens the folder `path` in the file manager. Errors: it is not found, or no app opens it.
+    ///
+    /// # Rust
+    ///
+    /// `sys` is filled in by the call, not passed from TSX.
+    pub async fn open(path: String, sys: System) -> Result<(), String> {
+        open_path(expanded(&path, home(&sys).as_deref())).await
     }
 
     /// `folder` as an absolute path, to paste anywhere.

@@ -1,5 +1,6 @@
 import { Image, token, type Tokens } from "nsh";
 import arrowDown from "./icons/arrow-down.svg";
+import arrowSquareOut from "./icons/arrow-square-out.svg";
 import arrowUp from "./icons/arrow-up.svg";
 import arrowsClockwise from "./icons/arrows-clockwise.svg";
 import caretUpDown from "./icons/caret-up-down.svg";
@@ -23,6 +24,7 @@ export type Tint = { [K in keyof Tokens]: Tokens[K] extends string ? K : never }
 // Phosphor icons, Regular or `-bold` (MIT, see `icons/LICENSE`), filled black and recolored by `tintColor`.
 const ICONS = {
   "arrow-down": arrowDown,
+  "arrow-square-out": arrowSquareOut,
   "arrow-up": arrowUp,
   "arrows-clockwise": arrowsClockwise,
   "caret-up-down": caretUpDown,
