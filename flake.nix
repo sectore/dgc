@@ -30,10 +30,10 @@
       # Left unpatched on purpose: it runs with the system's glibc, GTK 4, WebKitGTK and GPU drivers.
       nsh = pkgs.stdenvNoCC.mkDerivation rec {
         pname = "nsh";
-        version = "0.9.0";
+        version = "0.10.0";
         src = pkgs.fetchurl {
           url = "https://github.com/longbridge/nsh/releases/download/v${version}/nsh-linux-x86_64.tar.gz";
-          hash = "sha256-1v2HvtZHKZuvvoHamx9dZaA15MivQgojfChcvWMs0gA=";
+          hash = "sha256-488CYpuj78eB92pgopt6hdicX7pwDcho80YTb5h+fwE=";
         };
         sourceRoot = "nsh";
         dontConfigure = true;
