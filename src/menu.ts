@@ -11,7 +11,7 @@ export function appearanceItems(current: Appearance, choose: (a: Appearance) => 
 /**
  * Where the app menu shows:
  * - "bar": macOS's menu bar (`Menu.setApplicationMenu`).
- * - "button": a `☰` button in our title bar (`Menu.popup`). Linux shows no application menu (NSH 0.9.0), and
+ * - "button": a `☰` button in our title bar (`Menu.popup`). Linux shows no application menu (NSH 0.10.0), and
  *   Windows hides it while the title bar is hidden.
  *   `☰`, not `⋯`: GNOME's primary menu is `☰` at the right end; GNOME uses `⋯` for secondary menus.
  * - "none": no windows and menus (a terminal).

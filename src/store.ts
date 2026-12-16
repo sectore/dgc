@@ -1,4 +1,4 @@
-import { computed, signal, untracked } from "nsh";
+import { computed, setColorScheme, signal, untracked } from "nsh";
 import {
   type Appearance,
   type FoundProject,
@@ -623,6 +623,7 @@ export function createStore(saved: Settings, disk: Disk) {
 
     setAppearance(a: Appearance) {
       appearance.set(a);
+      setColorScheme(a);
     },
     setSidebarWidth(width: number) {
       sidebarWidth.set(width);
