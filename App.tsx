@@ -1,5 +1,4 @@
-// The entry: `mount` only, and no other import than the app's content. A hot update that runs this module again
-// opens a new window, without nsh.json `window`: 480x360 with the system title bar (NSH 0.9.0).
+// The entry: `mount` only. `src/app.tsx` connects the parts.
 import { mount } from "nsh";
 import { Window } from "nsh/desktop";
 import { App } from "./src/app";

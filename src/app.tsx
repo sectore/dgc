@@ -85,7 +85,7 @@ setColorScheme(store.appearance());
 // At module level: closing the window disposes what `App` owns. Ctrl+C in `nsh run` kills the app: nothing is saved.
 Application.on("quit", () => saveSettings(store.toSettings()));
 
-/** The window's content. Export components only: a hot update then stops here (see `App.tsx`). */
+/** The window's content. */
 export function App() {
   const place = menuPlace();
   if (place === "bar") effect(() => Menu.setApplicationMenu(applicationMenu(store)));
