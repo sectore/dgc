@@ -5,6 +5,8 @@ export { CopyButton } from "./copy-button";
 export { Icon, type IconName, type Tint } from "./icon";
 export { Link, TextButton } from "./link";
 export { ListRow, PressRow } from "./list-row";
+export { Modal } from "./modal";
+export { OpenButton } from "./open-button";
 export { Resizable, ResizablePanel } from "./resizable";
 export { ScanButton } from "./scan-button";
 export { Section } from "./section";

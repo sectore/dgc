@@ -3,7 +3,7 @@ import { DataTable, type DataTableColumn, type DataTableHeaderCell } from "nsh/b
 import { formatBytes, formatTime, kindName } from "../utils";
 import { type Project, projectKey } from "../model";
 import type { Store } from "../store";
-import { Checkbox, Icon } from "../components";
+import { Checkbox, CopyButton, hint, Icon, OpenButton } from "../components";
 
 type SortKey = (typeof SORT_KEYS)[number];
 type Sort = {
@@ -26,7 +26,7 @@ const COLUMNS: DataTableColumn[] = [
   // Fits its widest name once, within 90 to 140, so a long kind never takes Project's space.
   { key: "kind", title: "Kind", width: 90, minWidth: 90, maxWidth: 140, autoFit: true, fitPadding: 16 },
   { key: "lastBuild", title: "Last build", width: 110 },
-  { key: "bytes", title: "Size", width: 90 },
+  { key: "bytes", title: "Cleanable", width: 110 },
 ];
 
 const SORT_ICON = { ascending: "arrow-up", descending: "arrow-down", none: "caret-up-down" } as const;
@@ -65,12 +65,34 @@ export function nextSort(current: Sort | undefined, key: string | undefined): So
   return current.direction === "ascending" ? toSort(key, "descending") : undefined;
 }
 
-/** Name and path in two lines; both are cut off with an ellipsis when they do not fit. */
-function NameCell(props: { project: Project }) {
+const ICON = "tint-muted-foreground transition-colors group-hover:tint-foreground";
+
+/** Name and path in two lines, cut off with an ellipsis. Why a clean failed after the name; Copy and Open after the path. */
+function NameCell(props: { store: Store; project: Project }) {
+  const s = props.store;
+  const failed = () => {
+    const r = s.cleanedOf(props.project);
+    return r?.state === "failed" ? r.reason : null;
+  };
   return (
-    <View class="min-w-0 justify-center">
-      <Text class="truncate text-sm font-medium text-foreground">{props.project.name}</Text>
-      <Text class="truncate text-xs text-muted-foreground">{props.project.path}</Text>
+    <View class="h-full w-full min-w-0 justify-center">
+      <View class="flex-row items-center gap-1">
+        <Text class="min-w-0 shrink truncate text-sm font-medium text-foreground">{props.project.name}</Text>
+        <If when={failed()}>
+          {(reason) => (
+            <View tooltip={hint(`Not removed: ${reason()}`)} accessibilityLabel={`Not removed: ${reason()}`}>
+              <Icon name="warning-circle-bold" tint="destructive" small />
+            </View>
+          )}
+        </If>
+      </View>
+      <View class="flex-row items-center">
+        <Text class="min-w-0 shrink truncate text-xs text-muted-foreground">{props.project.path}</Text>
+        <View class="ml-1 flex-row">
+          <CopyButton text={s.fullPath(props.project.path)} label="Copy path" iconClass={ICON} />
+          <OpenButton label="Open in file manager" onPress={() => s.openFolder(props.project.path)} iconClass={ICON} />
+        </View>
+      </View>
     </View>
   );
 }
@@ -101,7 +123,6 @@ function HeaderCell(props: { cell: DataTableHeaderCell }) {
 /**
  * One row per project and kind. The table shows and scrolls; we sort, and the selection is ours
  * (a set of projects), so the table's own selection is off. A press on a row (de)selects it.
- * With a selection, the title row has Clean (step 5: does nothing yet).
  */
 export function ProjectsTable(props: { store: Store }) {
   const s = props.store;
@@ -132,7 +153,20 @@ export function ProjectsTable(props: { store: Store }) {
       rowHeight={ROW_HEIGHT}
       headerHeight={32}
       sort={sort()}
-      renderHeaderCell={(cell) => <HeaderCell cell={cell} />}
+      renderHeaderCell={(cell) =>
+        cell.key === "select" ? (
+          <View class="h-full w-full items-center justify-center">
+            <Checkbox
+              checked={s.allSelected()}
+              disabled={s.selectable().length === 0 ? "box" : undefined}
+              accessibilityLabel="Select all"
+              onChange={(on) => s.setAllSelected(on)}
+            />
+          </View>
+        ) : (
+          <HeaderCell cell={cell} />
+        )
+      }
       onColumnPress={({ column }) => sort.set(nextSort(sort(), COLUMNS[column]?.key))}
       rowSelectable={false}
       columnSelectable={false}
@@ -146,6 +180,13 @@ export function ProjectsTable(props: { store: Store }) {
       renderCell={(cell) => {
         const p = rows()[cell.row];
         if (!p) return <View />;
+        if (cell.key === "select" && s.cleanedOf(p)?.state === "removed") {
+          return (
+            <View class="items-center justify-center" accessibilityLabel={`${p.name}: moved to the trash`}>
+              <Icon name="check-bold" tint="muted-foreground" />
+            </View>
+          );
+        }
         if (cell.key === "select") {
           return (
             <View class="items-center justify-center">
@@ -158,7 +199,7 @@ export function ProjectsTable(props: { store: Store }) {
           );
         }
         if (cell.key === "name") {
-          return <NameCell project={p} />;
+          return <NameCell store={s} project={p} />;
         }
         if (cell.key === "bytes") {
           return (

@@ -186,7 +186,7 @@ pub fn scan(root: &Path, rules: &[Rule], shared: &Shared) -> io::Result<Found> {
 }
 
 /// The markers of `rule` as one glob set.
-fn markers(rule: &Rule) -> Result<GlobSet, globset::Error> {
+pub(crate) fn markers(rule: &Rule) -> Result<GlobSet, globset::Error> {
     let mut set = GlobSetBuilder::new();
     for marker in &rule.markers {
         set.add(Glob::new(marker)?);
@@ -214,7 +214,7 @@ fn output_in(dir: &Path, output: &Output, device: u64) -> Option<PathBuf> {
 }
 
 /// Whether `dir` has the `contains` file of `output` (if it sets one).
-fn holds(dir: &Path, output: &Output) -> bool {
+pub(crate) fn holds(dir: &Path, output: &Output) -> bool {
     output
         .contains
         .as_ref()

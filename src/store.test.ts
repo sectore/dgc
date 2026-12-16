@@ -1,5 +1,6 @@
 import { expect, test } from "nsh/test";
 import {
+  type CleanResult,
   type FolderFound,
   type FolderScan,
   type FoundProject,
@@ -38,6 +39,8 @@ import {
   withFolderSelected,
   withMember,
   withProjects,
+  withRemoved,
+  resultsByKey,
   withWalk,
   withoutInside,
 } from "./store";
@@ -49,6 +52,7 @@ const found = (path: string, kind: string, bytes: number): FoundProject => ({
   kind: toKindId(kind),
   bytes,
   lastBuild: null,
+  outputs: [`${path}/target`],
 });
 
 const row = (path: string, folder: string, kind: string, bytes: number): Project => ({
@@ -273,11 +277,13 @@ const fakeDisk = ({
   missing = [],
   load = async () => kinds,
   scans = {},
+  clean = async (projects) => projects.map(() => ({ state: "removed" })),
 }: {
   picked?: string | null;
   missing?: string[];
   load?: () => Promise<Kind[]>;
   scans?: Record<string, FolderFound | Error>;
+  clean?: (projects: FoundProject[]) => Promise<CleanResult[]>;
 } = {}): Disk & { asked: string[][]; scanned: string[] } => {
   const asked: string[][] = [];
   const scanned: string[] = [];
@@ -299,6 +305,8 @@ const fakeDisk = ({
       return folders.filter((f) => missing.includes(f));
     },
     loadKinds: load,
+    cleanProjects: clean,
+    openFolder: async () => {},
     configPath: () => ({ shown: "~/.config/devgc/config.toml", full: "/home/u/.config/devgc/config.toml" }),
   };
 };
@@ -488,4 +496,65 @@ test("cancel of one folder's scan sets only that folder back to not scanned", as
   await scanning;
   expect(s.scanOf("~/a")).toEqual({ state: "idle" });
   expect(s.scanOf("~/b").state).toBe("done");
+});
+
+test("resultsByKey fails a project with no result; withRemoved sets removed projects to 0 bytes", () => {
+  const a = found("~/a", "rust", 10);
+  const b = found("~/b", "rust", 20);
+  const results = resultsByKey([a, b], [{ state: "removed" }]);
+  expect(results.get(projectKey(b))).toEqual({ state: "failed", reason: "no result" });
+  const after = withRemoved(withProjects(new Map(), [a, b]), results);
+  expect(after.get(projectKey(a))?.bytes).toBe(0);
+  expect(after.get(projectKey(b))?.bytes).toBe(20);
+});
+
+test("a clean asks first, keeps the rows, and counts the failed ones", async () => {
+  const a = found("~/code/a", "rust", 10);
+  const b = found("~/code/b", "rust", 20);
+  const disk = fakeDisk({
+    scans: { "~/code": { projects: [a, b], unreadable: [] } },
+    clean: async () => [{ state: "removed" }, { state: "failed", reason: "target: a link" }],
+  });
+  const s = createStore(settingsWith(folder("~/code", true)), disk);
+  await s.loadKinds();
+  await s.scan();
+  for (const p of s.visible()) s.setSelected(p, true);
+  s.askClean();
+  expect(s.clean()).toMatchObject({ state: "confirming", projects: [{ path: "~/code/b" }, { path: "~/code/a" }] });
+  s.cancelClean();
+  expect(s.clean().state).toBe("idle");
+  s.askClean();
+  await s.runClean();
+  const [first, second] = s.visible();
+  if (!first || !second) throw new Error("two rows");
+  expect([first.path, first.bytes, second.path, second.bytes]).toEqual(["~/code/a", 10, "~/code/b", 0]);
+  expect(s.cleanedOf(first)).toEqual({ state: "failed", reason: "target: a link" });
+  expect([...s.selection()]).toEqual([projectKey(a)]);
+  expect(s.note()).toMatchObject({ of: "failed", failed: 1, total: 2 });
+  s.setSelected(second, true);
+  expect(s.selection().size).toBe(1);
+  await s.scan();
+  expect(s.cleanedOf(first)).toBeUndefined();
+});
+
+test("setAllSelected selects the rows in the list; allSelected follows the rows", async () => {
+  const a = found("~/code/a", "rust", 10);
+  const b = found("~/code/b", "node", 20);
+  const s = createStore(
+    settingsWith(folder("~/code", true)),
+    fakeDisk({ scans: { "~/code": { projects: [a, b], unreadable: [] } } }),
+  );
+  await s.loadKinds();
+  await s.scan();
+  s.setAllSelected(true);
+  expect(s.allSelected()).toBe(true);
+  const [first] = s.visible();
+  if (!first) throw new Error("a row");
+  s.setSelected(first, false);
+  expect(s.allSelected()).toBe(false);
+  s.setAllSelected(false);
+  expect(s.selection().size).toBe(0);
+  s.pressKind(rust, false);
+  s.setAllSelected(true);
+  expect([...s.selection()]).toEqual([projectKey(a)]);
 });

@@ -10,7 +10,7 @@ export const projectsTitle = (selected: number, shown: number) =>
 /**
  * One row per project and kind. The table shows and scrolls; we sort, and the selection is ours
  * (a set of projects), so the table's own selection is off. A press on a row (de)selects it.
- * With a selection, the title row has Clean (step 5: does nothing yet).
+ * With a selection, the title row has Clean: it asks first.
  */
 export function Projects(props: { store: Store }) {
   const s = props.store;
@@ -23,7 +23,13 @@ export function Projects(props: { store: Store }) {
       class="flex-1 pb-0"
       action={
         <If when={s.all().selected > 0}>
-          <Button label={`Clean ${formatBytes(s.all().selected)}`} variant="primary" size="sm" onPress={() => {}} />
+          <Button
+            label={`Clean ${formatBytes(s.all().selected)}`}
+            variant="primary"
+            size="sm"
+            disabled={s.scope() !== null || s.clean().state === "running"}
+            onPress={s.askClean}
+          />
         </If>
       }
     >

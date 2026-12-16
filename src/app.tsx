@@ -2,23 +2,35 @@ import { Folders, Kinds, type ProjectInfo, type Rules } from "devgc-native";
 import { effect, setColorScheme, View } from "nsh";
 import { Application, Menu } from "nsh/desktop";
 import { applicationMenu, menuPlace } from "./menu";
-import { type FoundProject, toKindId } from "./model";
+import { type CleanResult, type FoundProject, toKindId } from "./model";
 import { loadSettings, saveSettings } from "./settings";
 import { createStore, type Disk, type Note } from "./store";
 import { type Notice, Resizable, ResizablePanel, Toaster } from "./components";
+import { CleanDialog } from "./views/clean-dialog";
 import { Footer } from "./views/footer";
 import { Projects } from "./views/projects";
 import { Totals } from "./views/total";
 import { Sidebar } from "./views/sidebar";
 import { TitleBar } from "./views/titlebar";
 
-/** The toast of a note: a removal with Undo, or a folder already in the list, with OK (it only closes the toast). */
+/** The toast of a note: a removal with Undo; a folder already in the list or a failed clean, with OK (it only closes the toast). */
 function toNotice(note: Note | null): Notice | null {
   if (note === null) return null;
   const id = `${note.of}-${note.id}`;
-  return note.of === "removed"
-    ? { id, title: "Removed from list", detail: note.folder.path, action: "Undo", countdown: true }
-    : { id, title: "Already in the list", detail: note.path, action: "OK", countdown: false };
+  switch (note.of) {
+    case "removed":
+      return { id, title: "Removed from list", detail: note.folder.path, action: "Undo", countdown: true };
+    case "listed":
+      return { id, title: "Already in the list", detail: note.path, action: "OK", countdown: false };
+    case "failed":
+      return {
+        id,
+        title: `${note.failed} of ${note.total} not removed`,
+        detail: "The list shows why",
+        action: "OK",
+        countdown: false,
+      };
+  }
 }
 
 const toFoundProject = (p: ProjectInfo): FoundProject => ({
@@ -27,7 +39,11 @@ const toFoundProject = (p: ProjectInfo): FoundProject => ({
   kind: toKindId(p.kind),
   bytes: p.bytes,
   lastBuild: p.lastBuild ?? null,
+  outputs: p.outputs,
 });
+
+const toCleanResult = (r: { error?: string | null }): CleanResult =>
+  r.error == null ? { state: "removed" } : { state: "failed", reason: r.error };
 
 let rules: Rules | null = null;
 
@@ -51,6 +67,12 @@ const disk: Disk = {
     return { projects: found.projects.map(toFoundProject), unreadable: found.unreadable };
   },
   cancelScan: () => rules?.cancel(),
+  cleanProjects: async (projects, folders) => {
+    if (rules === null) throw new Error("No kinds loaded");
+    const items = projects.map((p) => ({ path: p.path, kind: p.kind, outputs: p.outputs }));
+    return (await rules.clean(items, folders)).map(toCleanResult);
+  },
+  openFolder: (path) => Folders.open(path),
 };
 
 // `mount` waits for these `await`s: the first frame has the saved appearance, the kinds and the missing folders.
@@ -94,6 +116,7 @@ export function App() {
         </Resizable>
       </View>
       <Footer store={store} />
+      <CleanDialog store={store} />
       <Toaster notice={toNotice(store.note())} onAction={store.undoRemove} onClose={store.forgetNote} />
     </View>
   );

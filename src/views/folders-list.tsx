@@ -1,7 +1,18 @@
 import type { Store } from "../store";
 
 import { Text, View } from "nsh";
-import { Checkbox, CopyButton, hint, Icon, IconButton, ListRow, ScanButton, SizeBar, TextButton } from "../components";
+import {
+  Checkbox,
+  CopyButton,
+  hint,
+  Icon,
+  IconButton,
+  ListRow,
+  OpenButton,
+  ScanButton,
+  SizeBar,
+  TextButton,
+} from "../components";
 
 const MAX_LISTED = 5;
 
@@ -97,12 +108,20 @@ export function FolderList(props: { store: Store }) {
                     onChange={(on) => s.setFolderSelected(folder().path, on)}
                   />
                 </View>
-                <CopyButton
-                  text={s.fullPath(folder().path)}
-                  label="Copy path"
-                  class="-my-1.5 ml-1"
-                  iconClass="tint-muted-foreground transition-colors group-hover:tint-foreground"
-                />
+                <View class="ml-1 flex-row">
+                  <CopyButton
+                    text={s.fullPath(folder().path)}
+                    label="Copy path"
+                    iconClass="tint-muted-foreground transition-colors group-hover:tint-foreground"
+                  />
+                  <If when={!s.missing().has(folder().path)}>
+                    <OpenButton
+                      label="Open in file manager"
+                      onPress={() => s.openFolder(folder().path)}
+                      iconClass="tint-muted-foreground transition-colors group-hover:tint-foreground"
+                    />
+                  </If>
+                </View>
                 <View class="flex-1" />
                 <If when={!s.missing().has(folder().path)}>
                   <ScanButton
