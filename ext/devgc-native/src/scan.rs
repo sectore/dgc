@@ -1,12 +1,10 @@
 //! The scan of one folder: finds the projects of the rule kinds and the size of their outputs.
 //!
-//! A project is the outermost folder of its kind with a marker and an output. The outputs of
-//! nested markers (workspace members) are added to it. The walk does not go into hidden folders,
-//! links, other devices or outputs of any kind.
+//! A project is a folder with a marker, one per kind; its outputs are optional (none: it is
+//! clean). The walk does not go into hidden folders, links, other devices or outputs of any kind.
 //!
-//! Two passes: the walk notes the folders with a marker, then each one with outputs becomes a
-//! project or joins the project around it. A running scan shares its progress and each complete
-//! project ([`Shared`]), and ends early on a cancel.
+//! Two passes: the walk notes the folders with a marker, then each one is sized. A running scan
+//! shares its progress and each sized project ([`Shared`]), and ends early on a cancel.
 
 use crate::config::{Output, Rule};
 use crate::platform;
@@ -20,14 +18,14 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 use std::time::SystemTime;
 use walkdir::{DirEntry, WalkDir};
 
-/// A project of one kind.
+/// A folder with a marker of one kind.
 #[derive(Debug, Clone)]
 pub struct Project {
     /// The folder with the marker.
     pub path: PathBuf,
     /// The kind's `id`.
     pub kind: String,
-    /// Its output folders, with those of nested members.
+    /// Its output folders, next to the marker; empty if it is clean.
     pub outputs: Vec<PathBuf>,
     pub size: Size,
 }
@@ -63,12 +61,12 @@ pub struct Shared {
     pub sizing: AtomicBool,
     /// The marked folders sized so far.
     pub sized: AtomicUsize,
-    /// The projects complete since the last [`Shared::take`].
+    /// The projects sized since the last [`Shared::take`].
     pub projects: Mutex<Vec<Project>>,
 }
 
 impl Shared {
-    /// The projects complete since the last call.
+    /// The projects sized since the last call.
     pub fn take(&self) -> Vec<Project> {
         std::mem::take(&mut self.projects.lock().unwrap_or_else(|e| e.into_inner()))
     }
@@ -108,8 +106,7 @@ pub fn scan(root: &Path, rules: &[Rule], shared: &Shared) -> io::Result<Found> {
         .map_err(io::Error::other)?;
     let mut found = Found::default();
 
-    // Pass 1: the folders with a marker, as (folder, kind). Sorted: a folder comes right before
-    // the folders inside it.
+    // Pass 1: the folders with a marker, as (folder, kind). Sorted: the results come in path order.
     let mut marked = BTreeSet::new();
     // `WalkDir` does not follow links by default.
     let walk = WalkDir::new(root)
@@ -134,17 +131,9 @@ pub fn scan(root: &Path, rules: &[Rule], shared: &Shared) -> io::Result<Found> {
         }
     }
 
-    // Pass 2: a marked folder with outputs is a project, or part of the open project of its kind.
-    // In sorted order, the folders inside a project come right after it: an open project that
-    // a folder is not inside is complete.
+    // Pass 2: each marked folder is a project, with its outputs sized.
     shared.sizing.store(true, Relaxed);
-    let mut open: Vec<Option<usize>> = vec![None; rules.len()];
     for (dir, k) in marked {
-        for slot in &mut open {
-            if let Some(i) = slot.take_if(|i| !dir.starts_with(&found.projects[*i].path)) {
-                shared.complete(&found.projects[i]);
-            }
-        }
         let rule = &rules[k];
         let outputs: Vec<_> = rule
             .outputs
@@ -159,28 +148,14 @@ pub fn scan(root: &Path, rules: &[Rule], shared: &Shared) -> io::Result<Found> {
             return Ok(found);
         }
         shared.sized.fetch_add(1, Relaxed);
-        if outputs.is_empty() {
-            continue;
-        }
-        match open[k] {
-            Some(i) => {
-                let project = &mut found.projects[i];
-                project.outputs.extend(outputs);
-                project.size.add(size);
-            }
-            None => {
-                open[k] = Some(found.projects.len());
-                found.projects.push(Project {
-                    path: dir,
-                    kind: rule.id.clone(),
-                    outputs,
-                    size,
-                });
-            }
-        }
-    }
-    for i in open.into_iter().flatten() {
-        shared.complete(&found.projects[i]);
+        let project = Project {
+            path: dir,
+            kind: rule.id.clone(),
+            outputs,
+            size,
+        };
+        shared.complete(&project);
+        found.projects.push(project);
     }
     Ok(found)
 }
@@ -305,12 +280,20 @@ mod tests {
     }
 
     #[test]
-    fn no_project_without_an_output_or_its_contains_file() {
+    fn a_marker_without_an_output_or_its_contains_file_is_a_clean_project() {
         let tmp = tempfile::tempdir().unwrap();
         put(tmp.path(), "a/package.json");
         put(tmp.path(), "b/Cargo.toml");
         put(tmp.path(), "b/target/debug/bin");
-        assert!(scanned(tmp.path()).projects.is_empty());
+        let found = scanned(tmp.path());
+        assert_eq!(
+            listed(tmp.path(), &found),
+            [pair("a", "node"), pair("b", "rust")]
+        );
+        for p in &found.projects {
+            assert!(p.outputs.is_empty());
+            assert_eq!(p.size, Size::default());
+        }
     }
 
     #[test]
@@ -323,7 +306,9 @@ mod tests {
             tmp.path().join("a/node_modules"),
         )
         .unwrap();
-        assert!(scanned(tmp.path()).projects.is_empty());
+        let found = scanned(tmp.path());
+        assert_eq!(listed(tmp.path(), &found), [pair("a", "node")]);
+        assert!(found.projects[0].outputs.is_empty());
     }
 
     #[test]
@@ -355,22 +340,26 @@ mod tests {
     }
 
     #[test]
-    fn nested_members_add_their_outputs_to_the_outer_project() {
+    fn each_folder_with_a_marker_is_a_project_of_its_own() {
         let tmp = tempfile::tempdir().unwrap();
         put(tmp.path(), "w/Cargo.toml");
         put(tmp.path(), "w/target/CACHEDIR.TAG");
         put(tmp.path(), "w/crates/m/Cargo.toml");
         put(tmp.path(), "w/crates/m/target/CACHEDIR.TAG");
-        // A Node project inside counts on its own: another kind.
         put(tmp.path(), "w/web/package.json");
         put(tmp.path(), "w/web/node_modules/x");
         let found = scanned(tmp.path());
         assert_eq!(
             listed(tmp.path(), &found),
-            [pair("w", "rust"), pair("w/web", "node")]
+            [
+                pair("w", "rust"),
+                pair("w/crates/m", "rust"),
+                pair("w/web", "node")
+            ]
         );
-        let rust = found.projects.iter().find(|p| p.kind == "rust").unwrap();
-        assert_eq!(rust.outputs.len(), 2);
+        for p in &found.projects {
+            assert_eq!(p.outputs.len(), 1);
+        }
     }
 
     #[test]
@@ -424,7 +413,7 @@ mod tests {
     }
 
     #[test]
-    fn each_project_is_shared_once_complete_with_its_members() {
+    fn each_project_is_shared_once_sized_in_path_order() {
         let tmp = tempfile::tempdir().unwrap();
         put(tmp.path(), "w/Cargo.toml");
         put(tmp.path(), "w/target/CACHEDIR.TAG");
@@ -432,16 +421,17 @@ mod tests {
         put(tmp.path(), "w/crates/m/target/CACHEDIR.TAG");
         put(tmp.path(), "x/Cargo.toml");
         put(tmp.path(), "x/target/CACHEDIR.TAG");
-        // Marked, but no output: sized, not a project.
+        // Marked, but no output: a clean project.
         put(tmp.path(), "y/Cargo.toml");
         let rules = config::parse(config::DEFAULTS).unwrap();
         let shared = Shared::default();
         let found = scan(tmp.path(), &rules, &shared).unwrap();
-        let complete = shared.take();
-        let paths: Vec<_> = complete.iter().map(|p| p.path.clone()).collect();
-        assert_eq!(paths, [tmp.path().join("w"), tmp.path().join("x")]);
-        assert_eq!(complete[0].outputs.len(), 2);
-        assert_eq!(found.projects.len(), 2);
+        let sized = shared.take();
+        let paths: Vec<_> = sized.iter().map(|p| p.path.clone()).collect();
+        let expected = ["w", "w/crates/m", "x", "y"].map(|p| tmp.path().join(p));
+        assert_eq!(paths, expected);
+        assert!(shared.take().is_empty());
+        assert_eq!(found.projects.len(), 4);
         assert_eq!(shared.marked.load(Relaxed), 4);
         assert_eq!(shared.sized.load(Relaxed), 4);
     }

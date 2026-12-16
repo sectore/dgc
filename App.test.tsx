@@ -91,12 +91,11 @@ test("the kinds of defaults.toml show", async () => {
   for (const name of ["Rust", "Node", "Haskell", "Python"]) expect(app.count(`role:checkbox[${name}]`)).toBe(1);
 });
 
-test("Clean shows only with a selection", async () => {
+test("Clean is enabled only with a selection, and then shows its size", async () => {
   const app = await openScanned();
-  const clean = () => app.count("role:button[/^Clean /]") === 1;
-  expect(clean()).toBe(false);
+  expect(app.enabled("role:button[Clean]")).toBe(false);
   await app.press("label:Select billing (Python)");
-  expect(clean()).toBe(true);
+  expect(app.enabled("role:button[/^Clean /]")).toBe(true);
 });
 
 test("Clean asks first with the selected projects; Cancel closes it", async () => {

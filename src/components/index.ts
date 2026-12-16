@@ -3,6 +3,7 @@ export { Button, type ButtonSize, type ButtonVariant, IconButton } from "./butto
 export { Checkbox, CheckRow } from "./checkbox";
 export { CopyButton } from "./copy-button";
 export { Icon, type IconName, type Tint } from "./icon";
+export { IconToggle, ToggleGroup } from "./icon-toggle";
 export { Link, TextButton } from "./link";
 export { ListRow, PressRow } from "./list-row";
 export { Modal } from "./modal";
