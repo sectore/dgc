@@ -34,7 +34,6 @@ function toNotice(note: Note | null): Notice | null {
 }
 
 const toFoundProject = (p: ProjectInfo): FoundProject => ({
-  name: p.path.split("/").pop() ?? p.path,
   path: p.path,
   kind: toKindId(p.kind),
   bytes: p.bytes,

@@ -15,6 +15,7 @@ import {
   type KindsConfig,
   type Project,
   projectKey,
+  type Row,
   type ScanFolder,
   type ScanProgress,
 } from "./model";
@@ -33,9 +34,8 @@ export type Note =
   | { of: "listed"; id: number; path: string }
   | { of: "failed"; id: number; failed: number; total: number };
 
-/** The clean: the confirmation shows `projects`, then they move to the trash. */
-export type Clean =
-  { state: "idle" } | { state: "confirming"; projects: Project[] } | { state: "running"; projects: Project[] };
+/** The clean: the confirmation shows `rows` (only their selected projects), then their projects move to the trash. */
+export type Clean = { state: "idle" } | { state: "confirming"; rows: Row[] } | { state: "running"; rows: Row[] };
 
 /** The found projects, each once, by `projectKey`. */
 export type Found = ReadonlyMap<string, FoundProject>;
@@ -91,13 +91,14 @@ export function kindStates(kinds: Kind[], selected: ReadonlySet<KindId>, saved: 
   return states;
 }
 
-/** A project is a folder: its rows of several kinds count once. */
-export const countProjects = (list: Project[]) => new Set(list.map((p) => p.path)).size;
+/** A project is a folder: its entries of several kinds count once. */
+export const countProjects = (list: { path: string }[]) => new Set(list.map((p) => p.path)).size;
 
-export const selectedRows = (list: Project[], selection: ReadonlySet<string>) =>
+export const selectedOf = (list: Project[], selection: ReadonlySet<string>) =>
   list.filter((p) => selection.has(projectKey(p)));
 
-export const rowsOfKinds = (list: Project[], kinds: Kind[]) => list.filter((p) => kinds.some((k) => k.id === p.kind));
+export const projectsOfKinds = (list: Project[], kinds: Kind[]) =>
+  list.filter((p) => kinds.some((k) => k.id === p.kind));
 
 /** Whether `folder` holds `path`, or is it. */
 const holds = (folder: string, path: string) =>
@@ -206,35 +207,92 @@ export function scanResults(found: Found, folders: string[], kinds: ReadonlySet<
   });
 }
 
-/** The project list: results of the filtered kinds, largest first. */
-export function listRows(results: Project[], filter: KindFilter): Project[] {
-  return results.filter((p) => passes(filter, p.kind)).sort((a, b) => b.bytes - a.bytes);
+/** Orders paths part by part: a folder comes right before the folders inside it (`a`, `a/b`, `a-b`). */
+const byParts = (a: string, b: string) => {
+  const [x, y] = [a.replaceAll("/", "\0"), b.replaceAll("/", "\0")];
+  return x < y ? -1 : x > y ? 1 : 0;
+};
+
+/** The outermost of `paths` that holds each path: a workspace root, or the path itself. */
+export function outermost(paths: string[]): ReadonlyMap<string, string> {
+  const roots = new Map<string, string>();
+  let root: string | undefined;
+  for (const path of [...new Set(paths)].sort(byParts)) {
+    if (root === undefined || !holds(root, path)) root = path;
+    roots.set(path, root);
+  }
+  return roots;
 }
 
-/** One total per kind, in the order of `kinds`. */
+const lastPart = (path: string) => path.slice(path.lastIndexOf("/") + 1);
+
+/** A row of `projects`: their kinds, bytes and newest build. */
+export function toRow(key: string, name: string, path: string, projects: Project[], kinds: Kind[]): Row {
+  const builds = projects.flatMap((p) => (p.lastBuild === null ? [] : [p.lastBuild]));
+  return {
+    key,
+    name,
+    path,
+    kinds: [...new Set(projects.map((p) => kindName(kinds, p.kind)))].sort((a, b) => a.localeCompare(b)),
+    bytes: sumBytes(projects),
+    lastBuild: builds.length > 0 ? Math.max(...builds) : null,
+    projects,
+  };
+}
+
+/** One row per project. A project inside another is named by its path from the outermost one. */
+export function splitRows(results: Project[], kinds: Kind[]): Row[] {
+  const roots = outermost(results.map((p) => p.path));
+  return results.map((p) => {
+    const root = roots.get(p.path) ?? p.path;
+    return toRow(projectKey(p), lastPart(root) + p.path.slice(root.length), p.path, [p], kinds);
+  });
+}
+
+/** `row` with only the projects that `keep`; none: no row. */
+export function narrowed(row: Row, keep: (p: Project) => boolean, kinds: Kind[]): Row[] {
+  const projects = row.projects.filter(keep);
+  if (projects.length === row.projects.length) return [row];
+  return projects.length === 0 ? [] : [toRow(row.key, row.name, row.path, projects, kinds)];
+}
+
+/** The project list: the rows with only their projects of the filtered kinds, largest first. */
+export function listRows(rows: Row[], filter: KindFilter, kinds: Kind[]): Row[] {
+  return rows.flatMap((r) => narrowed(r, (p) => passes(filter, p.kind), kinds)).sort((a, b) => b.bytes - a.bytes);
+}
+
+/** The projects of `row` a clean can take: with outputs, not removed. */
+export const cleanableOf = (row: Row, cleaned: ReadonlyMap<string, CleanResult>) =>
+  row.projects.filter((p) => p.outputs.length > 0 && cleaned.get(projectKey(p))?.state !== "removed");
+
+/** One total per kind, in the order of `kinds`. `count`: the rows with a project of the kind. */
 export function kindTotals(
   results: Project[],
+  rows: Row[],
   kinds: Kind[],
   filter: KindFilter,
   selection: ReadonlySet<string>,
 ): KindTotal[] {
-  const selected = selectedRows(listRows(results, filter), selection);
+  const selected = selectedOf(
+    results.filter((p) => passes(filter, p.kind)),
+    selection,
+  );
   return kinds.map((kind) => {
-    const list = results.filter((p) => p.kind === kind.id);
+    const of = (p: Project) => p.kind === kind.id;
     return {
       kind,
-      bytes: sumBytes(list),
-      selected: sumBytes(selected.filter((p) => p.kind === kind.id)),
-      count: list.length,
+      bytes: sumBytes(results.filter(of)),
+      selected: sumBytes(selected.filter(of)),
+      count: countProjects(rows.filter((r) => r.projects.some(of))),
     };
   });
 }
 
 /** The Total row. `count` is of projects: it can be less than the sum of the kind counts. */
-export function grandTotal(results: Project[], totals: KindTotal[]) {
+export function grandTotal(rows: Row[], totals: KindTotal[]) {
   return {
     bytes: totals.reduce((n, t) => n + t.bytes, 0),
-    count: countProjects(results),
+    count: countProjects(rows),
     selected: totals.reduce((n, t) => n + t.selected, 0),
   };
 }
@@ -243,7 +301,7 @@ export function grandTotal(results: Project[], totals: KindTotal[]) {
 export function barParts(results: Project[], folder: string, kinds: Kind[], selection: ReadonlySet<string>): BarPart[] {
   return kinds.map((kind) => {
     const list = results.filter((p) => p.folder === folder && p.kind === kind.id);
-    return { bytes: sumBytes(list), selected: sumBytes(selectedRows(list, selection)) };
+    return { bytes: sumBytes(list), selected: sumBytes(selectedOf(list, selection)) };
   });
 }
 
@@ -352,25 +410,34 @@ export function createStore(saved: Settings, disk: Disk) {
 
   const lastScan = computed(() => lastScanTime(scans()));
 
+  /** All rows, with no kind filter. */
+  const rows = computed(() => splitRows(results(), kindList()));
+
   /** The project list. */
-  const visible = computed(() => listRows(results(), filter()));
+  const visible = computed(() => listRows(rows(), filter(), kindList()));
 
-  const totals = computed(() => kindTotals(results(), activeKinds(), filter(), selection()));
+  const totals = computed(() => kindTotals(results(), rows(), activeKinds(), filter(), selection()));
 
-  const all = computed(() => grandTotal(results(), totals()));
+  const all = computed(() => grandTotal(rows(), totals()));
 
-  /** The rows in the list that can be selected: all but those a clean removed. */
-  const selectable = computed(() => visible().filter((p) => cleaned().get(projectKey(p))?.state !== "removed"));
+  const cleanable = (r: Row) => cleanableOf(r, cleaned());
+
+  /** Whether all of a row's cleanable projects are selected; a row with none is not. */
+  const isSelected = (r: Row) => {
+    const list = cleanable(r);
+    return list.length > 0 && list.every((p) => selection().has(projectKey(p)));
+  };
+
+  /** The rows in the list that can be selected: those with something to clean. */
+  const selectable = computed(() => visible().filter((r) => cleanable(r).length > 0));
 
   /** Whether there is a selectable row and all are selected. */
-  const allSelected = computed(
-    () => selectable().length > 0 && selectable().every((p) => selection().has(projectKey(p))),
-  );
+  const allSelected = computed(() => selectable().length > 0 && selectable().every(isSelected));
 
-  /** Projects in the list, and those with a selected row. */
+  /** Projects in the list, and those with a selected project. */
   const listed = computed(() => ({
     count: countProjects(visible()),
-    selected: countProjects(selectedRows(visible(), selection())),
+    selected: countProjects(visible().filter((r) => r.projects.some((p) => selection().has(projectKey(p))))),
   }));
 
   /** The kinds folder bars show: the filtered ones, else all selected kinds. */
@@ -380,7 +447,7 @@ export function createStore(saved: Settings, disk: Disk) {
   const folderParts = (path: string) => barParts(results(), path, barKinds(), selection());
 
   /** 100% of a folder bar: the total of `barKinds` over all folders. */
-  const folderScale = computed(() => sumBytes(rowsOfKinds(results(), barKinds())));
+  const folderScale = computed(() => sumBytes(projectsOfKinds(results(), barKinds())));
 
   const folderBytes = (path: string) => sumBytes(folderParts(path));
 
@@ -457,18 +524,19 @@ export function createStore(saved: Settings, disk: Disk) {
   async function runClean() {
     const c = untracked(() => clean());
     if (c.state !== "confirming") return;
-    clean.set({ state: "running", projects: c.projects });
+    clean.set({ state: "running", rows: c.rows });
     note.set(null);
+    const projects = c.rows.flatMap((r) => r.projects);
     let results: CleanResult[];
     try {
       results = await disk.cleanProjects(
-        c.projects,
+        projects,
         untracked(() => toScan()),
       );
     } catch (error) {
-      results = c.projects.map(() => ({ state: "failed", reason: message(error) }));
+      results = projects.map(() => ({ state: "failed", reason: message(error) }));
     }
-    const byKey = resultsByKey(c.projects, results);
+    const byKey = resultsByKey(projects, results);
     cleaned.update((map) => new Map([...map, ...byKey]));
     found.update((map) => withRemoved(map, byKey));
     selection.update((set) => new Set([...set].filter((key) => byKey.get(key)?.state !== "removed")));
@@ -630,27 +698,40 @@ export function createStore(saved: Settings, disk: Disk) {
       kindStateMap.update((map) => ({ ...map, [id]: on }));
     },
     loadKinds,
-    /** A removed project is not selectable: its row shows a check mark. */
-    setSelected(p: Project, on: boolean) {
-      if (untracked(() => cleaned()).get(projectKey(p))?.state === "removed") return;
-      selection.update((set) => withMember(set, projectKey(p), on));
+    isSelected,
+    /** Selects or deselects the cleanable projects of a row. A row with none (clean) shows a check mark. */
+    setSelected(r: Row, on: boolean) {
+      const list = untracked(() => cleanable(r));
+      selection.update((set) => list.reduce((next, p) => withMember(next, projectKey(p), on), set));
     },
     selectable,
     allSelected,
     /** Selects or deselects all selectable rows in the list. */
     setAllSelected(on: boolean) {
-      const rows = untracked(() => selectable());
-      selection.update((set) => rows.reduce((next, p) => withMember(next, projectKey(p), on), set));
+      const list = untracked(() => selectable().flatMap(cleanable));
+      selection.update((set) => list.reduce((next, p) => withMember(next, projectKey(p), on), set));
     },
     clean,
-    /** The result of a cleaned project, until the next scan. */
-    cleanedOf: (p: Project) => cleaned().get(projectKey(p)),
+    /** Whether a row has nothing to clean: no outputs, or all moved to the trash. */
+    isClean: (r: Row) => cleanable(r).length === 0,
+    /** Why the last clean did not remove a row's projects, until the next scan. */
+    failuresOf: (r: Row) =>
+      r.projects.flatMap((p) => {
+        const result = cleaned().get(projectKey(p));
+        return result?.state === "failed" ? [result.reason] : [];
+      }),
     /** Opens the confirmation for the selected projects in the list. Not during a scan or a clean. */
     askClean() {
-      const projects = untracked(() => selectedRows(visible(), selection()));
-      if (projects.length === 0 || untracked(() => scope()) !== null || untracked(() => clean()).state !== "idle")
-        return;
-      clean.set({ state: "confirming", projects });
+      const chosen = untracked(() => selection());
+      const rows = untracked(() => visible()).flatMap((r) =>
+        narrowed(
+          r,
+          (p) => chosen.has(projectKey(p)),
+          untracked(() => kindList()),
+        ),
+      );
+      if (rows.length === 0 || untracked(() => scope()) !== null || untracked(() => clean()).state !== "idle") return;
+      clean.set({ state: "confirming", rows });
     },
     /** Closes the confirmation. */
     cancelClean() {

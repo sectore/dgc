@@ -272,7 +272,7 @@ pub struct ProjectInfo {
     pub path: String,
     /// The kind's `id`.
     pub kind: String,
-    /// Its output folders, with those of nested members (workspaces).
+    /// Its output folders, next to the marker; empty if it is clean.
     pub outputs: Vec<String>,
     /// All bytes of the outputs on disk.
     pub bytes: u64,

@@ -7,6 +7,7 @@ import {
   type Kind,
   type Project,
   projectKey,
+  type Row,
   type ScanFolder,
   toKindId,
 } from "./model";
@@ -16,6 +17,7 @@ import {
   countProjects,
   createStore,
   type Disk,
+  type Store,
   filterOnPress,
   formatShare,
   grandTotal,
@@ -23,9 +25,13 @@ import {
   kindTotals,
   lastScanTime,
   listRows,
-  rowsOfKinds,
+  narrowed,
+  outermost,
+  projectsOfKinds,
   scaleName,
   scanResults,
+  splitRows,
+  toRow,
   foundFirst,
   folderOf,
   listOrder,
@@ -47,7 +53,6 @@ import {
 import { sumBytes } from "./utils";
 
 const found = (path: string, kind: string, bytes: number): FoundProject => ({
-  name: path,
   path,
   kind: toKindId(kind),
   bytes,
@@ -55,16 +60,16 @@ const found = (path: string, kind: string, bytes: number): FoundProject => ({
   outputs: [`${path}/target`],
 });
 
-const row = (path: string, folder: string, kind: string, bytes: number): Project => ({
+const project = (path: string, folder: string, kind: string, bytes: number): Project => ({
   ...found(path, kind, bytes),
   folder,
 });
 
-const appRust = row("~/a/app", "~/a", "rust", 10);
-const appNode = row("~/a/app", "~/a", "node", 30);
-const lib = row("~/a/lib", "~/a", "rust", 20);
-const site = row("~/b/site", "~/b", "node", 40);
-const rows = [appRust, appNode, lib, site];
+const appRust = project("~/a/app", "~/a", "rust", 10);
+const appNode = project("~/a/app", "~/a", "node", 30);
+const lib = project("~/a/lib", "~/a", "rust", 20);
+const site = project("~/b/site", "~/b", "node", 40);
+const results = [appRust, appNode, lib, site];
 
 const folder = (path: string, selected: boolean): ScanFolder => ({ path, selected });
 const rust = toKindId("rust");
@@ -79,10 +84,12 @@ const selection = new Set([projectKey(appRust), projectKey(site)]);
 
 const strip = ({ folder: _, ...p }: Project): FoundProject => p;
 const foundOf = (list: Project[]) => withProjects(new Map(), list.map(strip));
+const keys = (list: Row[]) => list.map((r) => r.key);
+const split = splitRows(results, kinds);
 
 test("scanResults keeps scanned folders and selected kinds only", () => {
-  expect(scanResults(foundOf(rows), ["~/a"], only("rust", "node"))).toEqual([appRust, appNode, lib]);
-  expect(scanResults(foundOf(rows), ["~/a"], only("node"))).toEqual([appNode]);
+  expect(scanResults(foundOf(results), ["~/a"], only("rust", "node"))).toEqual([appRust, appNode, lib]);
+  expect(scanResults(foundOf(results), ["~/a"], only("node"))).toEqual([appNode]);
 });
 
 test("scanResults counts a project in the deepest folder", () => {
@@ -113,7 +120,7 @@ test("withWalk sets the scan of a folder and the listed ones inside it", () => {
 test("withProjects keeps each project of a kind once; withoutInside drops a folder's", () => {
   const twice = withProjects(foundOf([appRust]), [{ ...strip(appRust), bytes: 99 }]);
   expect([...twice.values()].map((p) => p.bytes)).toEqual([99]);
-  expect([...withoutInside(foundOf(rows), "~/a").values()]).toEqual([strip(site)]);
+  expect([...withoutInside(foundOf(results), "~/a").values()]).toEqual([strip(site)]);
 });
 
 test("listOrder sorts each level by name, ~ first, nested right below the parent, missing last", () => {
@@ -149,50 +156,86 @@ test("foundFirst lists missing folders last, each group in the saved order", () 
 });
 
 test("listRows filters by kind and sorts largest first", () => {
-  expect(listRows(rows, none)).toEqual([site, appNode, lib, appRust]);
-  expect(listRows(rows, only("rust"))).toEqual([lib, appRust]);
-  expect(listRows(rows, only("rust", "node"))).toEqual([site, appNode, lib, appRust]);
-  expect(rows).toEqual([appRust, appNode, lib, site]);
+  const order = (...list: Project[]) => list.map(projectKey);
+  expect(keys(listRows(split, none, kinds))).toEqual(order(site, appNode, lib, appRust));
+  expect(keys(listRows(split, only("rust"), kinds))).toEqual(order(lib, appRust));
+  expect(keys(listRows(split, only("rust", "node"), kinds))).toEqual(order(site, appNode, lib, appRust));
+  expect(results).toEqual([appRust, appNode, lib, site]);
 });
 
-test("countProjects counts folders, not rows", () => {
-  expect(countProjects(rows)).toBe(3);
+test("outermost gives each path the outermost path that holds it", () => {
+  const roots = outermost(["~/w/crates/m", "~/w-x", "~/w", "~/v"]);
+  expect([...roots]).toEqual([
+    ["~/v", "~/v"],
+    ["~/w", "~/w"],
+    ["~/w/crates/m", "~/w"],
+    ["~/w-x", "~/w-x"],
+  ]);
+});
+
+test("splitRows names a project inside another by its path from the outermost one", () => {
+  const member = project("~/a/app/crates/m", "~/a", "rust", 5);
+  const list = splitRows([appRust, member], kinds);
+  expect(list.map((r) => [r.name, r.path])).toEqual([
+    ["app", "~/a/app"],
+    ["app/crates/m", "~/a/app/crates/m"],
+  ]);
+});
+
+test("toRow sorts the kind names and keeps the newest build", () => {
+  const built = { ...appRust, lastBuild: 5 };
+  const r = toRow("k", "app", "~/a/app", [built, appNode], kinds);
+  expect([r.kinds, r.bytes, r.lastBuild]).toEqual([["Node", "Rust"], 40, 5]);
+  expect(toRow("k", "app", "~/a/app", [appNode], kinds).lastBuild).toBeNull();
+});
+
+test("narrowed keeps a row as it is, narrows it, or drops it", () => {
+  const r = toRow("k", "app", "~/a/app", [appRust, appNode], kinds);
+  expect(narrowed(r, () => true, kinds)).toEqual([r]);
+  expect(narrowed(r, (p) => p.kind === node, kinds).map((x) => [x.key, x.kinds, x.bytes])).toEqual([
+    ["k", ["Node"], 30],
+  ]);
+  expect(narrowed(r, () => false, kinds)).toEqual([]);
+});
+
+test("countProjects counts folders, not entries", () => {
+  expect(countProjects(results)).toBe(3);
   expect(countProjects([])).toBe(0);
 });
 
-test("kindTotals sums bytes, rows and selected bytes per kind", () => {
-  const totals = kindTotals(rows, kinds, none, selection);
+test("kindTotals sums bytes, projects and selected bytes per kind", () => {
+  const totals = kindTotals(results, split, kinds, none, selection);
   expect(totals.map((t) => [t.kind.id, t.bytes, t.count, t.selected])).toEqual([
     ["rust", 30, 2, 10],
     ["node", 70, 2, 40],
   ]);
 });
 
-test("kindTotals does not count selected rows that the filter hides", () => {
-  const totals = kindTotals(rows, kinds, only("rust"), selection);
+test("kindTotals does not count selected projects that the filter hides", () => {
+  const totals = kindTotals(results, split, kinds, only("rust"), selection);
   expect(totals.map((t) => t.selected)).toEqual([10, 0]);
   expect(totals.map((t) => t.bytes)).toEqual([30, 70]);
 });
 
 test("grandTotal counts projects once and sums the kinds", () => {
-  const total = grandTotal(rows, kindTotals(rows, kinds, none, selection));
+  const total = grandTotal(split, kindTotals(results, split, kinds, none, selection));
   expect(total).toEqual({ bytes: 100, count: 3, selected: 50 });
 });
 
 test("barParts has one part per kind, also for an empty one", () => {
-  expect(barParts(rows, "~/a", kinds, selection)).toEqual([
+  expect(barParts(results, "~/a", kinds, selection)).toEqual([
     { bytes: 30, selected: 10 },
     { bytes: 30, selected: 0 },
   ]);
-  expect(barParts(rows, "~/b", kinds, selection)).toEqual([
+  expect(barParts(results, "~/b", kinds, selection)).toEqual([
     { bytes: 0, selected: 0 },
     { bytes: 40, selected: 40 },
   ]);
 });
 
-test("rowsOfKinds gives the rows for the folder bar scale", () => {
-  expect(sumBytes(rowsOfKinds(rows, kinds))).toBe(100);
-  expect(sumBytes(rowsOfKinds(rows, kinds.slice(0, 1)))).toBe(30);
+test("projectsOfKinds gives the projects for the folder bar scale", () => {
+  expect(sumBytes(projectsOfKinds(results, kinds))).toBe(100);
+  expect(sumBytes(projectsOfKinds(results, kinds.slice(0, 1)))).toBe(30);
 });
 
 test("shownKinds follows the filter", () => {
@@ -269,6 +312,9 @@ test("shareText names both sizes", () => {
   expect(shareText(27.3e9, 52.5e9, "total")).toBe("27.3 GB of 52.5 GB total");
 });
 
+/** The projects in the list. */
+const listed = (s: Store) => s.visible().flatMap((r) => r.projects);
+
 /** The defaults, with `folders`. */
 const settingsWith = (...folders: ScanFolder[]) => ({ ...DEFAULT_SETTINGS, folders });
 
@@ -344,7 +390,7 @@ test("addFolder of a nested folder shows its projects at once, with the parent's
   await s.scan();
   await s.addFolder();
   expect(s.scanOf("~/code").state).toBe("done");
-  expect(s.visible()).toEqual([{ ...app, folder: "~/code" }]);
+  expect(listed(s)).toEqual([{ ...app, folder: "~/code" }]);
 });
 
 test("addFolder does nothing when cancelled", async () => {
@@ -362,10 +408,10 @@ test("removeFolder drops the folder's scan, undoRemove puts both back where they
   s.removeFolder("~/a");
   expect(s.folders().map((f) => f.path)).toEqual(["/mnt", "~/b"]);
   expect(s.scanOf("~/a")).toEqual({ state: "idle" });
-  expect(s.visible()).toEqual([]);
+  expect(listed(s)).toEqual([]);
   s.undoRemove();
   expect(s.folders()).toEqual(saved.folders);
-  expect(s.visible()).toEqual([{ ...app, folder: "~/a" }]);
+  expect(listed(s)).toEqual([{ ...app, folder: "~/a" }]);
   expect(s.note()).toBeNull();
 });
 
@@ -428,7 +474,7 @@ test("scan runs the selected folders in order", async () => {
   expect(disk.scanned).toEqual(["/mnt", "~/code"]);
   expect(s.scanOf("~/code")).toMatchObject({ state: "done", unreadable: ["~/code/x"] });
   expect(s.scanOf("~/b")).toEqual({ state: "idle" });
-  expect(s.visible()).toEqual([{ ...app, folder: "~/code" }]);
+  expect(listed(s)).toEqual([{ ...app, folder: "~/code" }]);
   expect(s.progress()).toBeNull();
   expect(s.lastScan()).not.toBeNull();
 });
@@ -443,7 +489,7 @@ test("cancel ends the scan: all folders back to not scanned, no projects", async
   await scanning;
   expect(disk.scanned).toEqual(["/mnt"]);
   for (const path of ["/mnt", "~/a", "~/b"]) expect(s.scanOf(path)).toEqual({ state: "idle" });
-  expect(s.visible()).toEqual([]);
+  expect(listed(s)).toEqual([]);
   expect(s.progress()).toBeNull();
 });
 
@@ -466,7 +512,7 @@ test("scan of one folder keeps the other results", async () => {
   await scanning;
   expect(disk.scanned.at(-1)).toBe("/mnt");
   expect(s.scanOf("~/a")).toBe(before);
-  expect(s.visible()).toEqual([{ ...app, folder: "~/a" }]);
+  expect(listed(s)).toEqual([{ ...app, folder: "~/a" }]);
   expect(s.scope()).toBeNull();
   await s.scan("~/b");
   expect(disk.scanned).toHaveLength(3);
@@ -483,9 +529,9 @@ test("a scan walks only the top folders; a nested one shows once and moves to it
   expect(disk.scanned).toEqual(["~"]);
   expect(s.scanOf("~/code").state).toBe("done");
   await s.scan("~/code");
-  expect(s.visible()).toEqual([{ ...app, folder: "~/code" }]);
+  expect(listed(s)).toEqual([{ ...app, folder: "~/code" }]);
   s.setFolderSelected("~/code", false);
-  expect(s.visible()).toEqual([{ ...app, folder: "~" }]);
+  expect(listed(s)).toEqual([{ ...app, folder: "~" }]);
 });
 
 test("cancel of one folder's scan sets only that folder back to not scanned", async () => {
@@ -508,7 +554,7 @@ test("resultsByKey fails a project with no result; withRemoved sets removed proj
   expect(after.get(projectKey(b))?.bytes).toBe(20);
 });
 
-test("a clean asks first, keeps the rows, and counts the failed ones", async () => {
+test("a clean asks first, keeps the results, and counts the failed ones", async () => {
   const a = found("~/code/a", "rust", 10);
   const b = found("~/code/b", "rust", 20);
   const disk = fakeDisk({
@@ -520,7 +566,7 @@ test("a clean asks first, keeps the rows, and counts the failed ones", async () 
   await s.scan();
   for (const p of s.visible()) s.setSelected(p, true);
   s.askClean();
-  expect(s.clean()).toMatchObject({ state: "confirming", projects: [{ path: "~/code/b" }, { path: "~/code/a" }] });
+  expect(s.clean()).toMatchObject({ state: "confirming", rows: [{ path: "~/code/b" }, { path: "~/code/a" }] });
   s.cancelClean();
   expect(s.clean().state).toBe("idle");
   s.askClean();
@@ -528,13 +574,14 @@ test("a clean asks first, keeps the rows, and counts the failed ones", async () 
   const [first, second] = s.visible();
   if (!first || !second) throw new Error("two rows");
   expect([first.path, first.bytes, second.path, second.bytes]).toEqual(["~/code/a", 10, "~/code/b", 0]);
-  expect(s.cleanedOf(first)).toEqual({ state: "failed", reason: "target: a link" });
+  expect(s.failuresOf(first)).toEqual(["target: a link"]);
+  expect([s.isClean(first), s.isClean(second)]).toEqual([false, true]);
   expect([...s.selection()]).toEqual([projectKey(a)]);
   expect(s.note()).toMatchObject({ of: "failed", failed: 1, total: 2 });
   s.setSelected(second, true);
   expect(s.selection().size).toBe(1);
   await s.scan();
-  expect(s.cleanedOf(first)).toBeUndefined();
+  expect(s.failuresOf(first)).toEqual([]);
 });
 
 test("setAllSelected selects the rows in the list; allSelected follows the rows", async () => {
@@ -557,4 +604,23 @@ test("setAllSelected selects the rows in the list; allSelected follows the rows"
   s.pressKind(rust, false);
   s.setAllSelected(true);
   expect([...s.selection()]).toEqual([projectKey(a)]);
+});
+
+test("a project without outputs is listed and counted, but not selectable", async () => {
+  const a = found("~/code/a", "rust", 10);
+  const clean = { ...found("~/code/b", "node", 0), outputs: [] };
+  const s = createStore(
+    settingsWith(folder("~/code", true)),
+    fakeDisk({ scans: { "~/code": { projects: [a, clean], unreadable: [] } } }),
+  );
+  await s.loadKinds();
+  await s.scan();
+  expect(s.all().count).toBe(2);
+  expect(s.selectable().map((r) => r.path)).toEqual(["~/code/a"]);
+  s.setAllSelected(true);
+  expect(s.allSelected()).toBe(true);
+  expect([...s.selection()]).toEqual([projectKey(a)]);
+  const row = s.visible().find((r) => r.path === "~/code/b");
+  if (!row) throw new Error("a row");
+  expect(s.isClean(row)).toBe(true);
 });

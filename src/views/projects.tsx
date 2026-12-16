@@ -8,7 +8,7 @@ export const projectsTitle = (selected: number, shown: number) =>
   selected > 0 ? `${selected} of ${projectCount(shown)}` : projectCount(shown);
 
 /**
- * One row per project and kind. The table shows and scrolls; we sort, and the selection is ours
+ * One row per project. The table shows and scrolls; we sort, and the selection is ours
  * (a set of projects), so the table's own selection is off. A press on a row (de)selects it.
  * With a selection, the title row has Clean: it asks first.
  */

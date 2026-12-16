@@ -16,21 +16,35 @@ export type ScanFolder = {
   selected: boolean;
 };
 
+/** A folder with a marker of one kind. */
 export type Project = {
-  name: string;
   path: string;
   /** The deepest selected scan folder that holds it. */
   folder: string;
   kind: KindId;
   bytes: number;
-  /** Newest change inside the outputs (ms since 1970); `null` if unknown. */
+  /** Newest change inside the outputs (ms since 1970); `null` if unknown or none. */
   lastBuild: number | null;
-  /** The output folders: a clean moves these to the trash. */
+  /** The output folders: a clean moves these to the trash. Empty: the project is clean. */
   outputs: string[];
 };
 
 /** A project as the scan finds it. `scanResults` gives it its `folder`. */
 export type FoundProject = Omit<Project, "folder">;
+
+/** A row of the project list: its projects, and their sums. */
+export type Row = {
+  key: string;
+  /** The folder name; a project inside another shows its path from the outermost one (`w/crates/m`). */
+  name: string;
+  path: string;
+  /** The kind names, A to Z. */
+  kinds: string[];
+  bytes: number;
+  /** The newest of its projects; `null` if none has one. */
+  lastBuild: number | null;
+  projects: Project[];
+};
 
 /** How far the scan of one folder is: the folders with a marker found so far, and how many of them are sized (`null` while finding). */
 export type ScanProgress = { marked: number; sized: number | null };
