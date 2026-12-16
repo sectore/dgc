@@ -29,9 +29,15 @@ test("a missing date counts as the oldest", () => {
   expect(names(sortRows(list, { key: "lastBuild", direction: "ascending" }))).toBe("acb");
 });
 
-test("sorts by kind: fewer kinds first, then by their names", () => {
-  const kinds = [p("a", 0, null, ["Rust"]), p("b", 0, null, ["Node", "Rust"]), p("c", 0, null, ["Node"])];
-  expect(names(sortRows(kinds, { key: "kind", direction: "ascending" }))).toBe("cab");
+test("sorts by the number of kinds; names A to Z in both directions", () => {
+  const kinds = [
+    p("a", 0, null, ["Rust"]),
+    p("b", 0, null, ["Python", "Rust"]),
+    p("c", 0, null, ["Node"]),
+    p("d", 0, null, ["Node", "Rust"]),
+  ];
+  expect(names(sortRows(kinds, { key: "kind", direction: "ascending" }))).toBe("cadb");
+  expect(names(sortRows(kinds, { key: "kind", direction: "descending" }))).toBe("dbca");
 });
 
 test("emptyText says scanning, no folders, not scanned yet, or none found", () => {

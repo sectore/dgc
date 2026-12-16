@@ -23,8 +23,8 @@ const ROW_HEIGHT = 48;
 const COLUMNS: DataTableColumn[] = [
   { key: "select", title: "", width: 40, fixed: "left", selectable: false, movable: false },
   { key: "name", title: "Project", width: 280, grow: 1, minWidth: 140 },
-  // Fits its widest name once, within 90 to 140, so a long kind never takes Project's space.
-  { key: "kind", title: "Kind", width: 90, minWidth: 90, maxWidth: 140, autoFit: true, fitPadding: 16 },
+  // Fixed, for two kinds ("Python, Rust"). Not `autoFit`: it fits once, to the first rows of a scan.
+  { key: "kind", title: "Kind", width: 150 },
   { key: "lastBuild", title: "Last build", width: 110 },
   { key: "bytes", title: "Cleanable", width: 110 },
 ];
@@ -41,10 +41,10 @@ const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 const kindText = (r: Row) => r.kinds.join(", ");
 
-/** Compares two rows by one key. Kinds: fewer first, then by their names. A missing date (`null`) counts as the oldest. */
+/** Compares two rows by one key. Kinds: by how many (names break ties, see `sortRows`). A missing date (`null`) counts as the oldest. */
 function compare(a: Row, b: Row, key: SortKey): number {
   if (key === "name") return byText(a.name, b.name);
-  if (key === "kind") return a.kinds.length - b.kinds.length || byText(kindText(a), kindText(b));
+  if (key === "kind") return a.kinds.length - b.kinds.length;
   return (a[key] ?? 0) - (b[key] ?? 0);
 }
 
@@ -57,10 +57,14 @@ export function emptyText(scanning: boolean, folders: number, lastScan: number |
   return lastScan === null ? "Not scanned yet" : "No projects found";
 }
 
-/** A sorted copy. The sort is stable: ties keep their order, so rows do not jump. */
+/**
+ * A sorted copy. The sort is stable: ties keep their order, so rows do not jump. Rows with as many kinds are by
+ * their names, A to Z in both directions: the direction is for the count, as for a price.
+ */
 export function sortRows(list: Row[], sort: Sort = DEFAULT_SORT): Row[] {
   const sign = sort.direction === "ascending" ? 1 : -1;
-  return [...list].sort((a, b) => sign * compare(a, b, sort.key));
+  const tie = (a: Row, b: Row) => (sort.key === "kind" ? byText(kindText(a), kindText(b)) : 0);
+  return [...list].sort((a, b) => sign * compare(a, b, sort.key) || tie(a, b));
 }
 
 /** What a press on a title asks for: ascending, descending, then unsorted again. */
