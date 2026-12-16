@@ -14,6 +14,7 @@ import {
 import { DEFAULT_SETTINGS } from "./settings";
 import {
   barParts,
+  compactRows,
   countProjects,
   createStore,
   type Disk,
@@ -86,6 +87,7 @@ const strip = ({ folder: _, ...p }: Project): FoundProject => p;
 const foundOf = (list: Project[]) => withProjects(new Map(), list.map(strip));
 const keys = (list: Row[]) => list.map((r) => r.key);
 const split = splitRows(results, kinds);
+const roots = outermost(results.map((p) => p.path));
 
 test("scanResults keeps scanned folders and selected kinds only", () => {
   expect(scanResults(foundOf(results), ["~/a"], only("rust", "node"))).toEqual([appRust, appNode, lib]);
@@ -164,8 +166,8 @@ test("listRows filters by kind and sorts largest first", () => {
 });
 
 test("outermost gives each path the outermost path that holds it", () => {
-  const roots = outermost(["~/w/crates/m", "~/w-x", "~/w", "~/v"]);
-  expect([...roots]).toEqual([
+  const map = outermost(["~/w/crates/m", "~/w-x", "~/w", "~/v"]);
+  expect([...map]).toEqual([
     ["~/v", "~/v"],
     ["~/w", "~/w"],
     ["~/w/crates/m", "~/w"],
@@ -180,6 +182,26 @@ test("splitRows names a project inside another by its path from the outermost on
     ["app", "~/a/app"],
     ["app/crates/m", "~/a/app/crates/m"],
   ]);
+});
+
+test("compactRows joins the projects inside the outermost one, of any kind", () => {
+  const member = project("~/a/app/crates/m", "~/a", "rust", 5);
+  const list = compactRows([appRust, appNode, member, lib], kinds);
+  expect(list.map((r) => [r.key, r.name, r.kinds, r.bytes])).toEqual([
+    ["~/a/app", "app", ["Node", "Rust"], 45],
+    ["~/a/lib", "lib", ["Rust"], 20],
+  ]);
+});
+
+test("a compact row with a kind filter shows only the filtered kinds", () => {
+  const compact = compactRows(results, kinds);
+  expect(listRows(compact, only("node"), kinds).map((r) => [r.key, r.bytes])).toEqual([
+    ["~/b/site", 40],
+    ["~/a/app", 30],
+  ]);
+  const totals = kindTotals(results, roots, kinds, none, selection);
+  expect(totals.map((t) => t.count)).toEqual([2, 2]);
+  expect(grandTotal(results, roots, totals).count).toBe(3);
 });
 
 test("toRow sorts the kind names and keeps the newest build", () => {
@@ -198,13 +220,16 @@ test("narrowed keeps a row as it is, narrows it, or drops it", () => {
   expect(narrowed(r, () => false, kinds)).toEqual([]);
 });
 
-test("countProjects counts folders, not entries", () => {
-  expect(countProjects(results)).toBe(3);
-  expect(countProjects([])).toBe(0);
+test("countProjects counts each outermost folder once", () => {
+  const member = project("~/a/app/crates/m", "~/a", "rust", 5);
+  const list = [...results, member];
+  expect(countProjects(list, outermost(list.map((p) => p.path)))).toBe(3);
+  expect(countProjects([member], new Map())).toBe(1);
+  expect(countProjects([], new Map())).toBe(0);
 });
 
 test("kindTotals sums bytes, projects and selected bytes per kind", () => {
-  const totals = kindTotals(results, split, kinds, none, selection);
+  const totals = kindTotals(results, roots, kinds, none, selection);
   expect(totals.map((t) => [t.kind.id, t.bytes, t.count, t.selected])).toEqual([
     ["rust", 30, 2, 10],
     ["node", 70, 2, 40],
@@ -212,13 +237,13 @@ test("kindTotals sums bytes, projects and selected bytes per kind", () => {
 });
 
 test("kindTotals does not count selected projects that the filter hides", () => {
-  const totals = kindTotals(results, split, kinds, only("rust"), selection);
+  const totals = kindTotals(results, roots, kinds, only("rust"), selection);
   expect(totals.map((t) => t.selected)).toEqual([10, 0]);
   expect(totals.map((t) => t.bytes)).toEqual([30, 70]);
 });
 
 test("grandTotal counts projects once and sums the kinds", () => {
-  const total = grandTotal(split, kindTotals(results, split, kinds, none, selection));
+  const total = grandTotal(results, roots, kindTotals(results, roots, kinds, none, selection));
   expect(total).toEqual({ bytes: 100, count: 3, selected: 50 });
 });
 

@@ -13,6 +13,7 @@ import {
   type KindStates,
   type KindTotal,
   type KindsConfig,
+  type ListView,
   type Project,
   projectKey,
   type Row,
@@ -91,8 +92,9 @@ export function kindStates(kinds: Kind[], selected: ReadonlySet<KindId>, saved: 
   return states;
 }
 
-/** A project is a folder: its entries of several kinds count once. */
-export const countProjects = (list: { path: string }[]) => new Set(list.map((p) => p.path)).size;
+/** The projects that `list` is part of: each outermost folder (`roots`, see `outermost`) counts once, in both views. */
+export const countProjects = (list: Project[], roots: ReadonlyMap<string, string>) =>
+  new Set(list.map((p) => roots.get(p.path) ?? p.path)).size;
 
 export const selectedOf = (list: Project[], selection: ReadonlySet<string>) =>
   list.filter((p) => selection.has(projectKey(p)));
@@ -249,6 +251,19 @@ export function splitRows(results: Project[], kinds: Kind[]): Row[] {
   });
 }
 
+/** One row per outermost project: the projects inside it join it, of any kind. */
+export function compactRows(results: Project[], kinds: Kind[]): Row[] {
+  const roots = outermost(results.map((p) => p.path));
+  const groups = new Map<string, Project[]>();
+  for (const p of results) {
+    const root = roots.get(p.path) ?? p.path;
+    const group = groups.get(root);
+    if (group) group.push(p);
+    else groups.set(root, [p]);
+  }
+  return [...groups].map(([root, projects]) => toRow(root, lastPart(root), root, projects, kinds));
+}
+
 /** `row` with only the projects that `keep`; none: no row. */
 export function narrowed(row: Row, keep: (p: Project) => boolean, kinds: Kind[]): Row[] {
   const projects = row.projects.filter(keep);
@@ -265,10 +280,10 @@ export function listRows(rows: Row[], filter: KindFilter, kinds: Kind[]): Row[] 
 export const cleanableOf = (row: Row, cleaned: ReadonlyMap<string, CleanResult>) =>
   row.projects.filter((p) => p.outputs.length > 0 && cleaned.get(projectKey(p))?.state !== "removed");
 
-/** One total per kind, in the order of `kinds`. `count`: the rows with a project of the kind. */
+/** One total per kind, in the order of `kinds`. `count`: the projects with a part of the kind. */
 export function kindTotals(
   results: Project[],
-  rows: Row[],
+  roots: ReadonlyMap<string, string>,
   kinds: Kind[],
   filter: KindFilter,
   selection: ReadonlySet<string>,
@@ -283,16 +298,16 @@ export function kindTotals(
       kind,
       bytes: sumBytes(results.filter(of)),
       selected: sumBytes(selected.filter(of)),
-      count: countProjects(rows.filter((r) => r.projects.some(of))),
+      count: countProjects(results.filter(of), roots),
     };
   });
 }
 
 /** The Total row. `count` is of projects: it can be less than the sum of the kind counts. */
-export function grandTotal(rows: Row[], totals: KindTotal[]) {
+export function grandTotal(results: Project[], roots: ReadonlyMap<string, string>, totals: KindTotal[]) {
   return {
     bytes: totals.reduce((n, t) => n + t.bytes, 0),
-    count: countProjects(rows),
+    count: countProjects(results, roots),
     selected: totals.reduce((n, t) => n + t.selected, 0),
   };
 }
@@ -381,6 +396,7 @@ export function createStore(saved: Settings, disk: Disk) {
   const kindsHeight = signal(saved.kindsHeight);
   const totalsHeight = signal(saved.totalsHeight);
   const scanAtStart = signal(saved.scanAtStart);
+  const view = signal(saved.view);
   /** The scan of each folder, by path. A folder not in it is `idle`. */
   const scans = signal<ReadonlyMap<string, FolderScan>>(new Map());
   /** The projects of all scans, each once. Folders show the ones they hold. */
@@ -410,15 +426,18 @@ export function createStore(saved: Settings, disk: Disk) {
 
   const lastScan = computed(() => lastScanTime(scans()));
 
+  /** The outermost folder of each project's path. */
+  const roots = computed(() => outermost(results().map((p) => p.path)));
+
   /** All rows, with no kind filter. */
-  const rows = computed(() => splitRows(results(), kindList()));
+  const rows = computed(() => (view() === "split" ? splitRows : compactRows)(results(), kindList()));
 
   /** The project list. */
   const visible = computed(() => listRows(rows(), filter(), kindList()));
 
-  const totals = computed(() => kindTotals(results(), rows(), activeKinds(), filter(), selection()));
+  const totals = computed(() => kindTotals(results(), roots(), activeKinds(), filter(), selection()));
 
-  const all = computed(() => grandTotal(rows(), totals()));
+  const all = computed(() => grandTotal(results(), roots(), totals()));
 
   const cleanable = (r: Row) => cleanableOf(r, cleaned());
 
@@ -434,10 +453,12 @@ export function createStore(saved: Settings, disk: Disk) {
   /** Whether there is a selectable row and all are selected. */
   const allSelected = computed(() => selectable().length > 0 && selectable().every(isSelected));
 
-  /** Projects in the list, and those with a selected project. */
+  const shown = computed(() => visible().flatMap((r) => r.projects));
+
+  /** Projects in the list, and those with a selected part. */
   const listed = computed(() => ({
-    count: countProjects(visible()),
-    selected: countProjects(visible().filter((r) => r.projects.some((p) => selection().has(projectKey(p))))),
+    count: countProjects(shown(), roots()),
+    selected: countProjects(selectedOf(shown(), selection()), roots()),
   }));
 
   /** The kinds folder bars show: the filtered ones, else all selected kinds. */
@@ -598,6 +619,7 @@ export function createStore(saved: Settings, disk: Disk) {
     kindsHeight,
     totalsHeight,
     scanAtStart,
+    view,
 
     setAppearance(a: Appearance) {
       appearance.set(a);
@@ -614,6 +636,9 @@ export function createStore(saved: Settings, disk: Disk) {
     setScanAtStart(on: boolean) {
       scanAtStart.set(on);
     },
+    setView(v: ListView) {
+      view.set(v);
+    },
     /** What to save on exit. */
     toSettings(): Settings {
       return untracked(() => ({
@@ -624,6 +649,7 @@ export function createStore(saved: Settings, disk: Disk) {
         kinds: kindStates(kindList(), kinds(), kindStateMap()),
         folders: folders(),
         scanAtStart: scanAtStart(),
+        view: view(),
       }));
     },
 
@@ -712,6 +738,8 @@ export function createStore(saved: Settings, disk: Disk) {
       selection.update((set) => list.reduce((next, p) => withMember(next, projectKey(p), on), set));
     },
     clean,
+    /** The projects that `list` is part of. */
+    countOf: (list: Project[]) => countProjects(list, roots()),
     /** Whether a row has nothing to clean: no outputs, or all moved to the trash. */
     isClean: (r: Row) => cleanable(r).length === 0,
     /** Why the last clean did not remove a row's projects, until the next scan. */

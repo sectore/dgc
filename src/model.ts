@@ -2,6 +2,9 @@
 
 export type Appearance = (typeof APPEARANCES)[number]["id"];
 
+/** How the list shows nested projects: `compact` joins them into the outermost one, `split` gives each its row. */
+export type ListView = (typeof LIST_VIEWS)[number];
+
 /** A kind's unique key, from `config.toml`. Made only by `toKindId`. */
 export type KindId = string & { readonly __brand: "KindId" };
 
@@ -99,6 +102,8 @@ export const APPEARANCES = [
   { id: "light", label: "Light" },
   { id: "dark", label: "Dark" },
 ] as const;
+
+export const LIST_VIEWS = ["compact", "split"] as const;
 
 /** A highlighted kind: its bar segment, and its row while the mouse is on the segment. */
 export const HIGHLIGHT = "bg-muted-foreground/35";

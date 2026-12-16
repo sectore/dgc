@@ -14,12 +14,22 @@ test("parseSettings reads what was saved", () => {
       { path: "/mnt/src", selected: false },
     ],
     scanAtStart: false,
+    view: "split",
   };
   expect(parseSettings(JSON.stringify(settings))).toEqual(settings);
 });
 
 test("parseSettings uses the defaults for missing and unknown values", () => {
-  for (const json of [null, "{}", '{"appearance":"blue"}', '{"appearance":1}', "null", "[]", "no JSON"]) {
+  for (const json of [
+    null,
+    "{}",
+    '{"appearance":"blue"}',
+    '{"view":"tree"}',
+    '{"appearance":1}',
+    "null",
+    "[]",
+    "no JSON",
+  ]) {
     expect(parseSettings(json)).toEqual(DEFAULT_SETTINGS);
   }
 });

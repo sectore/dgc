@@ -1,6 +1,6 @@
 import { Scroll, Text, View } from "nsh";
 import { formatBytes, projectCount, sumBytes } from "../utils";
-import { countProjects, type Store } from "../store";
+import type { Store } from "../store";
 import { Button, Modal } from "../components";
 
 /** An output as the confirmation lists it: its path in the project (`target`, `crates/m/target`). */
@@ -21,7 +21,7 @@ export function CleanDialog(props: { store: Store }) {
   return (
     <Modal
       open={s.clean().state === "confirming"}
-      title={`Clean ${projectCount(countProjects(rows()))}`}
+      title={`Clean ${projectCount(s.countOf(rows().flatMap((r) => r.projects)))}`}
       onClose={s.cancelClean}
       actions={
         <View class="flex-row gap-2">

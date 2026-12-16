@@ -1,5 +1,5 @@
 import { Storage } from "nsh";
-import { APPEARANCES, type Appearance, type KindStates, type ScanFolder } from "./model";
+import { APPEARANCES, type Appearance, type KindStates, LIST_VIEWS, type ListView, type ScanFolder } from "./model";
 
 /** What the app keeps between runs. */
 export type Settings = {
@@ -13,6 +13,7 @@ export type Settings = {
   kinds: KindStates;
   folders: ScanFolder[];
   scanAtStart: boolean;
+  view: ListView;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -23,6 +24,7 @@ export const DEFAULT_SETTINGS: Settings = {
   kinds: {},
   folders: [],
   scanAtStart: true,
+  view: "compact",
 };
 
 const KEY = "settings";
@@ -55,6 +57,7 @@ export function parseSettings(json: string | null): Settings {
     kinds: parseKinds(saved.kinds),
     folders: parseFolders(saved.folders),
     scanAtStart: typeof saved.scanAtStart === "boolean" ? saved.scanAtStart : DEFAULT_SETTINGS.scanAtStart,
+    view: LIST_VIEWS.find((v) => v === saved.view) ?? DEFAULT_SETTINGS.view,
   };
 }
 
