@@ -26,6 +26,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # After a lockfile change, the post step of rust-cache runs
+      # `cargo metadata`. It downloads the crates of all platforms, also the
+      # large `windows` crate, and fills the runner disk. Delete the tools that
+      # GitHub preinstalls and we do not need (Android, .NET, Haskell) to make
+      # room.
+      - name: Free disk space
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+
       # The flake takes GTK, WebKitGTK and the C compiler from the system
       # (see flake.nix); clang/libclang build QuickJS's bindings.
       - name: Install GTK 4, WebKitGTK and clang
