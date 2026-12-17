@@ -93,11 +93,15 @@ export function FolderList(props: { store: Store }) {
     const scope = s.scope();
     return scope?.of === "folder" && scope.path === path;
   };
+  // A press on a row toggles its checkbox, unless the checkbox is off: a missing folder, or a scan runs.
+  const toggle = (path: string, selected: boolean) => {
+    if (!s.missing().has(path) && s.progress() === null) s.setFolderSelected(path, !selected);
+  };
   return (
     <View>
       <Each of={s.listedFolders()} key="index">
         {(folder, index) => (
-          <ListRow first={index() === 0}>
+          <ListRow first={index() === 0} onPress={() => toggle(folder().path, folder().selected)}>
             <View class="min-w-0 flex-1 gap-1">
               <View class="w-full flex-row items-center">
                 <View class="min-w-0 shrink">
@@ -116,7 +120,7 @@ export function FolderList(props: { store: Store }) {
                   />
                   <If when={!s.missing().has(folder().path)}>
                     <OpenButton
-                      label="Open in file manager"
+                      label="Open"
                       onPress={() => s.openFolder(folder().path)}
                       iconClass="tint-muted-foreground transition-colors group-hover:tint-foreground"
                     />
@@ -126,10 +130,11 @@ export function FolderList(props: { store: Store }) {
                 <If when={!s.missing().has(folder().path)}>
                   <ScanButton
                     action={`Scan ${folder().path}`}
-                    tooltip="Scan folder"
+                    tooltip="Scan"
                     running={scanning(folder().path)}
                     disabled={s.scope() !== null || !folder().selected}
-                    class="-my-1.5"
+                    flat
+                    class="-my-1.5 mr-1"
                     onPress={() => void s.scan(folder().path)}
                   />
                 </If>
@@ -141,7 +146,8 @@ export function FolderList(props: { store: Store }) {
                       label={`Remove ${folder().path} from list`}
                       tooltip="Remove from list"
                       disabled={s.progress() !== null}
-                      class="-my-1.5 -mr-2"
+                      flat
+                      class="-my-1.5 -mr-1"
                       onPress={() => s.removeFolder(folder().path)}
                     />
                   }

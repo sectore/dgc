@@ -1,18 +1,24 @@
 import { View } from "nsh";
 import { Toggle } from "nsh/base";
+import { SOFT } from "./look";
 import { Icon, type IconName } from "./icon";
 import { hint } from "./tooltip";
 
-export { ToggleGroup } from "nsh/base";
+// A flat segment with the soft gradient. A `ButtonBar` draws the shadow and the corners.
+const TOGGLE =
+  `${SOFT} group items-center justify-center bg-background transition-all duration-150 ease-out ` +
+  "hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-accent " +
+  "aria-pressed:shadow-[inset_0_1px_5px_rgba(0,0,0,0.2)] dark:aria-pressed:shadow-[inset_0_1px_5px_rgba(0,0,0,0.4)]";
 
 /**
- * An icon toggle in the look of an icon button: pressed, it has the accent background. `label` names it for
- * screen readers and is its tooltip. Put several in a `ToggleGroup`: one Tab stop, arrow keys between them.
+ * An icon toggle for a `ButtonBar` (also a bar of one): pressed, it has the accent background and an inset
+ * shadow. `wide` adds room left and right of the icon (for a bar of several). `label` names it for screen readers and is its tooltip.
  */
 export function IconToggle(props: {
   icon: IconName;
   label: string;
   pressed: boolean;
+  wide?: boolean;
   onChange: (pressed: boolean) => void;
 }) {
   return (
@@ -21,7 +27,7 @@ export function IconToggle(props: {
         pressed={props.pressed}
         accessibilityLabel={props.label}
         onChange={({ pressed }) => props.onChange(pressed)}
-        class="group size-7 items-center justify-center rounded-md transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-accent"
+        class={`${props.wide ? "h-6 w-8" : "size-6"} ${TOGGLE}`}
       >
         <Icon name={props.icon} tintClass="tint-muted-foreground group-aria-pressed:tint-foreground" />
       </Toggle>

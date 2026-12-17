@@ -7,9 +7,16 @@ const ROW = "min-h-9 flex-row items-center gap-3 px-2 py-1.5";
 /** The layout of a list row, with a hairline above it unless it is the first. */
 export const rowClass = (first?: boolean) => `${ROW} ${first ? "" : "border-t border-border"}`;
 
-/** A row of a list, with a hairline above it unless it is the first. `class` is for layout only. */
-export function ListRow(props: { first?: boolean; class?: string; children?: JSX.Element }) {
-  return <View class={`${rowClass(props.first)} ${props.class ?? ""}`}>{props.children}</View>;
+/**
+ * A row of a list, with a hairline above it unless it is the first. `class` is for layout only. With `onPress`, a
+ * press on the row does that (e.g. toggles its checkbox); the controls in it keep their own press.
+ */
+export function ListRow(props: { first?: boolean; class?: string; onPress?: () => void; children?: JSX.Element }) {
+  return (
+    <View onPress={props.onPress} class={`${rowClass(props.first)} ${props.class ?? ""}`}>
+      {props.children}
+    </View>
+  );
 }
 
 /**

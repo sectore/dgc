@@ -41,13 +41,16 @@ export function TitleBar(props: { store: Store; menu: boolean }) {
           <ScanButton
             label="Scan"
             action="Scan"
+            variant="ghost"
+            flat
+            edge
             running={s.scope()?.of === "all"}
             disabled={s.scope() !== null || s.toScan().length === 0}
             onPress={() => void s.scan()}
           />
           <If when={props.menu}>
             <View ref={anchor}>
-              <IconButton icon="list" label="Main Menu" open={open()} onPress={showMenu} />
+              <IconButton icon="list" label="Main Menu" flat open={open()} onPress={showMenu} />
             </View>
           </If>
         </View>

@@ -1,12 +1,13 @@
 import { cleanup, Clipboard, signal } from "nsh";
 import { Button as BaseButton } from "nsh/base";
+import { HOVER_RAISED } from "./look";
 import { Icon } from "./icon";
 import { hint } from "./tooltip";
 
 /** The look of a small icon button that turns its icon `foreground` on hover (with `group-hover:` in `iconClass`). */
 export const ICON_BUTTON =
-  "group size-7 items-center justify-center rounded-md transition-colors hover:bg-accent active:bg-accent/70 " +
-  "focus-visible:ring-2 focus-visible:ring-ring";
+  "group size-6 items-center justify-center rounded-md transition-all duration-150 ease-out " +
+  `hover:bg-accent active:bg-accent focus-visible:ring-2 focus-visible:ring-ring ${HOVER_RAISED}`;
 
 /** How long the check shows after a copy (ms). */
 const COPIED_FOR = 2000;

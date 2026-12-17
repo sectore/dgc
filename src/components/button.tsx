@@ -1,6 +1,7 @@
 import { Text, View } from "nsh";
 import { Button as BaseButton } from "nsh/base";
 import { Icon, type IconName, type Tint } from "./icon";
+import { EDGE, fade, HOVER_RAISED, SHADOW, SOFT } from "./look";
 import { hint } from "./tooltip";
 
 export type ButtonVariant = "primary" | "secondary" | "destructive" | "outline" | "ghost";
@@ -9,12 +10,14 @@ export type ButtonSize = "default" | "sm" | "icon";
 /**
  * A button with a label, an icon or both. An icon-only button is `size="icon"` and needs
  * `accessibilityLabel`; else the label names it (as written, not as drawn in upper case). `class` is for layout only (width, flex, margin); `iconClass` is for the
- * icon's box (e.g. `animate-spin`). `open` keeps it pressed while a menu or popup it opened shows.
+ * icon's box (e.g. `animate-spin`). `flat` raises it only on hover and press (for rows), `edge` adds a hairline edge at rest to a flat one. `open` keeps it pressed while a menu or popup it opened shows.
  */
 type ButtonProps = {
   variant?: ButtonVariant;
   disabled?: boolean;
   open?: boolean;
+  flat?: boolean;
+  edge?: boolean;
   tooltip?: string;
   class?: string;
   iconClass?: string;
@@ -25,28 +28,44 @@ type ButtonProps = {
 );
 
 const BASE =
-  "flex-row items-center justify-center gap-1.5 rounded-md transition-colors " +
+  "flex-row items-center justify-center gap-1.5 rounded-md transition-all duration-150 ease-out " +
   "focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
 
-const VARIANTS: Record<ButtonVariant, { class: string; tint: Tint }> = {
+/** Hard 1px text shadow in the opposite color of the text: black under light text, white under dark text. */
+const SHADOW_BLACK = "text-shadow-[0_1px_0_rgba(0,0,0,0.4)]";
+const SHADOW_WHITE = "text-shadow-[0_1px_0_rgba(255,255,255,0.5)]";
+const SHADOW_FOR_FG = `${SHADOW_WHITE} dark:text-shadow-[0_1px_0_rgba(0,0,0,0.4)]`;
+const SHADOW_FOR_INVERSE = `${SHADOW_BLACK} dark:text-shadow-[0_1px_0_rgba(255,255,255,0.5)]`;
+
+const VARIANTS: Record<ButtonVariant, { class: string; text: string; fade: string; tint: Tint }> = {
   primary: {
     class: "bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/80",
+    text: SHADOW_FOR_INVERSE,
+    fade: fade(["white/15", "white/0"], ["white/40", "black/10"]),
     tint: "primary-foreground",
   },
   secondary: {
     class: "bg-secondary text-secondary-foreground hover:bg-secondary/80 active:bg-secondary/70",
+    text: SHADOW_FOR_FG,
+    fade: fade(["white/40", "black/10"], ["white/10", "white/0"]),
     tint: "secondary-foreground",
   },
   destructive: {
     class: "bg-destructive text-destructive-foreground hover:bg-destructive/90 active:bg-destructive/80",
+    text: SHADOW_BLACK,
+    fade: SOFT,
     tint: "destructive-foreground",
   },
   outline: {
-    class: "border border-border bg-background text-foreground hover:bg-accent active:bg-accent/70",
+    class: "bg-background text-foreground hover:bg-accent active:bg-accent",
+    text: SHADOW_FOR_FG,
+    fade: SOFT,
     tint: "foreground",
   },
   ghost: {
-    class: "text-foreground hover:bg-accent active:bg-accent/70",
+    class: "text-foreground hover:bg-accent active:bg-accent",
+    text: SHADOW_FOR_FG,
+    fade: SOFT,
     tint: "foreground",
   },
 };
@@ -54,7 +73,7 @@ const VARIANTS: Record<ButtonVariant, { class: string; tint: Tint }> = {
 const SIZES: Record<ButtonSize, string> = {
   default: "h-8 px-3",
   sm: "h-7 px-2.5",
-  icon: "size-7",
+  icon: "size-6",
 };
 
 export function Button(props: ButtonProps) {
@@ -65,7 +84,7 @@ export function Button(props: ButtonProps) {
       disabled={props.disabled}
       accessibilityLabel={props.accessibilityLabel ?? props.label}
       tooltip={props.tooltip ? hint(props.tooltip) : undefined}
-      class={`${BASE} ${variant().class} ${props.open ? "bg-accent" : ""} ${SIZES[props.size ?? "default"]} ${props.class ?? ""}`}
+      class={`${BASE} ${variant().class} ${props.open ? "bg-accent" : ""} ${SIZES[props.size ?? "default"]} ${props.flat ? `${HOVER_RAISED} ${props.edge ? EDGE : ""}` : `${SHADOW} ${variant().fade}`} ${props.class ?? ""}`}
     >
       <If when={props.icon}>
         {(name) => (
@@ -80,7 +99,9 @@ export function Button(props: ButtonProps) {
         )}
       </If>
       <If when={props.label}>
-        <Text class={`font-medium uppercase ${props.size === "sm" ? "text-xs" : "text-sm"}`}>{props.label}</Text>
+        <Text class={`font-medium uppercase ${variant().text} ${props.size === "sm" ? "text-xs" : "text-sm"}`}>
+          {props.label}
+        </Text>
       </If>
     </BaseButton>
   );
@@ -93,6 +114,7 @@ export function IconButton(props: {
   tooltip?: string;
   disabled?: boolean;
   open?: boolean;
+  flat?: boolean;
   class?: string;
   iconClass?: string;
   onPress?: () => void;
@@ -106,6 +128,7 @@ export function IconButton(props: {
       tooltip={props.tooltip ?? props.label}
       disabled={props.disabled}
       open={props.open}
+      flat={props.flat}
       class={props.class}
       iconClass={props.iconClass}
       onPress={props.onPress}
