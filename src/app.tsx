@@ -2,7 +2,7 @@ import { Folders, Kinds, type ProjectInfo, type Rules } from "devgc-native";
 import { effect, setColorScheme, View } from "nsh";
 import { Application, Menu } from "nsh/desktop";
 import { applicationMenu, menuPlace } from "./menu";
-import { type CleanResult, type FoundProject, toKindId } from "./model";
+import { type FoundProject, toKindId } from "./model";
 import { loadSettings, saveSettings } from "./settings";
 import { createStore, type Disk, type Note } from "./store";
 import { type Notice, Resizable, ResizablePanel, Toaster } from "./components";
@@ -13,7 +13,7 @@ import { Totals } from "./views/total";
 import { Sidebar } from "./views/sidebar";
 import { TitleBar } from "./views/titlebar";
 
-/** The toast of a note: a removal with Undo; a folder already in the list or a failed clean, with OK (it only closes the toast). */
+/** The toast of a note: a removal with Undo; a folder already in the list, with OK (it only closes the toast). */
 function toNotice(note: Note | null): Notice | null {
   if (note === null) return null;
   const id = `${note.of}-${note.id}`;
@@ -22,14 +22,6 @@ function toNotice(note: Note | null): Notice | null {
       return { id, title: "Removed from list", detail: note.folder.path, action: "Undo", countdown: true };
     case "listed":
       return { id, title: "Already in the list", detail: note.path, action: "OK", countdown: false };
-    case "failed":
-      return {
-        id,
-        title: `${note.failed} of ${note.total} not removed`,
-        detail: "The list shows why",
-        action: "OK",
-        countdown: false,
-      };
   }
 }
 
@@ -40,9 +32,6 @@ const toFoundProject = (p: ProjectInfo): FoundProject => ({
   lastBuild: p.lastBuild ?? null,
   outputs: p.outputs,
 });
-
-const toCleanResult = (r: { error?: string | null }): CleanResult =>
-  r.error == null ? { state: "removed" } : { state: "failed", reason: r.error };
 
 let rules: Rules | null = null;
 
@@ -66,11 +55,12 @@ const disk: Disk = {
     return { projects: found.projects.map(toFoundProject), unreadable: found.unreadable };
   },
   cancelScan: () => rules?.cancel(),
-  cleanProjects: async (projects, folders) => {
+  cleanProjects: async (projects, folders, onResult) => {
     if (rules === null) throw new Error("No kinds loaded");
     const items = projects.map((p) => ({ path: p.path, kind: p.kind, outputs: p.outputs }));
-    return (await rules.clean(items, folders)).map(toCleanResult);
+    await rules.clean(items, folders, onResult);
   },
+  cancelClean: () => rules?.cancelClean(),
   openFolder: (path) => Folders.open(path),
 };
 
