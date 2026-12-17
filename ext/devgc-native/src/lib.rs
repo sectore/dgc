@@ -17,6 +17,7 @@ use std::fs::{self, File};
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering::Relaxed;
 use std::time::{Duration, UNIX_EPOCH};
 
@@ -82,6 +83,8 @@ pub struct Rules {
     rules: Vec<Rule>,
     /// What the running scan shares; `None` before the first scan.
     running: Option<Arc<scan::Shared>>,
+    /// Set to end the running clean after its current project.
+    stop_clean: Arc<AtomicBool>,
 }
 
 impl Rules {
@@ -89,6 +92,7 @@ impl Rules {
         Rules {
             rules,
             running: None,
+            stop_clean: Arc::default(),
         }
     }
 }
@@ -159,8 +163,8 @@ impl Rules {
     }
 
     /// Moves the outputs of `projects` to the trash, one project after the other, each checked
-    /// again on the disk right before. `folders`: the selected scan folders. One result per
-    /// project, in order.
+    /// again on the disk right before. `folders`: the selected scan folders. Calls `onResult` after
+    /// each project, in order. `cancelClean` ends it before the next project: none is half moved.
     ///
     /// # Rust
     ///
@@ -169,29 +173,38 @@ impl Rules {
         this: Instance<Self>,
         projects: Vec<CleanItem>,
         folders: Vec<String>,
+        #[args(result)] on_result: Callback<CleanResult>,
         sys: System,
-    ) -> Vec<CleanResult> {
+    ) {
         let home = home(&sys);
         let h = home.as_deref();
-        let rules = this.with_mut(|r| r.rules.clone());
+        let (rules, stop) = this.with_mut(|r| {
+            r.stop_clean.store(false, Relaxed);
+            (r.rules.clone(), r.stop_clean.clone())
+        });
         let folders: Vec<_> = folders.iter().map(|f| expanded(f, h)).collect();
-        let mut results = Vec::new();
         for item in projects {
-            let error = match rules.iter().find(|r| r.id == item.kind) {
-                None => Some(format!("unknown kind `{}`", item.kind)),
+            if stop.load(Relaxed) {
+                return;
+            }
+            let result = match rules.iter().find(|r| r.id == item.kind) {
+                None => Err(format!("unknown kind `{}`", item.kind)),
                 Some(rule) => {
                     let target = clean::Target {
                         path: expanded(&item.path, h),
                         outputs: item.outputs.iter().map(|o| expanded(o, h)).collect(),
                     };
-                    clean::clean(target, rule.clone(), folders.clone(), home.clone())
-                        .await
-                        .err()
+                    clean::clean(target, rule.clone(), folders.clone(), home.clone()).await
                 }
             };
-            results.push(CleanResult { error });
+            // The loop awaits on the engine thread, so it posts each result directly.
+            on_result.post(result.into());
         }
-        results
+    }
+
+    /// Ends the running clean after its current project.
+    pub fn cancel_clean(&self) {
+        self.stop_clean.store(true, Relaxed);
     }
 }
 
@@ -206,12 +219,23 @@ pub struct CleanItem {
     pub outputs: Vec<String>,
 }
 
-/// What a clean did to one project.
+/// What a clean did to one project: `{ state: "removed" }` or `{ state: "failed", reason }`.
 #[derive(Debug, Clone, PartialEq, JsObject)]
-pub struct CleanResult {
-    /// `null`: its outputs are in the trash. Else why not: the outputs before the problem are in
-    /// the trash.
-    pub error: Option<String>,
+#[prop(tag = "state")]
+pub enum CleanResult {
+    /// Its outputs are in the trash.
+    Removed,
+    /// Why not: the outputs before the problem are in the trash.
+    Failed { reason: String },
+}
+
+impl From<Result<(), String>> for CleanResult {
+    fn from(result: Result<(), String>) -> Self {
+        match result {
+            Ok(()) => CleanResult::Removed,
+            Err(reason) => CleanResult::Failed { reason },
+        }
+    }
 }
 
 /// How far a scan is.

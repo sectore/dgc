@@ -49,7 +49,7 @@ export function Projects(props: { store: Store }) {
             label={cleanLabel(s.listed().selected, s.all().selected)}
             variant="primary"
             size="sm"
-            disabled={s.listed().selected === 0 || s.scope() !== null || s.clean().state === "running"}
+            disabled={s.listed().selected === 0 || s.scope() !== null || s.clean().state !== "idle"}
             onPress={s.askClean}
           />
         </View>

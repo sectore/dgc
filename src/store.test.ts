@@ -47,7 +47,6 @@ import {
   withMember,
   withProjects,
   withRemoved,
-  resultsByKey,
   withWalk,
   withoutInside,
 } from "./store";
@@ -348,13 +347,13 @@ const fakeDisk = ({
   missing = [],
   load = async () => kinds,
   scans = {},
-  clean = async (projects) => projects.map(() => ({ state: "removed" })),
+  clean = async (projects, onResult) => projects.forEach(() => onResult({ state: "removed" })),
 }: {
   picked?: string | null;
   missing?: string[];
   load?: () => Promise<Kind[]>;
   scans?: Record<string, FolderFound | Error>;
-  clean?: (projects: FoundProject[]) => Promise<CleanResult[]>;
+  clean?: (projects: FoundProject[], onResult: (result: CleanResult) => void) => Promise<void>;
 } = {}): Disk & { asked: string[][]; scanned: string[] } => {
   const asked: string[][] = [];
   const scanned: string[] = [];
@@ -376,7 +375,8 @@ const fakeDisk = ({
       return folders.filter((f) => missing.includes(f));
     },
     loadKinds: load,
-    cleanProjects: clean,
+    cleanProjects: (projects, _, onResult) => clean(projects, onResult),
+    cancelClean: () => {},
     openFolder: async () => {},
     configPath: () => ({ shown: "~/.config/devgc/config.toml", full: "/home/u/.config/devgc/config.toml" }),
   };
@@ -569,44 +569,73 @@ test("cancel of one folder's scan sets only that folder back to not scanned", as
   expect(s.scanOf("~/b").state).toBe("done");
 });
 
-test("resultsByKey fails a project with no result; withRemoved sets removed projects to 0 bytes", () => {
+test("withRemoved sets a project to 0 bytes", () => {
   const a = found("~/a", "rust", 10);
   const b = found("~/b", "rust", 20);
-  const results = resultsByKey([a, b], [{ state: "removed" }]);
-  expect(results.get(projectKey(b))).toEqual({ state: "failed", reason: "no result" });
-  const after = withRemoved(withProjects(new Map(), [a, b]), results);
+  const after = withRemoved(withProjects(new Map(), [a, b]), projectKey(a));
   expect(after.get(projectKey(a))?.bytes).toBe(0);
   expect(after.get(projectKey(b))?.bytes).toBe(20);
 });
 
-test("a clean asks first, keeps the results, and counts the failed ones", async () => {
+test("a clean asks first, applies each result as it comes, and stays open until closed", async () => {
   const a = found("~/code/a", "rust", 10);
   const b = found("~/code/b", "rust", 20);
+  let s: Store | undefined;
   const disk = fakeDisk({
     scans: { "~/code": { projects: [a, b], unreadable: [] } },
-    clean: async () => [{ state: "removed" }, { state: "failed", reason: "target: a link" }],
+    clean: async (_, onResult) => {
+      onResult({ state: "removed" });
+      expect(s?.clean()).toMatchObject({ state: "running", results: [{ state: "removed" }] });
+      expect(s?.visible().find((r) => r.path === "~/code/b")?.bytes).toBe(0);
+      onResult({ state: "failed", reason: "target: a link" });
+    },
   });
-  const s = createStore(settingsWith(folder("~/code", true)), disk);
+  s = createStore(settingsWith(folder("~/code", true)), disk);
   await s.loadKinds();
   await s.scan();
   for (const p of s.visible()) s.setSelected(p, true);
   s.askClean();
   expect(s.clean()).toMatchObject({ state: "confirming", rows: [{ path: "~/code/b" }, { path: "~/code/a" }] });
-  s.cancelClean();
+  s.closeClean();
   expect(s.clean().state).toBe("idle");
   s.askClean();
   await s.runClean();
+  expect(s.clean()).toMatchObject({ state: "done", results: [{ state: "removed" }, { state: "failed" }] });
   const [first, second] = s.visible();
   if (!first || !second) throw new Error("two rows");
   expect([first.path, first.bytes, second.path, second.bytes]).toEqual(["~/code/a", 10, "~/code/b", 0]);
   expect(s.failuresOf(first)).toEqual(["target: a link"]);
   expect([s.isClean(first), s.isClean(second)]).toEqual([false, true]);
   expect([...s.selection()]).toEqual([projectKey(a)]);
-  expect(s.note()).toMatchObject({ of: "failed", failed: 1, total: 2 });
+  expect(s.note()).toBe(null);
+  s.closeClean();
+  expect(s.clean().state).toBe("idle");
   s.setSelected(second, true);
   expect(s.selection().size).toBe(1);
   await s.scan();
   expect(s.failuresOf(first)).toEqual([]);
+});
+
+test("a cancel ends the clean after the current project", async () => {
+  const a = found("~/code/a", "rust", 10);
+  const b = found("~/code/b", "rust", 20);
+  let s: Store | undefined;
+  const disk = fakeDisk({
+    scans: { "~/code": { projects: [a, b], unreadable: [] } },
+    clean: async (_, onResult) => {
+      s?.stopClean();
+      expect(s?.clean().state).toBe("stopping");
+      onResult({ state: "removed" });
+    },
+  });
+  s = createStore(settingsWith(folder("~/code", true)), disk);
+  await s.loadKinds();
+  await s.scan();
+  for (const p of s.visible()) s.setSelected(p, true);
+  s.askClean();
+  await s.runClean();
+  expect(s.clean()).toMatchObject({ state: "done", results: [{ state: "removed" }] });
+  expect(s.selection().size).toBe(1);
 });
 
 test("setAllSelected selects the rows in the list; allSelected follows the rows", async () => {

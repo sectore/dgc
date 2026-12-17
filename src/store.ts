@@ -27,16 +27,24 @@ export type Store = ReturnType<typeof createStore>;
 
 /**
  * What the toast shows. `removed`: the last removed folder, where it was, its scan and the projects no other
- * listed folder holds, for Undo. `listed`: a folder that was not added, as it is in the list. `failed`: how many
- * projects of the last clean were not removed. `id` tells two toasts apart.
+ * listed folder holds, for Undo. `listed`: a folder that was not added, as it is in the list. `id` tells two
+ * toasts apart.
  */
 export type Note =
   | { of: "removed"; id: number; folder: ScanFolder; index: number; scan: FolderScan; projects: FoundProject[] }
-  | { of: "listed"; id: number; path: string }
-  | { of: "failed"; id: number; failed: number; total: number };
+  | { of: "listed"; id: number; path: string };
 
-/** The clean: the confirmation shows `rows` (only their selected projects), then their projects move to the trash. */
-export type Clean = { state: "idle" } | { state: "confirming"; rows: Row[] } | { state: "running"; rows: Row[] };
+/**
+ * The clean: the confirmation shows `rows` (only their selected projects), then their projects move to the trash.
+ * `results`: one per project of `rows`, in order, so far. `stopping`: a cancel waits for the current project.
+ * `done` with fewer results: the clean was cancelled.
+ */
+export type Clean =
+  | { state: "idle" }
+  | { state: "confirming"; rows: Row[] }
+  | { state: "running"; rows: Row[]; results: CleanResult[] }
+  | { state: "stopping"; rows: Row[]; results: CleanResult[] }
+  | { state: "done"; rows: Row[]; results: CleanResult[] };
 
 /** The found projects, each once, by `projectKey`. */
 export type Found = ReadonlyMap<string, FoundProject>;
@@ -68,9 +76,11 @@ export type Disk = {
   cancelScan(): void;
   /**
    * Moves the outputs of `projects` to the trash, each project checked again on the disk first. `folders`: the
-   * selected scan folders. One result per project, in order.
+   * selected scan folders. Calls `onResult` after each project, in order.
    */
-  cleanProjects(projects: FoundProject[], folders: string[]): Promise<CleanResult[]>;
+  cleanProjects(projects: FoundProject[], folders: string[], onResult: (result: CleanResult) => void): Promise<void>;
+  /** Ends the running clean after its current project. */
+  cancelClean(): void;
   /** Opens the folder `path` in the file manager. Throws if it can't. */
   openFolder(path: string): Promise<void>;
 };
@@ -132,13 +142,15 @@ export function withWalk(
   return next;
 }
 
-/** The result of each project, by key. A project with no result failed. */
-export const resultsByKey = (projects: FoundProject[], results: CleanResult[]): ReadonlyMap<string, CleanResult> =>
-  new Map(projects.map((p, i) => [projectKey(p), results[i] ?? { state: "failed", reason: "no result" }] as const));
+/** Whether a clean moves projects now. */
+const isCleaning = (c: Clean): c is Extract<Clean, { state: "running" | "stopping" }> =>
+  c.state === "running" || c.state === "stopping";
 
-/** `found` with the removed projects of `results` at 0 bytes: their rows stay. */
-export const withRemoved = (found: Found, results: ReadonlyMap<string, CleanResult>): Found =>
-  new Map([...found].map(([key, p]) => [key, results.get(key)?.state === "removed" ? { ...p, bytes: 0 } : p]));
+/** `found` with the project `key` at 0 bytes: its row stays. */
+export function withRemoved(found: Found, key: string): Found {
+  const p = found.get(key);
+  return p === undefined ? found : new Map(found).set(key, { ...p, bytes: 0 });
+}
 
 /** `found` without the projects inside `folder`. */
 export const withoutInside = (found: Found, folder: string): Found =>
@@ -495,7 +507,7 @@ export function createStore(saved: Settings, disk: Disk) {
   async function scan(only?: string) {
     const selected = untracked(() => toScan());
     const paths = only === undefined ? topFolders(selected) : selected.filter((p) => p === only);
-    if (untracked(() => scope()) !== null || untracked(() => clean()).state === "running" || paths.length === 0) return;
+    if (untracked(() => scope()) !== null || isCleaning(untracked(() => clean())) || paths.length === 0) return;
     // Not awaited: a folder gone since the last check shows "not found" while the scan runs.
     void checkFolders();
     note.set(null);
@@ -541,29 +553,38 @@ export function createStore(saved: Settings, disk: Disk) {
   /** Checks all folders on disk, e.g. a drive mounted since the start, or an output folder cleaned. */
   const checkFolders = () => check(untracked(() => folders()).map((f) => f.path));
 
-  /** Moves the confirmed projects to the trash. Their rows stay: removed at 0 bytes, failed with the reason. */
+  /**
+   * Moves the confirmed projects to the trash, and applies each result as it comes: removed at 0 bytes, failed with
+   * the reason. Their rows stay. The dialog stays open until the user closes it.
+   */
   async function runClean() {
     const c = untracked(() => clean());
     if (c.state !== "confirming") return;
-    clean.set({ state: "running", rows: c.rows });
+    clean.set({ state: "running", rows: c.rows, results: [] });
     note.set(null);
     const projects = c.rows.flatMap((r) => r.projects);
-    let results: CleanResult[];
+    let count = 0;
+    const apply = (result: CleanResult) => {
+      const p = projects[count++];
+      if (p === undefined) return;
+      const key = projectKey(p);
+      cleaned.update((map) => new Map(map).set(key, result));
+      if (result.state === "removed") {
+        found.update((map) => withRemoved(map, key));
+        selection.update((set) => withMember(set, key, false));
+      }
+      clean.update((now) => (isCleaning(now) ? { ...now, results: [...now.results, result] } : now));
+    };
     try {
-      results = await disk.cleanProjects(
+      await disk.cleanProjects(
         projects,
         untracked(() => toScan()),
+        apply,
       );
     } catch (error) {
-      results = projects.map(() => ({ state: "failed", reason: message(error) }));
+      while (count < projects.length) apply({ state: "failed", reason: message(error) });
     }
-    const byKey = resultsByKey(projects, results);
-    cleaned.update((map) => new Map([...map, ...byKey]));
-    found.update((map) => withRemoved(map, byKey));
-    selection.update((set) => new Set([...set].filter((key) => byKey.get(key)?.state !== "removed")));
-    const failed = [...byKey.values()].filter((r) => r.state === "failed").length;
-    if (failed > 0) note.set({ of: "failed", id: ++notes, failed, total: byKey.size });
-    clean.set(NO_CLEAN);
+    clean.update((now) => (isCleaning(now) ? { state: "done", rows: now.rows, results: now.results } : now));
     await checkFolders();
   }
 
@@ -762,11 +783,19 @@ export function createStore(saved: Settings, disk: Disk) {
       if (rows.length === 0 || untracked(() => scope()) !== null || untracked(() => clean()).state !== "idle") return;
       clean.set({ state: "confirming", rows });
     },
-    /** Closes the confirmation. */
-    cancelClean() {
-      if (untracked(() => clean()).state === "confirming") clean.set(NO_CLEAN);
+    /** Closes the dialog: before or after a clean, not while it runs. */
+    closeClean() {
+      const c = untracked(() => clean());
+      if (c.state === "confirming" || c.state === "done") clean.set(NO_CLEAN);
     },
     runClean,
+    /** Ends the running clean after its current project. */
+    stopClean() {
+      const c = untracked(() => clean());
+      if (c.state !== "running") return;
+      clean.set({ ...c, state: "stopping" });
+      disk.cancelClean();
+    },
     /** Opens a project or scan folder in the file manager. */
     openFolder(path: string) {
       disk.openFolder(path).catch((error: unknown) => console.warn("open folder:", error));
