@@ -45,9 +45,14 @@ jobs:
       # nsh's builds and `cargo test`/`clippy` in ext/ share it.
       - uses: Swatinem/rust-cache@v2
         with:
-          # No `key`: rust-cache hashes the toolchain and lockfiles itself. A
-          # `key` is part of the restore prefix, so a change to it finds no
-          # older cache.
+          # rust-cache computes its key before nsh generates
+          # `.nsh/rust/Cargo.toml`, so it hashes no lockfile and the key never
+          # changes. Add the lockfiles here: a change then finds no older cache,
+          # builds cold once and saves a new one. The glob follows a moved
+          # crate. Skip `target/` and `node_modules/`: a lockfile in there
+          # (some npm packages ship one) would change the key with the install
+          # state, not with our dependencies.
+          key: ${{ hashFiles('**/Cargo.lock', 'flake.lock', '!**/target/**', '!**/node_modules/**') }}
           # nsh's generated workspace: it has all dependencies, also those of
           # ext/devgc-native. List only this one: rust-cache cleans the target
           # dir once per workspace and removes what that workspace does not have.
