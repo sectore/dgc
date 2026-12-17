@@ -1,12 +1,20 @@
 import { Text } from "nsh";
 import { Checkbox as BaseCheckbox } from "nsh/base";
 import type { JSX } from "nsh/jsx-runtime";
+import { fade } from "./look";
 import { Icon } from "./icon";
 import { rowClass } from "./list-row";
 
-const BOX =
-  "size-3.5 shrink-0 items-center justify-center rounded-sm border border-input bg-background transition-colors " +
-  "checked:border-primary checked:bg-primary";
+// A flat box in the look of the buttons: checked like primary, unchecked like secondary, a softer gradient, no drop
+// shadow. It reacts to the pointer on the box only: `Checkbox` does not pass its hover or press to the indicator.
+const BOX = "size-3.5 shrink-0 items-center justify-center rounded-sm border transition-all duration-150 ease-out";
+const CHECKED =
+  "border-primary bg-primary hover:bg-primary/90 active:bg-primary/80 " +
+  fade(["white/10", "white/0"], ["white/20", "black/5"]);
+const UNCHECKED =
+  "border-input bg-secondary hover:bg-secondary/80 active:bg-secondary/70 " +
+  fade(["white/20", "black/5"], ["white/10", "white/0"]);
+const boxClass = (checked: boolean) => `${BOX} ${checked ? CHECKED : UNCHECKED}`;
 
 /**
  * A checkbox with an optional text label, truncated at the end when the space is too small. Without `label`, give
@@ -28,7 +36,7 @@ export function Checkbox(props: {
       accessibilityLabel={props.accessibilityLabel}
       onChange={({ checked }) => props.onChange(checked)}
       class={`min-w-0 flex-row items-center gap-2 rounded-sm focus-visible:ring-2 focus-visible:ring-ring ${props.class ?? ""}`}
-      indicatorClass={`${BOX} ${props.disabled ? "opacity-50" : ""}`}
+      indicatorClass={`${boxClass(props.checked)} ${props.disabled ? "opacity-50" : ""}`}
       indicator={<Mark checked={props.checked} />}
     >
       <If when={props.label}>
@@ -57,7 +65,7 @@ export function CheckRow(props: {
       accessibilityLabel={props.accessibilityLabel}
       onChange={({ checked }) => props.onChange(checked)}
       class={`${rowClass(props.first)} transition-colors hover:bg-accent active:bg-accent/70 focus-visible:ring-2 focus-visible:ring-ring`}
-      indicatorClass={BOX}
+      indicatorClass={boxClass(props.checked)}
       indicator={<Mark checked={props.checked} />}
     >
       {props.children}
