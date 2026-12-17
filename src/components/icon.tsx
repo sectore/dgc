@@ -8,6 +8,7 @@ import check from "./icons/check.svg";
 import checkBold from "./icons/check-bold.svg";
 import copy from "./icons/copy.svg";
 import folder from "./icons/folder.svg";
+import funnel from "./icons/funnel.svg";
 import githubLogo from "./icons/github-logo.svg";
 import list from "./icons/list.svg";
 import plus from "./icons/plus.svg";
@@ -34,6 +35,7 @@ const ICONS = {
   "check-bold": checkBold,
   copy,
   folder,
+  funnel,
   "github-logo": githubLogo,
   list,
   plus,

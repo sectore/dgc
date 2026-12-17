@@ -45,6 +45,7 @@ export function Projects(props: { store: Store }) {
               />
             ))}
           </ToggleGroup>
+          <IconToggle icon="funnel" label="Hide empty projects" pressed={s.hideEmpty()} onChange={s.setHideEmpty} />
           <Button
             label={cleanLabel(s.listed().selected, s.all().selected)}
             variant="primary"

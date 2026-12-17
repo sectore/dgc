@@ -183,6 +183,41 @@ test("splitRows names a project inside another by its path from the outermost on
   ]);
 });
 
+test("splitRows folds the empty projects of a tree into one row, without the kinds that have a row", () => {
+  const web = project("~/a/app/web", "~/a", "node", 0);
+  const m = project("~/a/app/crates/m", "~/a", "rust", 0);
+  const empty = project("~/a/lib", "~/a", "rust", 0);
+  const list = splitRows([appRust, web, m, empty], kinds);
+  expect(list.map((r) => [r.key, r.path, r.kinds, r.projects.length])).toEqual([
+    [projectKey(appRust), "~/a/app", ["Rust"], 1],
+    ["~/a/app", "~/a/app", ["Node"], 1],
+    ["~/a/lib", "~/a/lib", ["Rust"], 1],
+  ]);
+});
+
+test("hideEmpty drops the empty projects from their rows, and is saved", async () => {
+  const a = found("~/code/a", "rust", 10);
+  const web = found("~/code/a/web", "node", 0);
+  const b = found("~/code/b", "rust", 0);
+  const s = createStore(
+    settingsWith(folder("~/code", true)),
+    fakeDisk({ scans: { "~/code": { projects: [a, web, b], unreadable: [] } } }),
+  );
+  await s.loadKinds();
+  await s.scan();
+  expect(s.visible().map((r) => [r.path, r.kinds])).toEqual([
+    ["~/code/a", ["Node", "Rust"]],
+    ["~/code/b", ["Rust"]],
+  ]);
+  s.setHideEmpty(true);
+  expect(s.visible().map((r) => [r.path, r.kinds])).toEqual([["~/code/a", ["Rust"]]]);
+  expect(s.listed().count).toBe(1);
+  expect(s.allHidden()).toBe(false);
+  expect(s.toSettings().hideEmpty).toBe(true);
+  s.pressKind(node, false);
+  expect(s.allHidden()).toBe(true);
+});
+
 test("compactRows joins the projects inside the outermost one, of any kind", () => {
   const member = project("~/a/app/crates/m", "~/a", "rust", 5);
   const list = compactRows([appRust, appNode, member, lib], kinds);

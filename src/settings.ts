@@ -14,6 +14,8 @@ export type Settings = {
   folders: ScanFolder[];
   scanAtStart: boolean;
   view: ListView;
+  /** The project list without its empty projects. */
+  hideEmpty: boolean;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -25,6 +27,7 @@ export const DEFAULT_SETTINGS: Settings = {
   folders: [],
   scanAtStart: true,
   view: "compact",
+  hideEmpty: false,
 };
 
 const KEY = "settings";
@@ -58,6 +61,7 @@ export function parseSettings(json: string | null): Settings {
     folders: parseFolders(saved.folders),
     scanAtStart: typeof saved.scanAtStart === "boolean" ? saved.scanAtStart : DEFAULT_SETTINGS.scanAtStart,
     view: LIST_VIEWS.find((v) => v === saved.view) ?? DEFAULT_SETTINGS.view,
+    hideEmpty: typeof saved.hideEmpty === "boolean" ? saved.hideEmpty : DEFAULT_SETTINGS.hideEmpty,
   };
 }
 
