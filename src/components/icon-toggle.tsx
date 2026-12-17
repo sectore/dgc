@@ -1,6 +1,6 @@
 import { View } from "nsh";
 import { Toggle } from "nsh/base";
-import { SOFT } from "./button";
+import { SOFT } from "./look";
 import { Icon, type IconName } from "./icon";
 import { hint } from "./tooltip";
 

@@ -1,6 +1,6 @@
 import { cleanup, Clipboard, signal } from "nsh";
 import { Button as BaseButton } from "nsh/base";
-import { HOVER_RAISED } from "./button";
+import { HOVER_RAISED } from "./look";
 import { Icon } from "./icon";
 import { hint } from "./tooltip";
 

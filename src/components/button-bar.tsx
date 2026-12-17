@@ -1,6 +1,6 @@
 import { ToggleGroup } from "nsh/base";
 import type { JSX } from "nsh/jsx-runtime";
-import { SHADOW } from "./button";
+import { SHADOW } from "./look";
 
 /**
  * Toggles (`IconToggle`) joined into one raised shape with a 1 px divider between them. The bar draws
