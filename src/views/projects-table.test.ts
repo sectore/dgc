@@ -40,12 +40,20 @@ test("sorts by the number of kinds; names A to Z in both directions", () => {
   expect(names(sortRows(kinds, { key: "kind", direction: "descending" }))).toBe("dbca");
 });
 
-test("emptyText says scanning, no folders, not scanned yet, or none found", () => {
-  expect(emptyText(true, 1, null)).toBe("Scanning…");
-  expect(emptyText(true, 1, 1000)).toBe("Scanning…");
-  expect(emptyText(false, 0, 1000)).toBe("No folders to scan");
-  expect(emptyText(false, 1, null)).toBe("Not scanned yet");
-  expect(emptyText(false, 1, 1000)).toBe("No projects found");
+test("emptyText says scanning, no folders, not scanned yet, nothing to clean, or none found", () => {
+  expect(emptyText(true, 1, null, false)).toBe("Scanning…");
+  expect(emptyText(true, 1, 1000, false)).toBe("Scanning…");
+  expect(emptyText(false, 0, 1000, false)).toBe("No folders to scan");
+  expect(emptyText(false, 1, null, false)).toBe("Not scanned yet");
+  expect(emptyText(false, 1, 1000, true)).toBe("Nothing to clean");
+  expect(emptyText(false, 1, 1000, false)).toBe("No projects found");
+});
+
+test("empty rows come last in any sort", () => {
+  const withEmpty = [p("e", 0, 3000), ...list];
+  expect(names(sortRows(withEmpty, { key: "bytes", direction: "ascending" }))).toBe("cbae");
+  expect(names(sortRows(withEmpty, { key: "lastBuild", direction: "descending" }))).toBe("bcae");
+  expect(names(sortRows(withEmpty, { key: "name", direction: "ascending" }))).toBe("abce");
 });
 
 test("does not change its input", () => {

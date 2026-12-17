@@ -254,20 +254,10 @@ export function toRow(key: string, name: string, path: string, projects: Project
   };
 }
 
-/** One row per project. A project inside another is named by its path from the outermost one. */
-export function splitRows(results: Project[], kinds: Kind[]): Row[] {
-  const roots = outermost(results.map((p) => p.path));
-  return results.map((p) => {
-    const root = roots.get(p.path) ?? p.path;
-    return toRow(projectKey(p), lastPart(root) + p.path.slice(root.length), p.path, [p], kinds);
-  });
-}
-
-/** One row per outermost project: the projects inside it join it, of any kind. */
-export function compactRows(results: Project[], kinds: Kind[]): Row[] {
-  const roots = outermost(results.map((p) => p.path));
+/** A row per outermost folder (`roots`) of `list`: the projects inside it join it, of any kind. */
+function treeRows(list: Project[], roots: ReadonlyMap<string, string>, kinds: Kind[]): Row[] {
   const groups = new Map<string, Project[]>();
-  for (const p of results) {
+  for (const p of list) {
     const root = roots.get(p.path) ?? p.path;
     const group = groups.get(root);
     if (group) group.push(p);
@@ -275,6 +265,28 @@ export function compactRows(results: Project[], kinds: Kind[]): Row[] {
   }
   return [...groups].map(([root, projects]) => toRow(root, lastPart(root), root, projects, kinds));
 }
+
+/**
+ * One row per project with output. A project inside another is named by its path from the outermost one. The
+ * empty projects of a tree fold into one row at its outermost folder: a workspace's members share one output. An
+ * empty project of a kind with a row in its tree gets none: that row stands for it.
+ */
+export function splitRows(results: Project[], kinds: Kind[]): Row[] {
+  const roots = outermost(results.map((p) => p.path));
+  const rootOf = (p: Project) => roots.get(p.path) ?? p.path;
+  const full = results.filter((p) => p.bytes > 0);
+  const shown = new Set(full.map((p) => `${p.kind}:${rootOf(p)}`));
+  const own = full.map((p) => {
+    const root = rootOf(p);
+    return toRow(projectKey(p), lastPart(root) + p.path.slice(root.length), p.path, [p], kinds);
+  });
+  const folded = results.filter((p) => p.bytes === 0 && !shown.has(`${p.kind}:${rootOf(p)}`));
+  return [...own, ...treeRows(folded, roots, kinds)];
+}
+
+/** One row per outermost project: the projects inside it join it, of any kind. */
+export const compactRows = (results: Project[], kinds: Kind[]) =>
+  treeRows(results, outermost(results.map((p) => p.path)), kinds);
 
 /** `row` with only the projects that `keep`; none: no row. */
 export function narrowed(row: Row, keep: (p: Project) => boolean, kinds: Kind[]): Row[] {
@@ -409,6 +421,7 @@ export function createStore(saved: Settings, disk: Disk) {
   const totalsHeight = signal(saved.totalsHeight);
   const scanAtStart = signal(saved.scanAtStart);
   const view = signal(saved.view);
+  const hideEmpty = signal(saved.hideEmpty);
   /** The scan of each folder, by path. A folder not in it is `idle`. */
   const scans = signal<ReadonlyMap<string, FolderScan>>(new Map());
   /** The projects of all scans, each once. Folders show the ones they hold. */
@@ -444,8 +457,16 @@ export function createStore(saved: Settings, disk: Disk) {
   /** All rows, with no kind filter. */
   const rows = computed(() => (view() === "split" ? splitRows : compactRows)(results(), kindList()));
 
-  /** The project list. */
-  const visible = computed(() => listRows(rows(), filter(), kindList()));
+  /** The rows of the filtered kinds, empty ones too. */
+  const filtered = computed(() => listRows(rows(), filter(), kindList()));
+
+  /** The project list: with `hideEmpty`, without the empty projects. */
+  const visible = computed(() =>
+    hideEmpty() ? filtered().flatMap((r) => narrowed(r, (p) => p.bytes > 0, kindList())) : filtered(),
+  );
+
+  /** Whether `hideEmpty` hides every row: there is nothing left to clean. */
+  const allHidden = computed(() => visible().length === 0 && filtered().length > 0);
 
   const totals = computed(() => kindTotals(results(), roots(), activeKinds(), filter(), selection()));
 
@@ -641,6 +662,8 @@ export function createStore(saved: Settings, disk: Disk) {
     totalsHeight,
     scanAtStart,
     view,
+    hideEmpty,
+    allHidden,
 
     setAppearance(a: Appearance) {
       appearance.set(a);
@@ -661,6 +684,9 @@ export function createStore(saved: Settings, disk: Disk) {
     setView(v: ListView) {
       view.set(v);
     },
+    setHideEmpty(on: boolean) {
+      hideEmpty.set(on);
+    },
     /** What to save on exit. */
     toSettings(): Settings {
       return untracked(() => ({
@@ -672,6 +698,7 @@ export function createStore(saved: Settings, disk: Disk) {
         folders: folders(),
         scanAtStart: scanAtStart(),
         view: view(),
+        hideEmpty: hideEmpty(),
       }));
     },
 

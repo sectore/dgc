@@ -15,6 +15,7 @@ test("parseSettings reads what was saved", () => {
     ],
     scanAtStart: false,
     view: "split",
+    hideEmpty: true,
   };
   expect(parseSettings(JSON.stringify(settings))).toEqual(settings);
 });
@@ -25,6 +26,7 @@ test("parseSettings uses the defaults for missing and unknown values", () => {
     "{}",
     '{"appearance":"blue"}',
     '{"view":"tree"}',
+    '{"hideEmpty":"yes"}',
     '{"appearance":1}',
     "null",
     "[]",

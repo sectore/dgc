@@ -50,21 +50,27 @@ function compare(a: Row, b: Row, key: SortKey): number {
 
 const date = (ms: number | null) => (ms === null ? "—" : formatTime(ms));
 
-/** Why the list is empty: a scan runs, no folder to scan, none ran yet, or it found nothing (also with all its kinds deselected). */
-export function emptyText(scanning: boolean, folders: number, lastScan: number | null): string {
+/**
+ * Why the list is empty: a scan runs, no folder to scan, none ran yet, hide empty hides all rows, or it found nothing
+ * (also with all its kinds deselected).
+ */
+export function emptyText(scanning: boolean, folders: number, lastScan: number | null, allHidden: boolean): string {
   if (scanning) return "Scanning…";
   if (folders === 0) return "No folders to scan";
-  return lastScan === null ? "Not scanned yet" : "No projects found";
+  if (lastScan === null) return "Not scanned yet";
+  return allHidden ? "Nothing to clean" : "No projects found";
 }
 
 /**
- * A sorted copy. The sort is stable: ties keep their order, so rows do not jump. Rows with as many kinds are by
- * their names, A to Z in both directions: the direction is for the count, as for a price.
+ * A sorted copy, empty rows (0 B) last in any sort. The sort is stable: ties keep their order, so rows do not jump.
+ * Rows with as many kinds are by their names, A to Z in both directions: the direction is for the count, as for a
+ * price.
  */
 export function sortRows(list: Row[], sort: Sort = DEFAULT_SORT): Row[] {
   const sign = sort.direction === "ascending" ? 1 : -1;
   const tie = (a: Row, b: Row) => (sort.key === "kind" ? byText(kindText(a), kindText(b)) : 0);
-  return [...list].sort((a, b) => sign * compare(a, b, sort.key) || tie(a, b));
+  const empty = (r: Row) => Number(r.bytes === 0);
+  return [...list].sort((a, b) => empty(a) - empty(b) || sign * compare(a, b, sort.key) || tie(a, b));
 }
 
 /** What a press on a title asks for: ascending, descending, then unsorted again. */
@@ -224,7 +230,7 @@ export function ProjectsTable(props: { store: Store }) {
       }}
       empty={
         <Text class="px-2 py-6 text-center text-sm uppercase text-muted-foreground">
-          {emptyText(s.progress() !== null, s.toScan().length, s.lastScan())}
+          {emptyText(s.progress() !== null, s.toScan().length, s.lastScan(), s.allHidden())}
         </Text>
       }
     />
