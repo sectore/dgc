@@ -99,7 +99,9 @@ export function Button(props: ButtonProps) {
         )}
       </If>
       <If when={props.label}>
-        <Text class={`font-medium uppercase ${variant().text} ${props.size === "sm" ? "text-xs" : "text-sm"}`}>{props.label}</Text>
+        <Text class={`font-medium uppercase ${variant().text} ${props.size === "sm" ? "text-xs" : "text-sm"}`}>
+          {props.label}
+        </Text>
       </If>
     </BaseButton>
   );
