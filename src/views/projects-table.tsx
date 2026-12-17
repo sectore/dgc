@@ -1,6 +1,6 @@
 import { computed, signal, Text, View } from "nsh";
 import { DataTable, type DataTableColumn, type DataTableHeaderCell } from "nsh/base";
-import { formatBytes, formatTime } from "../utils";
+import { barShadow, formatBytes, formatTime } from "../utils";
 import type { Row } from "../model";
 import type { Store } from "../store";
 import { Checkbox, CopyButton, hint, Icon, OpenButton } from "../components";
@@ -21,7 +21,7 @@ const ROW_HEIGHT = 48;
 
 /** Column keys are `Row` fields (what `toSort` accepts), except `select`. */
 const COLUMNS: DataTableColumn[] = [
-  { key: "select", title: "", width: 40, fixed: "left", selectable: false, movable: false },
+  { key: "select", title: "", width: 40, fixed: "left", selectable: false, movable: false, headerClass: "border-l-0" },
   { key: "name", title: "Project", width: 280, grow: 1, minWidth: 140 },
   // Fixed, for two kinds ("Python, Rust"). Not `autoFit`: it fits once, to the first rows of a scan.
   { key: "kind", title: "Kind", width: 150 },
@@ -112,23 +112,21 @@ function NameCell(props: { store: Store; row: Row }) {
   );
 }
 
-/** A column title with its sort icon. Both turn `foreground` while the pointer is on the cell. */
+/** A column title with its sort icon. Both turn `foreground` while the pointer is on the cell (a `group`) and while it is sorted. */
 function HeaderCell(props: { cell: DataTableHeaderCell }) {
-  const hover = signal(false);
+  const sorted = () => props.cell.sort !== undefined;
   return (
-    <View
-      class="h-full w-full flex-row items-center gap-1"
-      onMouseEnter={() => hover.set(true)}
-      onMouseLeave={() => hover.set(false)}
-    >
-      <Text class={`text-xs font-medium uppercase ${hover() ? "text-foreground" : "text-muted-foreground"}`}>
+    <View class="h-full w-full flex-row items-center gap-1">
+      <Text
+        class={`text-xs font-medium uppercase ${sorted() ? "text-foreground" : "text-muted-foreground group-hover:text-foreground"}`}
+      >
         {props.cell.title}
       </Text>
       <If when={toSort(props.cell.key, "ascending")}>
         <Icon
           name={SORT_ICON[props.cell.sort ?? "none"]}
           small
-          tintClass={hover() ? "tint-foreground" : "tint-muted-foreground"}
+          tintClass={sorted() ? "tint-foreground" : "tint-muted-foreground group-hover:tint-foreground"}
         />
       </If>
     </View>
@@ -156,13 +154,18 @@ export function ProjectsTable(props: { store: Store }) {
         bytes: formatBytes(r.bytes),
       }))}
       classes={{
-        headerCell: "px-2",
+        // A title is flat: the accent fill on hover, and on the sorted one. `z-10`: the rows come later and would
+        // paint over the header's shadow.
+        header: "z-10",
+        headerCell: "group border-l border-border bg-background px-2 hover:bg-accent",
+        headerCellSorted: "bg-accent",
         cell: "px-2",
         // A 1 pt gap between rows, in the app background color.
         row: "border-b border-background",
         // As a filter row on hover (`PressRow`).
         rowHover: "bg-accent",
       }}
+      styles={{ header: { boxShadow: barShadow("down") } }}
       resizableColumns={false}
       rowHeight={ROW_HEIGHT}
       headerHeight={32}
