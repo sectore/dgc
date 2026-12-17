@@ -1,7 +1,7 @@
 import { View } from "nsh";
 import { formatBytes, projectCount } from "../utils";
 import type { Store } from "../store";
-import { Button, IconToggle, Section, ToggleGroup } from "../components";
+import { Button, ButtonBar, IconToggle, Section } from "../components";
 import { ProjectsTable } from "./projects-table";
 
 const VIEWS = [
@@ -32,9 +32,10 @@ export function Projects(props: { store: Store }) {
       class="flex-1 pb-0"
       action={
         <View class="flex-row items-center gap-3">
-          <ToggleGroup axis="horizontal" class="flex-row gap-0.5">
+          <ButtonBar>
             {VIEWS.map((v) => (
               <IconToggle
+                wide
                 icon={v.icon}
                 label={v.label}
                 pressed={s.view() === v.id}
@@ -44,8 +45,10 @@ export function Projects(props: { store: Store }) {
                 }}
               />
             ))}
-          </ToggleGroup>
-          <IconToggle icon="funnel" label="Hide empty projects" pressed={s.hideEmpty()} onChange={s.setHideEmpty} />
+          </ButtonBar>
+          <ButtonBar>
+            <IconToggle icon="funnel" label="Hide empty projects" pressed={s.hideEmpty()} onChange={s.setHideEmpty} />
+          </ButtonBar>
           <Button
             label={cleanLabel(s.listed().selected, s.all().selected)}
             variant="primary"

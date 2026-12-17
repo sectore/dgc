@@ -105,7 +105,7 @@ function NameCell(props: { store: Store; row: Row }) {
         <Text class="min-w-0 shrink truncate text-xs text-muted-foreground">{props.row.path}</Text>
         <View class="ml-1 flex-row">
           <CopyButton text={s.fullPath(props.row.path)} label="Copy path" iconClass={ICON} />
-          <OpenButton label="Open in file manager" onPress={() => s.openFolder(props.row.path)} iconClass={ICON} />
+          <OpenButton label="Open" onPress={() => s.openFolder(props.row.path)} iconClass={ICON} />
         </View>
       </View>
     </View>
