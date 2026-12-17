@@ -26,6 +26,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # After a lockfile change, the post step of rust-cache runs
+      # `cargo metadata`. It downloads the crates of all platforms, also the
+      # large `windows` crate, and fills the runner disk. Delete the tools that
+      # GitHub preinstalls and we do not need (Android, .NET, Haskell) to make
+      # room.
+      - name: Free disk space
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+
       # The flake takes GTK, WebKitGTK and the C compiler from the system
       # (see flake.nix); clang/libclang build QuickJS's bindings.
       - name: Install GTK 4, WebKitGTK and clang
@@ -37,9 +45,14 @@ jobs:
       # nsh's builds and `cargo test`/`clippy` in ext/ share it.
       - uses: Swatinem/rust-cache@v2
         with:
-          # No `key`: rust-cache hashes the toolchain and lockfiles itself. A
-          # `key` is part of the restore prefix, so a change to it finds no
-          # older cache.
+          # rust-cache computes its key before nsh generates
+          # `.nsh/rust/Cargo.toml`, so it hashes no lockfile and the key never
+          # changes. Add the lockfiles here: a change then finds no older cache,
+          # builds cold once and saves a new one. The glob follows a moved
+          # crate. Skip `target/` and `node_modules/`: a lockfile in there
+          # (some npm packages ship one) would change the key with the install
+          # state, not with our dependencies.
+          key: ${{ hashFiles('**/Cargo.lock', 'flake.lock', '!**/target/**', '!**/node_modules/**') }}
           # nsh's generated workspace: it has all dependencies, also those of
           # ext/devgc-native. List only this one: rust-cache cleans the target
           # dir once per workspace and removes what that workspace does not have.
