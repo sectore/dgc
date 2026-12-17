@@ -6,6 +6,7 @@ Desktop app to find and clean build output: Rust `target/`, Node `node_modules/`
 
 - Use ASD-STE100 Simplified Technical English: short sentences, active voice, one instruction per sentence. Your audience are senior developers.
 - Take the simple path: as little code and as few dependencies as possible.
+- Put each hard rule of how the app behaves into `RULES.md`. Update it in the same PR as the change.
 
 ## Code
 
