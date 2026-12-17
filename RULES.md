@@ -4,15 +4,15 @@ How the app behaves.
 
 ## Folders
 
-| Action                   | Rule                                                                                                                                           |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Add                      | Any folder, also inside or around a listed folder. A listed folder: a toast, no add. No scan. A folder inside a scanned folder gets its state. |
-| Select, deselect, remove | No scan. The app uses its results.                                                                                                             |
-| Full scan                | Walks only the top selected folders. One walk sets the state of all listed folders inside it.                                                  |
-| Scan one folder          | Walks only that folder, also inside a selected parent. Replaces its projects. Other results stay.                                              |
-| Cancel                   | All folders of the walk go back to not scanned.                                                                                                |
-| Missing folder           | Not scanned until it is found again.                                                                                                           |
-| Count                    | A project counts in the deepest selected folder that holds it.                                                                                 |
+| Action                   | Rule                                                                                                                                               |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Add                      | Any folder, also inside or around a listed folder. A listed folder: a toast, no add. No scan. A folder inside a scanned folder gets its state.     |
+| Select, deselect, remove | No scan. The app uses its results. A press on a row toggles its checkbox, also in the kinds list. Not while a scan runs, not for a missing folder. |
+| Full scan                | Walks only the top selected folders. One walk sets the state of all listed folders inside it.                                                      |
+| Scan one folder          | Walks only that folder, also inside a selected parent. Replaces its projects. Other results stay.                                                  |
+| Cancel                   | All folders of the walk go back to not scanned.                                                                                                    |
+| Missing folder           | Not scanned until it is found again.                                                                                                               |
+| Count                    | A project counts in the deepest selected folder that holds it.                                                                                     |
 
 Parent `~/a`, nested `~/a/b`:
 

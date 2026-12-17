@@ -17,9 +17,9 @@ const UNCHECKED =
 const boxClass = (checked: boolean) => `${BOX} ${checked ? CHECKED : UNCHECKED}`;
 
 /**
- * A checkbox with an optional text label, truncated at the end when the space is too small. Without `label`, give
- * `accessibilityLabel`. `class` is for layout only. `disabled`: `"box"` fades only the box (the label stays readable),
- * `"all"` fades the label too.
+ * A checkbox with an optional text label, truncated at the end when the space is too small. The label is bold
+ * while checked. Without `label`, give `accessibilityLabel`. `class` is for layout only. `disabled`: `"box"` fades
+ * only the box (the label stays readable), `"all"` fades the label too.
  */
 export function Checkbox(props: {
   checked: boolean;
@@ -40,7 +40,9 @@ export function Checkbox(props: {
       indicator={<Mark checked={props.checked} />}
     >
       <If when={props.label}>
-        <Text class={`min-w-0 shrink truncate text-sm text-foreground ${props.disabled === "all" ? "opacity-50" : ""}`}>
+        <Text
+          class={`min-w-0 shrink truncate text-sm text-foreground ${props.checked ? "font-semibold" : ""} ${props.disabled === "all" ? "opacity-50" : ""}`}
+        >
           {props.label}
         </Text>
       </If>

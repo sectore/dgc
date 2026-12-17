@@ -93,11 +93,15 @@ export function FolderList(props: { store: Store }) {
     const scope = s.scope();
     return scope?.of === "folder" && scope.path === path;
   };
+  // A press on a row toggles its checkbox, unless the checkbox is off: a missing folder, or a scan runs.
+  const toggle = (path: string, selected: boolean) => {
+    if (!s.missing().has(path) && s.progress() === null) s.setFolderSelected(path, !selected);
+  };
   return (
     <View>
       <Each of={s.listedFolders()} key="index">
         {(folder, index) => (
-          <ListRow first={index() === 0}>
+          <ListRow first={index() === 0} onPress={() => toggle(folder().path, folder().selected)}>
             <View class="min-w-0 flex-1 gap-1">
               <View class="w-full flex-row items-center">
                 <View class="min-w-0 shrink">

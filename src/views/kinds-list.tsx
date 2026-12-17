@@ -13,7 +13,7 @@ export function KindList(props: { store: Store }) {
     <View>
       <Each of={s.kindList()} key={(k) => k.id}>
         {(kind, index) => (
-          <ListRow first={index() === 0}>
+          <ListRow first={index() === 0} onPress={() => s.setKind(kind().id, !s.kinds().has(kind().id))}>
             <View class="min-w-0 flex-1">
               <Checkbox
                 checked={s.kinds().has(kind().id)}
