@@ -1,4 +1,4 @@
-import { signal, Text, View, type ViewRef } from "nsh";
+import { cleanup, signal, Text, View, type ViewRef } from "nsh";
 // The one feature on `nsh/base` directly: the bar is used once, a `ui/` wrapper would add nothing.
 import { TitleBar as BaseTitleBar } from "nsh/base";
 import { Menu } from "nsh/desktop";
@@ -6,6 +6,75 @@ import { popupMenu } from "../menu";
 import type { Store } from "../store";
 import { IconButton, ScanButton, TextButton } from "../components";
 import { barShadow } from "../utils";
+
+type Cell = { index: number; ch: string; bold: boolean };
+
+const SHORT = cells("DGC", true);
+const LONG = cells("DEV GARBAGE COLLECTOR", false);
+const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+// Frame time (ms), random letters per char, frames over which the chars start.
+const FRAME = 40;
+const STEPS = 4;
+const SPREAD = 6;
+
+function cells(text: string, allBold: boolean): Cell[] {
+  return [...text].map((ch, index) => ({ index, ch, bold: allBold || index === 0 || text[index - 1] === " " }));
+}
+
+const scramble = (cell: Cell | undefined, random: () => number): Cell | undefined =>
+  cell && cell.ch !== " " ? { ...cell, ch: LETTERS[Math.floor(random() * LETTERS.length)] ?? cell.ch } : cell;
+
+export function frame(from: Cell[], to: Cell[], starts: number[], t: number, random = Math.random): Cell[] {
+  const out: Cell[] = [];
+  for (let i = 0; i < Math.max(from.length, to.length); i++) {
+    const start = starts[i] ?? 0;
+    const shown = t < start ? from[i] : t >= start + STEPS ? to[i] : scramble(to[i] ?? from[i], random);
+    if (shown) out.push(shown);
+  }
+  return out;
+}
+
+/** Hover shows the long name, leave the short one, char by char through random letters. */
+function Name() {
+  const shown = signal(SHORT);
+  let target = SHORT;
+  // The view's size, which onMouseLeave lacks: it tells a press from a real leave.
+  let size = { width: 0, height: 0 };
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const show = (to: Cell[]) => {
+    if (to === target) return;
+    const from = target;
+    target = to;
+    const starts = Array.from({ length: Math.max(from.length, to.length) }, () => Math.floor(Math.random() * SPREAD));
+    const last = Math.max(...starts) + STEPS;
+    let t = 0;
+    clearInterval(timer);
+    timer = setInterval(() => {
+      shown.set(frame(from, to, starts, ++t));
+      if (t >= last) clearInterval(timer);
+    }, FRAME);
+  };
+  cleanup(() => clearInterval(timer));
+  return (
+    <View
+      class="flex-1 flex-row items-center self-stretch"
+      onLayout={(e) => (size = e.bounds.size)}
+      onMouseEnter={() => show(LONG)}
+      // A press on the bar (it drags the window) reports a leave inside the view.
+      onMouseLeave={({ position: { x, y } }) => {
+        if (x <= 0 || y <= 0 || x >= size.width || y >= size.height) show(SHORT);
+      }}
+    >
+      <Each of={shown()} key="index">
+        {(cell) => (
+          <Text class={`text-sm text-foreground ${cell().bold ? "font-bold" : "font-normal"}`}>
+            {cell().ch === " " ? "\u00a0" : cell().ch}
+          </Text>
+        )}
+      </Each>
+    </View>
+  );
+}
 
 /**
  * Our own title bar (with `titleBar: { style: "hidden" }`): the app name, **Scan** (with **Cancel** while a scan
@@ -33,7 +102,7 @@ export function TitleBar(props: { store: Store; menu: boolean }) {
   return (
     <BaseTitleBar class="z-10 shrink-0 bg-background" style={{ boxShadow: barShadow("down") }}>
       <View class="min-h-10 flex-1 flex-row items-center justify-between pl-4">
-        <Text class="text-sm font-semibold text-foreground">devgc</Text>
+        <Name />
         <View class={`flex-row items-center gap-3 ${props.menu ? "" : "pr-4"}`}>
           <If when={s.scope()?.of === "all"}>
             <TextButton label="Cancel" action="Cancel scan" onPress={s.cancel} />
