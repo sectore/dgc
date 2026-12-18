@@ -98,7 +98,7 @@ export function Filters(props: { store: Store }) {
   const open = signal(false);
   return (
     <PopoverToggle icon="funnel" label="Filters" open={open()} dot={s.filtering()} onOpenChange={(on) => open.set(on)}>
-      <View class="w-72 gap-5">
+      <View class="w-72 gap-8">
         <View class="flex-row items-center gap-2">
           <Icon name="funnel" />
           <Text class="flex-1 text-sm font-semibold uppercase text-foreground">Filter</Text>

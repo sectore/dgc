@@ -24,7 +24,7 @@ export function PopoverToggle(props: {
       align="end"
       offset={6}
       margin={8}
-      popupClass="rounded-lg border border-border bg-popover px-6 pb-6 pt-4 shadow-lg"
+      popupClass="rounded-lg border border-border bg-popover px-5 pb-7 pt-4 shadow-lg"
       trigger={
         // A button, not a view: it takes the keyboard focus, and Space and Enter open the popover.
         <Button
