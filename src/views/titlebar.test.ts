@@ -15,6 +15,6 @@ test("frame shows random letters, a space stays", () => {
 });
 
 test("frame shows the end chars, a shorter end drops chars", () => {
-  expect(text(frame(from, to, [0, 0, 0], 3))).toBe("X Z");
-  expect(text(frame(to, from, [0, 0, 0], 3))).toBe("AB");
+  expect(text(frame(from, to, [0, 0, 0], 99))).toBe("X Z");
+  expect(text(frame(to, from, [0, 0, 0], 99))).toBe("AB");
 });

@@ -9,46 +9,42 @@ import { barShadow } from "../utils";
 
 type Cell = { index: number; ch: string; bold: boolean };
 
-const SHORT = "DGC";
-const LONG = "DEV GARBAGE COLLECTOR";
+const SHORT = cells("DGC", true);
+const LONG = cells("DEV GARBAGE COLLECTOR", false);
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-/** Frame time (ms), random letters per char, and the frames over which the chars start. */
+// Frame time (ms), random letters per char, frames over which the chars start.
 const FRAME = 40;
 const STEPS = 4;
 const SPREAD = 6;
 
-/** Bold: the first letter of each word (or all of the short name). */
-const cells = (text: string, allBold: boolean): Cell[] =>
-  [...text].map((ch, index) => ({ index, ch, bold: allBold || index === 0 || text[index - 1] === " " }));
-
-/**
- * The cells at frame `t` of a change from `from` to `to`. Each char waits for its own start frame, shows `STEPS`
- * random letters, then shows its end char (or goes, when `to` is shorter). A space does not flicker.
- */
-export function frame(from: Cell[], to: Cell[], starts: number[], t: number, random = Math.random): Cell[] {
-  const out: Cell[] = [];
-  for (let i = 0; i < Math.max(from.length, to.length); i++) {
-    const start = starts[i] ?? 0;
-    const end = to[i] as Cell | undefined;
-    const old = from[i] as Cell | undefined;
-    const shown = t < start ? old : t >= start + STEPS ? end : scramble(end ?? old, random);
-    if (shown) out.push(shown);
-  }
-  return out;
+function cells(text: string, allBold: boolean): Cell[] {
+  return [...text].map((ch, index) => ({ index, ch, bold: allBold || index === 0 || text[index - 1] === " " }));
 }
 
 const scramble = (cell: Cell | undefined, random: () => number): Cell | undefined =>
   cell && cell.ch !== " " ? { ...cell, ch: LETTERS[Math.floor(random() * LETTERS.length)] ?? cell.ch } : cell;
 
-/** The app name: **DGC**. Each hover on the free space of the bar (not the buttons) swaps it with **DEV GARBAGE COLLECTOR**, char by char through random letters. */
+export function frame(from: Cell[], to: Cell[], starts: number[], t: number, random = Math.random): Cell[] {
+  const out: Cell[] = [];
+  for (let i = 0; i < Math.max(from.length, to.length); i++) {
+    const start = starts[i] ?? 0;
+    const shown = t < start ? from[i] : t >= start + STEPS ? to[i] : scramble(to[i] ?? from[i], random);
+    if (shown) out.push(shown);
+  }
+  return out;
+}
+
+/** Hover shows the long name, leave the short one, char by char through random letters. */
 function Name() {
-  const shown = signal(cells(SHORT, true));
-  let long = false;
+  const shown = signal(SHORT);
+  let target = SHORT;
+  // The view's size, which onMouseLeave lacks: it tells a press from a real leave.
+  let size = { width: 0, height: 0 };
   let timer: ReturnType<typeof setInterval> | undefined;
-  const toggle = () => {
-    long = !long;
-    const from = shown();
-    const to = long ? cells(LONG, false) : cells(SHORT, true);
+  const show = (to: Cell[]) => {
+    if (to === target) return;
+    const from = target;
+    target = to;
     const starts = Array.from({ length: Math.max(from.length, to.length) }, () => Math.floor(Math.random() * SPREAD));
     const last = Math.max(...starts) + STEPS;
     let t = 0;
@@ -60,7 +56,15 @@ function Name() {
   };
   cleanup(() => clearInterval(timer));
   return (
-    <View class="flex-1 flex-row items-center self-stretch" onMouseEnter={toggle}>
+    <View
+      class="flex-1 flex-row items-center self-stretch"
+      onLayout={(e) => (size = e.bounds.size)}
+      onMouseEnter={() => show(LONG)}
+      // A press on the bar (it drags the window) reports a leave inside the view.
+      onMouseLeave={({ position: { x, y } }) => {
+        if (x <= 0 || y <= 0 || x >= size.width || y >= size.height) show(SHORT);
+      }}
+    >
       <Each of={shown()} key="index">
         {(cell) => (
           <Text class={`text-sm text-foreground ${cell().bold ? "font-bold" : "font-normal"}`}>
