@@ -42,10 +42,21 @@ Parent `~/a`, nested `~/a/b`:
 | Tree       | An outermost project and the projects inside it.                                                                                           |
 | Compact    | One row per tree.                                                                                                                          |
 | Split      | One row per project with output. The empty projects of a tree: one row at its outermost folder, without kinds that have a row in the tree. |
-| Hide empty | Removes empty projects from their rows, as the kind filter does. A row without projects is hidden. All rows hidden: "Nothing to clean".    |
+| Hide empty | Removes empty projects from their rows, as the kind filter does. A row without projects is hidden.                                         |
 | Count      | By tree, in both views.                                                                                                                    |
 | Selection  | A filter keeps the selection. A hidden project is not cleaned and not counted. Nothing to clean: a check mark, no checkbox.                |
+| Select all | Selects exactly the rows in the list. Deselect all clears the whole selection, hidden projects too.                                       |
 | Git        | A project is in git with a `.git` (folder or file) in its folder or above. A row shows a check if one of its projects is in git.          |
+
+| Filter      | Rule                                                                                       |
+| ----------- | ------------------------------------------------------------------------------------------ |
+| Hide empty  | Per project (see above).                                                                   |
+| Last build  | Per row, after hide empty: older than N days or years (1 year = 365 days). A row without a date counts as the oldest. |
+| Cleanable   | Per row, after hide empty: at least N MB or GB (decimal units).                            |
+| Preset      | Pressed while the number is its value.                                                     |
+| Saved       | All filters and their units, on exit. Clear filters keeps the units.                       |
+| Funnel      | A dot while a filter is set.                                                               |
+| All hidden  | All rows empty: "Nothing to clean". Else: "No match", with Clear filters.                  |
 
 | Sort           | Rule                                                                                                       |
 | -------------- | ---------------------------------------------------------------------------------------------------------- |

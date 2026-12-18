@@ -2,8 +2,9 @@ import { computed, signal, Text, View } from "nsh";
 import { DataTable, type DataTableColumn, type DataTableHeaderCell } from "nsh/base";
 import { barShadow, formatBytes, formatTime } from "../utils";
 import type { Row } from "../model";
-import type { Store } from "../store";
+import type { Hidden, Store } from "../store";
 import { Checkbox, CopyButton, hint, Icon, type IconName, OpenButton } from "../components";
+import { ClearFilters } from "./filters";
 
 type Direction = "ascending" | "descending";
 type ValueKey = (typeof VALUE_KEYS)[number];
@@ -80,14 +81,15 @@ function tie(a: Row, b: Row, key: Sort["key"]): number {
 const date = (ms: number | null) => (ms === null ? "—" : formatTime(ms));
 
 /**
- * Why the list is empty: a scan runs, no folder to scan, none ran yet, hide empty hides all rows, or it found nothing
- * (also with all its kinds deselected).
+ * Why the list is empty: a scan runs, no folder to scan, none ran yet, the filters hide all rows (all empty, or
+ * not), or it found nothing (also with all its kinds deselected).
  */
-export function emptyText(scanning: boolean, folders: number, lastScan: number | null, allHidden: boolean): string {
+export function emptyText(scanning: boolean, folders: number, lastScan: number | null, hidden: Hidden | null): string {
   if (scanning) return "Scanning…";
   if (folders === 0) return "No folders to scan";
   if (lastScan === null) return "Not scanned yet";
-  return allHidden ? "Nothing to clean" : "No projects found";
+  if (hidden === "empty") return "Nothing to clean";
+  return hidden === "filtered" ? "No match" : "No projects found";
 }
 
 /**
@@ -297,9 +299,14 @@ export function ProjectsTable(props: { store: Store }) {
         );
       }}
       empty={
-        <Text class="px-2 py-6 text-center text-sm uppercase text-muted-foreground">
-          {emptyText(s.progress() !== null, s.toScan().length, s.lastScan(), s.allHidden())}
-        </Text>
+        <View class="items-center gap-2 px-2 py-6">
+          <Text class="text-center text-sm uppercase text-muted-foreground">
+            {emptyText(s.progress() !== null, s.toScan().length, s.lastScan(), s.hidden())}
+          </Text>
+          <If when={s.hidden() === "filtered"}>
+            <ClearFilters store={s} />
+          </If>
+        </View>
       }
     />
   );

@@ -2,13 +2,16 @@
   "name": "devgc",
   "cssVars": {
     "theme": {
-      "destructive-foreground": "#ffffff"
+      "destructive-foreground": "#ffffff",
+      "highlight": "#F7931A"
     },
     "light": {
-      "warning": "#b45309"
+      "warning": "#b45309",
+      "highlight-foreground": "#ffffff"
     },
     "dark": {
-      "warning": "#fbbf24"
+      "warning": "#fbbf24",
+      "highlight-foreground": "#171717"
     }
   }
 }

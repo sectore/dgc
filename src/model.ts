@@ -85,6 +85,22 @@ export type KindsConfig = { state: "valid"; kinds: Kind[] } | { state: "invalid"
 /** The kinds the list is filtered to; empty: no filter (Total). */
 export type KindFilter = ReadonlySet<KindId>;
 
+/** The unit of the age filter: it only changes how the age shows. */
+export type AgeUnit = (typeof AGE_UNITS)[number];
+
+/** The unit of the size filter: it only changes how the size shows. */
+export type SizeUnit = (typeof SIZE_UNITS)[number];
+
+/** The list filters. `null`: that filter is off. */
+export type Filters = {
+  /** Without the empty projects. */
+  hideEmpty: boolean;
+  /** Only rows whose last build is older than this many days. */
+  olderThan: number | null;
+  /** Only rows of at least this many MB. */
+  minMB: number | null;
+};
+
 /** Totals of one kind over the results. */
 export type KindTotal = {
   kind: Kind;
@@ -108,6 +124,12 @@ export const APPEARANCES = [
 ] as const;
 
 export const LIST_VIEWS = ["compact", "split"] as const;
+
+export const AGE_UNITS = ["days", "years"] as const;
+
+export const SIZE_UNITS = ["MB", "GB"] as const;
+
+export const NO_FILTERS: Filters = { hideEmpty: false, olderThan: null, minMB: null };
 
 /** A highlighted kind: its bar segment, and its row while the mouse is on the segment. */
 export const HIGHLIGHT = "bg-muted-foreground/35";

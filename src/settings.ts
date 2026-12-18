@@ -1,5 +1,18 @@
 import { Storage } from "nsh";
-import { APPEARANCES, type Appearance, type KindStates, LIST_VIEWS, type ListView, type ScanFolder } from "./model";
+import {
+  AGE_UNITS,
+  type AgeUnit,
+  APPEARANCES,
+  type Appearance,
+  type Filters,
+  type KindStates,
+  LIST_VIEWS,
+  type ListView,
+  NO_FILTERS,
+  type ScanFolder,
+  SIZE_UNITS,
+  type SizeUnit,
+} from "./model";
 
 /** What the app keeps between runs. */
 export type Settings = {
@@ -14,8 +27,9 @@ export type Settings = {
   folders: ScanFolder[];
   scanAtStart: boolean;
   view: ListView;
-  /** The project list without its empty projects. */
-  hideEmpty: boolean;
+  filters: Filters;
+  ageUnit: AgeUnit;
+  sizeUnit: SizeUnit;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -27,7 +41,9 @@ export const DEFAULT_SETTINGS: Settings = {
   folders: [],
   scanAtStart: true,
   view: "compact",
-  hideEmpty: false,
+  filters: NO_FILTERS,
+  ageUnit: "days",
+  sizeUnit: "MB",
 };
 
 const KEY = "settings";
@@ -61,11 +77,23 @@ export function parseSettings(json: string | null): Settings {
     folders: parseFolders(saved.folders),
     scanAtStart: typeof saved.scanAtStart === "boolean" ? saved.scanAtStart : DEFAULT_SETTINGS.scanAtStart,
     view: LIST_VIEWS.find((v) => v === saved.view) ?? DEFAULT_SETTINGS.view,
-    hideEmpty: typeof saved.hideEmpty === "boolean" ? saved.hideEmpty : DEFAULT_SETTINGS.hideEmpty,
+    filters: parseFilters(saved.filters),
+    ageUnit: AGE_UNITS.find((u) => u === saved.ageUnit) ?? DEFAULT_SETTINGS.ageUnit,
+    sizeUnit: SIZE_UNITS.find((u) => u === saved.sizeUnit) ?? DEFAULT_SETTINGS.sizeUnit,
   };
 }
 
 const parseSize = (value: unknown) => (typeof value === "number" && value > 0 ? value : undefined);
+
+/** The saved filters. A bad value turns its filter off. */
+function parseFilters(value: unknown): Filters {
+  const { hideEmpty, olderThan, minMB } = toObject(value);
+  return {
+    hideEmpty: typeof hideEmpty === "boolean" ? hideEmpty : NO_FILTERS.hideEmpty,
+    olderThan: parseSize(olderThan) ?? null,
+    minMB: parseSize(minMB) ?? null,
+  };
+}
 
 /** The kind states, of any id: a kind that did not load now (e.g. an error in `config.toml`) keeps its state. A value that is not a boolean drops out. */
 function parseKinds(value: unknown): KindStates {

@@ -7,8 +7,8 @@ type Percent = `${number}%`;
 /** Nothing to show yet, work of unknown length, or the parts. */
 type BarState = "idle" | "busy" | "done";
 
-// Three grays, from light to dark: the base, a highlighted kind, the selected projects.
-const SELECTED = "bg-muted-foreground";
+// Two grays, light to dark: the base and a highlighted kind. The selected projects are in the highlight color.
+const SELECTED = "bg-highlight";
 
 const STRIPE = 4;
 const REPEAT = 2 * STRIPE * Math.SQRT2;
@@ -45,7 +45,7 @@ function Stripes() {
  *
  * `done`: one rectangle per kind with a 2 pt gap, in the order given. Its width
  * is `sum / max` of the bar (`max` defaults to the sum). `selected` bytes are
- * always the dark gray.
+ * always the highlight color.
  *
  * Without `track` (the top bar): all segments are the middle gray. With
  * segments at the indices `highlight` or one under the mouse, only those are;

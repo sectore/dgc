@@ -27,6 +27,7 @@ Desktop app to find and clean build output: Rust `target/`, Node `node_modules/`
 - Keep a helper in the file that uses it. If two or more files use it, put it in `src/utils.ts`. Do the same for types or a constant, in `src/model.ts`.
 - Put a test next to its code: `{name}.test.ts` for `{name}.tsx`, `src/utils.test.ts` for `src/utils.ts`.
 - Keep the type of a component's props with that component.
+- Take control sizes and looks from `src/components/look.ts`. Do not write them again as literal classes.
 - Derive a value with `computed`. Do not copy it into a second signal.
 - No side effects on import. Only `src/app.tsx` connects the parts.
 - Imports go one way: app → views → store → model. A lower layer never imports a higher one. This stops circular imports.
