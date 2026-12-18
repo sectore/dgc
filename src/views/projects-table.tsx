@@ -3,49 +3,78 @@ import { DataTable, type DataTableColumn, type DataTableHeaderCell } from "nsh/b
 import { barShadow, formatBytes, formatTime } from "../utils";
 import type { Row } from "../model";
 import type { Store } from "../store";
-import { Checkbox, CopyButton, hint, Icon, OpenButton } from "../components";
+import { Checkbox, CopyButton, hint, Icon, type IconName, OpenButton } from "../components";
 
-type SortKey = (typeof SORT_KEYS)[number];
-type Sort = {
-  key: SortKey;
-  direction: "ascending" | "descending";
-};
+type Direction = "ascending" | "descending";
+type ValueKey = (typeof VALUE_KEYS)[number];
+/** A sort by a row value, or by the selection: the keys of the rows selected at the press of the title. */
+type Sort =
+  { key: ValueKey; direction: Direction } | { key: "select"; direction: Direction; picked: ReadonlySet<string> };
 
 /** What shows when no column is sorted: largest first. */
 export const DEFAULT_SORT: Sort = { key: "bytes", direction: "descending" };
 
-const SORT_KEYS = ["name", "kind", "lastBuild", "bytes"] as const;
+/** The columns that sort by a `Row` field. */
+const VALUE_KEYS = ["name", "kind", "git", "lastBuild", "bytes"] as const;
 
 /** Every row has this height: the name and the path in two lines. */
 const ROW_HEIGHT = 48;
 
 /** Column keys are `Row` fields (what `toSort` accepts), except `select`. */
 const COLUMNS: DataTableColumn[] = [
-  { key: "select", title: "", width: 40, fixed: "left", selectable: false, movable: false, headerClass: "border-l-0" },
+  { key: "select", title: "", width: 52, fixed: "left", selectable: false, movable: false, headerClass: "border-l-0" },
   { key: "name", title: "Project", width: 280, grow: 1, minWidth: 140 },
   // Fixed, for two kinds ("Python, Rust"). Not `autoFit`: it fits once, to the first rows of a scan.
   { key: "kind", title: "Kind", width: 150 },
+  { key: "git", title: "Git", width: 56 },
   { key: "lastBuild", title: "Last build", width: 110 },
   { key: "bytes", title: "Cleanable", width: 110 },
 ];
 
 const SORT_ICON = { ascending: "arrow-up", descending: "arrow-down", none: "caret-up-down" } as const;
 
-const isSortKey = (key: string): key is SortKey => SORT_KEYS.some((k) => k === key);
+/** Titles that show an icon instead of their text. */
+const TITLE_ICON: Partial<Record<string, IconName>> = { git: "github-logo" };
 
-/** The sort of a table column `key`, or `undefined` for a column that does not sort. */
-export const toSort = (key: string, direction: "ascending" | "descending"): Sort | undefined =>
-  isSortKey(key) ? { key, direction } : undefined;
+const isValueKey = (key: string): key is ValueKey => VALUE_KEYS.some((k) => k === key);
+
+/**
+ * The sort of a table column `key`, or `undefined` for a column that does not sort. `picked`: the keys of the
+ * selected rows, for the selection column.
+ */
+export function toSort(key: string, direction: Direction, picked: ReadonlySet<string> = new Set()): Sort | undefined {
+  if (key === "select") return { key, direction, picked };
+  return isValueKey(key) ? { key, direction } : undefined;
+}
 
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 const kindText = (r: Row) => r.kinds.join(", ");
 
-/** Compares two rows by one key. Kinds: by how many (names break ties, see `sortRows`). A missing date (`null`) counts as the oldest. */
-function compare(a: Row, b: Row, key: SortKey): number {
-  if (key === "name") return byText(a.name, b.name);
-  if (key === "kind") return a.kinds.length - b.kinds.length;
-  return (a[key] ?? 0) - (b[key] ?? 0);
+/**
+ * Compares two rows by one key, ascending. Kinds: by how many (names break ties, see `sortRows`). Selection and git:
+ * checked first. A missing date (`null`) counts as the oldest.
+ */
+function compare(a: Row, b: Row, sort: Sort): number {
+  switch (sort.key) {
+    case "select":
+      return Number(sort.picked.has(b.key)) - Number(sort.picked.has(a.key));
+    case "git":
+      return Number(b.git) - Number(a.git);
+    case "name":
+      return byText(a.name, b.name);
+    case "kind":
+      return a.kinds.length - b.kinds.length;
+    default:
+      return (a[sort.key] ?? 0) - (b[sort.key] ?? 0);
+  }
+}
+
+/** What breaks a tie, the same in both directions: kind names A to Z, or largest first for a checked column. */
+function tie(a: Row, b: Row, key: Sort["key"]): number {
+  if (key === "kind") return byText(kindText(a), kindText(b));
+  if (key === "select" || key === "git") return b.bytes - a.bytes;
+  return 0;
 }
 
 const date = (ms: number | null) => (ms === null ? "—" : formatTime(ms));
@@ -63,21 +92,26 @@ export function emptyText(scanning: boolean, folders: number, lastScan: number |
 
 /**
  * A sorted copy, empty rows (0 B) last in any sort. The sort is stable: ties keep their order, so rows do not jump.
- * Rows with as many kinds are by their names, A to Z in both directions: the direction is for the count, as for a
- * price.
+ * Ties break the same way in both directions (see `tie`): the direction is for the key, as for a price.
  */
 export function sortRows(list: Row[], sort: Sort = DEFAULT_SORT): Row[] {
   const sign = sort.direction === "ascending" ? 1 : -1;
-  const tie = (a: Row, b: Row) => (sort.key === "kind" ? byText(kindText(a), kindText(b)) : 0);
   const empty = (r: Row) => Number(r.bytes === 0);
-  return [...list].sort((a, b) => empty(a) - empty(b) || sign * compare(a, b, sort.key) || tie(a, b));
+  return [...list].sort((a, b) => empty(a) - empty(b) || sign * compare(a, b, sort) || tie(a, b, sort.key));
 }
 
-/** What a press on a title asks for: ascending, descending, then unsorted again. */
-export function nextSort(current: Sort | undefined, key: string | undefined): Sort | undefined {
+/**
+ * What a press on a title asks for: ascending, descending, then unsorted again. `picked`: the rows selected now; the
+ * selection sort keeps them, so a later checkbox press moves no row.
+ */
+export function nextSort(
+  current: Sort | undefined,
+  key: string | undefined,
+  picked?: ReadonlySet<string>,
+): Sort | undefined {
   if (!key || !toSort(key, "ascending")) return current;
-  if (current?.key !== key) return toSort(key, "ascending");
-  return current.direction === "ascending" ? toSort(key, "descending") : undefined;
+  if (current?.key !== key) return toSort(key, "ascending", picked);
+  return current.direction === "ascending" ? toSort(key, "descending", picked) : undefined;
 }
 
 const ICON = "tint-muted-foreground transition-colors group-hover:tint-foreground";
@@ -112,22 +146,37 @@ function NameCell(props: { store: Store; row: Row }) {
   );
 }
 
-/** A column title with its sort icon. Both turn `foreground` while the pointer is on the cell (a `group`) and while it is sorted. */
+/** The tint of a title part: `foreground` while the pointer is on the cell (a `group`) and while it is sorted. */
+const titleTint = (cell: DataTableHeaderCell) =>
+  cell.sort !== undefined ? "tint-foreground" : "tint-muted-foreground group-hover:tint-foreground";
+
+function SortIcon(props: { cell: DataTableHeaderCell }) {
+  return <Icon name={SORT_ICON[props.cell.sort ?? "none"]} small tintClass={titleTint(props.cell)} />;
+}
+
+/** A column title, as text or an icon, with its sort icon. */
 function HeaderCell(props: { cell: DataTableHeaderCell }) {
-  const sorted = () => props.cell.sort !== undefined;
+  const icon = () => TITLE_ICON[props.cell.key];
   return (
     <View class="h-full w-full flex-row items-center gap-1">
-      <Text
-        class={`text-xs font-medium uppercase ${sorted() ? "text-foreground" : "text-muted-foreground group-hover:text-foreground"}`}
+      <If
+        when={icon()}
+        else={
+          <Text
+            class={`text-xs font-medium uppercase ${props.cell.sort !== undefined ? "text-foreground" : "text-muted-foreground group-hover:text-foreground"}`}
+          >
+            {props.cell.title}
+          </Text>
+        }
       >
-        {props.cell.title}
-      </Text>
+        {(name) => (
+          <View accessibilityLabel={props.cell.title}>
+            <Icon name={name()} tintClass={titleTint(props.cell)} />
+          </View>
+        )}
+      </If>
       <If when={toSort(props.cell.key, "ascending")}>
-        <Icon
-          name={SORT_ICON[props.cell.sort ?? "none"]}
-          small
-          tintClass={sorted() ? "tint-foreground" : "tint-muted-foreground group-hover:tint-foreground"}
-        />
+        <SortIcon cell={props.cell} />
       </If>
     </View>
   );
@@ -150,6 +199,7 @@ export function ProjectsTable(props: { store: Store }) {
       data={rows().map((r) => ({
         name: r.name,
         kind: kindText(r),
+        git: r.git ? "yes" : "",
         lastBuild: date(r.lastBuild),
         bytes: formatBytes(r.bytes),
       }))}
@@ -172,19 +222,23 @@ export function ProjectsTable(props: { store: Store }) {
       sort={sort()}
       renderHeaderCell={(cell) =>
         cell.key === "select" ? (
-          <View class="h-full w-full items-center justify-center">
+          <View class="h-full w-full flex-row items-center justify-between">
             <Checkbox
               checked={s.allSelected()}
               disabled={s.selectable().length === 0 ? "box" : undefined}
               accessibilityLabel="Select all"
               onChange={(on) => s.setAllSelected(on)}
             />
+            <SortIcon cell={cell} />
           </View>
         ) : (
           <HeaderCell cell={cell} />
         )
       }
-      onColumnPress={({ column }) => sort.set(nextSort(sort(), COLUMNS[column]?.key))}
+      onColumnPress={({ column }) => {
+        const picked = new Set(rows().flatMap((r) => (s.isSelected(r) ? [r.key] : [])));
+        sort.set(nextSort(sort(), COLUMNS[column]?.key, picked));
+      }}
       rowSelectable={false}
       columnSelectable={false}
       selectOnModifierPress={false}
@@ -199,14 +253,14 @@ export function ProjectsTable(props: { store: Store }) {
         if (!r) return <View />;
         if (cell.key === "select" && s.isClean(r)) {
           return (
-            <View class="items-center justify-center" accessibilityLabel={`${r.name}: nothing to clean`}>
+            <View class="items-start justify-center" accessibilityLabel={`${r.name}: nothing to clean`}>
               <Icon name="check-bold" tint="muted-foreground" />
             </View>
           );
         }
         if (cell.key === "select") {
           return (
-            <View class="items-center justify-center">
+            <View class="items-start justify-center">
               <Checkbox
                 checked={s.isSelected(r)}
                 accessibilityLabel={`Select ${r.name} (${kindText(r)})`}
@@ -217,6 +271,17 @@ export function ProjectsTable(props: { store: Store }) {
         }
         if (cell.key === "name") {
           return <NameCell store={s} row={r} />;
+        }
+        if (cell.key === "git") {
+          return (
+            <View class="h-full w-full justify-center">
+              <If when={r.git}>
+                <View accessibilityLabel="In git">
+                  <Icon name="check" tint="muted-foreground" />
+                </View>
+              </If>
+            </View>
+          );
         }
         if (cell.key === "bytes") {
           return (

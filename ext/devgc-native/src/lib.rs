@@ -305,6 +305,8 @@ pub struct ProjectInfo {
     pub shared: u64,
     /// The newest change inside the outputs, in ms since 1970.
     pub last_build: Option<u64>,
+    /// Whether a `.git` is in its folder or above.
+    pub git: bool,
 }
 
 impl ProjectInfo {
@@ -320,6 +322,7 @@ impl ProjectInfo {
                 .last_build
                 .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
                 .and_then(|d| u64::try_from(d.as_millis()).ok()),
+            git: p.git,
         }
     }
 }

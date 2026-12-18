@@ -45,13 +45,16 @@ Parent `~/a`, nested `~/a/b`:
 | Hide empty | Removes empty projects from their rows, as the kind filter does. A row without projects is hidden. All rows hidden: "Nothing to clean".    |
 | Count      | By tree, in both views.                                                                                                                    |
 | Selection  | A filter keeps the selection. A hidden project is not cleaned and not counted. Nothing to clean: a check mark, no checkbox.                |
+| Git        | A project is in git with a `.git` (folder or file) in its folder or above. A row shows a check if one of its projects is in git.          |
 
-| Sort           | Rule                                                                                               |
-| -------------- | -------------------------------------------------------------------------------------------------- |
-| All columns    | Empty rows last, in both directions.                                                               |
-| Column title   | A press: ascending, then descending, then off. Off: largest first.                                 |
-| Kinds in a row | A to Z.                                                                                            |
-| Kind column    | By the number of kinds, in the sort direction. Same number: kind names A to Z, in both directions. |
+| Sort           | Rule                                                                                                       |
+| -------------- | ---------------------------------------------------------------------------------------------------------- |
+| All columns    | Empty rows last, in both directions.                                                                       |
+| Column title   | A press: ascending, then descending, then off. Off: largest first.                                         |
+| Kinds in a row | A to Z.                                                                                                    |
+| Kind column    | By the number of kinds, in the sort direction. Same number: kind names A to Z, in both directions.         |
+| Git column     | Ascending: in git first. Same state: largest first, in both directions.                                    |
+| Selection      | As the git column, by the rows selected at the press. A checkbox press, also in the header, does not sort. |
 
 Kind column, ascending: `Node` · `Rust` · `Node, Rust` · `Python, Rust`.
 Descending: `Node, Rust` · `Python, Rust` · `Node` · `Rust`.

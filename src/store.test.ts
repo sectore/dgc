@@ -58,6 +58,7 @@ const found = (path: string, kind: string, bytes: number): FoundProject => ({
   bytes,
   lastBuild: null,
   outputs: [`${path}/target`],
+  git: false,
 });
 
 const project = (path: string, folder: string, kind: string, bytes: number): Project => ({
@@ -238,11 +239,12 @@ test("a compact row with a kind filter shows only the filtered kinds", () => {
   expect(grandTotal(results, roots, totals).count).toBe(3);
 });
 
-test("toRow sorts the kind names and keeps the newest build", () => {
-  const built = { ...appRust, lastBuild: 5 };
+test("toRow sorts the kind names, keeps the newest build, and is in git if one project is", () => {
+  const built = { ...appRust, lastBuild: 5, git: true };
   const r = toRow("k", "app", "~/a/app", [built, appNode], kinds);
-  expect([r.kinds, r.bytes, r.lastBuild]).toEqual([["Node", "Rust"], 40, 5]);
-  expect(toRow("k", "app", "~/a/app", [appNode], kinds).lastBuild).toBeNull();
+  expect([r.kinds, r.bytes, r.lastBuild, r.git]).toEqual([["Node", "Rust"], 40, 5, true]);
+  const node = toRow("k", "app", "~/a/app", [appNode], kinds);
+  expect([node.lastBuild, node.git]).toEqual([null, false]);
 });
 
 test("narrowed keeps a row as it is, narrows it, or drops it", () => {
