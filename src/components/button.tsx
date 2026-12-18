@@ -29,20 +29,32 @@ type ButtonProps = {
 
 const BASE =
   "flex-row items-center justify-center gap-1.5 rounded-md transition-all duration-150 ease-out " +
-  "focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
+  "focus-visible:ring-2 focus-visible:ring-ring";
+
+/** The variants with a fill. */
+const FILLED: ReadonlySet<ButtonVariant> = new Set(["primary", "secondary", "destructive"]);
+
+/** A disabled button with a fill: a flat muted surface, so it reads as off. Others fade. */
+const OFF = { class: "bg-muted text-muted-foreground", tint: "muted-foreground" } as const;
+const FADED = "opacity-50";
 
 /** Hard 1px text shadow in the opposite color of the text: black under light text, white under dark text. */
 const SHADOW_BLACK = "text-shadow-[0_1px_0_rgba(0,0,0,0.4)]";
 const SHADOW_WHITE = "text-shadow-[0_1px_0_rgba(255,255,255,0.5)]";
 const SHADOW_FOR_FG = `${SHADOW_WHITE} dark:text-shadow-[0_1px_0_rgba(0,0,0,0.4)]`;
-const SHADOW_FOR_INVERSE = `${SHADOW_BLACK} dark:text-shadow-[0_1px_0_rgba(255,255,255,0.5)]`;
 
-const VARIANTS: Record<ButtonVariant, { class: string; text: string; fade: string; tint: Tint }> = {
+// `primary` is the next step, in the highlight color. Disabled, a flat dimmed highlight: still the next step, not yet.
+// `off`: the disabled look of a variant with a fill, if not `OFF`.
+const VARIANTS: Record<
+  ButtonVariant,
+  { class: string; text: string; fade: string; tint: Tint; off?: { class: string; tint: Tint } }
+> = {
   primary: {
-    class: "bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/80",
-    text: SHADOW_FOR_INVERSE,
-    fade: fade(["white/15", "white/0"], ["white/40", "black/10"]),
-    tint: "primary-foreground",
+    class: "bg-highlight text-highlight-foreground hover:bg-highlight/90 active:bg-highlight/80",
+    text: `${SHADOW_BLACK} dark:text-shadow-[0_1px_0_rgba(255,255,255,0.5)]`,
+    fade: fade(["white/25", "black/5"], ["white/25", "black/5"]),
+    tint: "highlight-foreground",
+    off: { class: "bg-highlight/40 text-highlight-foreground", tint: "highlight-foreground" },
   },
   secondary: {
     class: "bg-secondary text-secondary-foreground hover:bg-secondary/80 active:bg-secondary/70",
@@ -76,29 +88,38 @@ const SIZES: Record<ButtonSize, string> = {
 };
 
 export function Button(props: ButtonProps) {
-  const variant = () => VARIANTS[props.variant ?? "outline"];
+  const name = () => props.variant ?? "outline";
+  const variant = () => VARIANTS[name()];
+  const off = () => props.disabled === true && FILLED.has(name());
+  const offLook = () => variant().off ?? OFF;
+  const tint = (): Tint => (off() ? offLook().tint : variant().tint);
+  const look = () => {
+    if (off()) return offLook().class;
+    const raised = props.flat ? `${HOVER_RAISED} ${props.edge ? EDGE : ""}` : `${SHADOW} ${variant().fade}`;
+    return `${variant().class} ${props.open ? "bg-accent" : ""} ${raised} ${props.disabled ? FADED : ""}`;
+  };
   return (
     <BaseButton
       onPress={props.onPress}
       disabled={props.disabled}
       accessibilityLabel={props.accessibilityLabel ?? props.label}
       tooltip={props.tooltip ? hint(props.tooltip) : undefined}
-      class={`${BASE} ${variant().class} ${props.open ? "bg-accent" : ""} ${SIZES[props.size ?? "default"]} ${props.flat ? `${HOVER_RAISED} ${props.edge ? EDGE : ""}` : `${SHADOW} ${variant().fade}`} ${props.class ?? ""}`}
+      class={`${BASE} ${look()} ${SIZES[props.size ?? "default"]} ${props.class ?? ""}`}
     >
       <If when={props.icon}>
-        {(name) => (
+        {(icon) => (
           // A new box when `iconClass` goes: an ended `animate-spin` keeps its last angle.
-          <If when={props.iconClass} else={<Icon name={name()} tint={variant().tint} />}>
+          <If when={props.iconClass} else={<Icon name={icon()} tint={tint()} />}>
             {(iconClass) => (
               <View class={iconClass()}>
-                <Icon name={name()} tint={variant().tint} />
+                <Icon name={icon()} tint={tint()} />
               </View>
             )}
           </If>
         )}
       </If>
       <If when={props.label}>
-        <Text class={`font-medium uppercase ${variant().text} text-xs`}>{props.label}</Text>
+        <Text class={`text-xs font-medium uppercase ${off() ? "" : variant().text}`}>{props.label}</Text>
       </If>
     </BaseButton>
   );
