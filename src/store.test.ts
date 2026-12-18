@@ -262,6 +262,31 @@ test("the filters hide rows: no match, a dot while one is set, clear (keeps the 
   expect(s.hidden()).toBe(null);
 });
 
+test("the search matches name or path, case ignored; clearAll clears it and the filters", async () => {
+  const s = createStore(
+    settingsWith(folder("~/code", true)),
+    fakeDisk({
+      scans: {
+        "~/code": { projects: [found("~/code/app", "rust", 1), found("~/code/Lib", "rust", 2)], unreadable: [] },
+      },
+    }),
+  );
+  await s.loadKinds();
+  await s.scan();
+  s.setSearch(" lib ");
+  expect(s.visible().map((r) => r.path)).toEqual(["~/code/Lib"]);
+  expect(s.searching()).toBe(true);
+  s.setSearch("code/");
+  expect(s.visible().length).toBe(2);
+  s.setSearch("x");
+  s.setFilters({ minMB: 1 });
+  expect(s.hidden()).toBe("filtered");
+  s.clearAll();
+  expect(s.visible().length).toBe(2);
+  expect(s.searching()).toBe(false);
+  expect(s.filtering()).toBe(false);
+});
+
 test("compactRows joins the projects inside the outermost one, of any kind", () => {
   const member = project("~/a/app/crates/m", "~/a", "rust", 5);
   const list = compactRows([appRust, appNode, member, lib], kinds);
