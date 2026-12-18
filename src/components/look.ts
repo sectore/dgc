@@ -16,10 +16,26 @@ const SHADOW_DARK = "[inset_0_1px_0_rgba(255,255,255,0.1),0_1px_4px_rgba(0,0,0,0
 const PRESSED_LIGHT = "[0_0_0_1px_rgba(0,0,0,0.12),0_0_1px_rgba(0,0,0,0.3)]";
 const PRESSED_DARK = "[0_0_0_1px_rgba(0,0,0,0.4),0_0_1px_rgba(0,0,0,0.5)]";
 
-/** The raised shadow: top highlight, soft drop shadow and a hairline edge. Press shrinks it to the edge. */
-export const SHADOW =
-  `shadow-${SHADOW_LIGHT} dark:shadow-${SHADOW_DARK} ` +
-  `active:shadow-${PRESSED_LIGHT} dark:active:shadow-${PRESSED_DARK}`;
+/** The raised shadow: top highlight, soft drop shadow and a hairline edge. */
+const RAISED = `shadow-${SHADOW_LIGHT} dark:shadow-${SHADOW_DARK}`;
+
+/** `RAISED`, and a press shrinks it to the edge. */
+export const SHADOW = `${RAISED} active:shadow-${PRESSED_LIGHT} dark:active:shadow-${PRESSED_DARK}`;
+
+/** The soft gradient of a button at rest. */
+const REST_GRADIENT = "bg-linear-to-b from-white/15 to-white/0 dark:from-white/10 dark:to-white/0";
+
+/**
+ * A box around a text field, raised as a `ButtonBar`, as high as `CONTROL_HEIGHT`, without padding. The shadow draws
+ * the edge; the border stays clear and shows the focus inside. A ring would draw outside and make the box look higher
+ * than its neighbors.
+ */
+export const FIELD =
+  `${CONTROL_HEIGHT} rounded-md border border-transparent bg-background focus-within:border-ring/30 ` +
+  `${REST_GRADIENT} ${RAISED}`;
+
+/** A text field's text. */
+export const FIELD_TEXT = "text-sm text-foreground";
 
 /** The gradient of a soft button on hover and press. Light: a lit top, then a shaded top. Dark: a faint light. */
 const STATE_GRADIENT =
@@ -43,7 +59,7 @@ export const fade = (light: Stops, dark: Stops) => {
   return `bg-linear-to-b hover:bg-linear-to-b active:bg-linear-to-b ${one("", light)} ${one("dark:", dark)}`;
 };
 /** The soft gradient at rest, with the hover and press gradient. */
-export const SOFT = `bg-linear-to-b from-white/15 to-white/0 dark:from-white/10 dark:to-white/0 ${STATE_GRADIENT}`;
+export const SOFT = `${REST_GRADIENT} ${STATE_GRADIENT}`;
 
 const INSET_LIGHT = "[inset_0_1px_5px_rgba(0,0,0,0.2)]";
 const INSET_DARK = "[inset_0_1px_5px_rgba(0,0,0,0.4)]";

@@ -4,6 +4,7 @@ import type { Store } from "../store";
 import { Button, ButtonBar, IconToggle, Section } from "../components";
 import { Filters } from "./filters";
 import { ProjectsTable } from "./projects-table";
+import { Search } from "./search";
 
 const VIEWS = [
   { id: "compact", icon: "square-split-vertical", label: "Compact: nested projects in one row" },
@@ -20,7 +21,7 @@ export const cleanLabel = (selected: number, bytes: number) => (selected > 0 ? `
 /**
  * One row per project. The table shows and scrolls; we sort, and the selection is ours
  * (a set of projects), so the table's own selection is off. A press on a row (de)selects it.
- * The title row ends with the view toggle, the filters and Clean: Clean asks first, and needs a selection.
+ * The title row ends with the search, the view toggle, the filters and Clean: Clean asks first, and needs a selection.
  */
 export function Projects(props: { store: Store }) {
   const s = props.store;
@@ -33,6 +34,7 @@ export function Projects(props: { store: Store }) {
       class="flex-1 pb-0"
       action={
         <View class="flex-row items-center gap-3">
+          <Search store={s} />
           <ButtonBar>
             {VIEWS.map((v) => (
               <IconToggle

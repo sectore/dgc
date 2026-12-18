@@ -11,6 +11,7 @@ import folder from "./icons/folder.svg";
 import funnel from "./icons/funnel.svg";
 import githubLogo from "./icons/github-logo.svg";
 import list from "./icons/list.svg";
+import magnifyingGlass from "./icons/magnifying-glass.svg";
 import plus from "./icons/plus.svg";
 import squareHalfBottom from "./icons/square-half-bottom.svg";
 import squareSplitVertical from "./icons/square-split-vertical.svg";
@@ -38,6 +39,7 @@ const ICONS = {
   funnel,
   "github-logo": githubLogo,
   list,
+  "magnifying-glass": magnifyingGlass,
   plus,
   "square-half-bottom": squareHalfBottom,
   "square-split-vertical": squareSplitVertical,

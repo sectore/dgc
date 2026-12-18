@@ -55,8 +55,10 @@ Parent `~/a`, nested `~/a/b`:
 | Cleanable   | Per row, after hide empty: at least N MB or GB (decimal units).                            |
 | Preset      | Pressed while the number is its value.                                                     |
 | Saved       | All filters and their units, on exit. Clear filters keeps the units.                       |
-| Funnel      | A dot while a filter is set.                                                               |
-| All hidden  | All rows empty: "Nothing to clean". Else: "No match", with Clear filters.                  |
+| Funnel      | A dot while a filter is set. Same for the search icon and a search text.                   |
+| Search      | Before the filters: name or path holds the text, case ignored. Not saved.                  |
+| Search keys | Ctrl+F opens. Escape clears, then closes. Closing keeps the text.                          |
+| All hidden  | All matched rows empty: "Nothing to clean". Else: "No match", with a button that clears search and filters. |
 
 | Sort           | Rule                                                                                                       |
 | -------------- | ---------------------------------------------------------------------------------------------------------- |

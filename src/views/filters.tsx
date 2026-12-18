@@ -2,7 +2,7 @@ import { signal, Text, View } from "nsh";
 import { NumberInput } from "nsh/base";
 import { AGE_UNITS, type AgeUnit, SIZE_UNITS, type SizeUnit } from "../model";
 import type { Store } from "../store";
-import { Button, ButtonBar, Checkbox, Icon, PopoverToggle, CONTROL_HEIGHT, TextToggle } from "../components";
+import { Button, ButtonBar, Checkbox, FIELD, FIELD_TEXT, Icon, PopoverToggle, TextToggle } from "../components";
 
 /** A unit of a filter: base units (days, MB) per unit, the smallest value, the presets in the unit. */
 type Unit = { factor: number; min: number; presets: number[] };
@@ -50,8 +50,8 @@ function NumberFilter<U extends string>(props: {
           min={unit().min}
           placeholder="ANY"
           accessibilityLabel={`${props.label}, in ${props.unit}`}
-          class={`${CONTROL_HEIGHT} w-16 flex-row items-center rounded-md border border-input bg-background px-2 focus-within:ring-2 focus-within:ring-ring`}
-          inputClass="min-w-0 flex-1 text-xs uppercase text-foreground"
+          class={`${FIELD} w-16 px-2 flex-row items-center`}
+          inputClass={`min-w-0 flex-1 uppercase ${FIELD_TEXT}`}
           onChange={({ value }) => set(value)}
         />
         <ButtonBar>
@@ -74,24 +74,6 @@ function NumberFilter<U extends string>(props: {
   );
 }
 
-/**
- * Clears all filters; disabled while none is set. `short`: "Clear", raised as a box's header button, where the
- * filters are in view. Else flat with an edge, as Scan in the title bar.
- */
-export function ClearFilters(props: { store: Store; short?: boolean }) {
-  return (
-    <Button
-      label={props.short ? "Clear" : "Clear filters"}
-      accessibilityLabel="Clear filters"
-      variant="ghost"
-      flat={!props.short}
-      edge
-      disabled={!props.store.filtering()}
-      onPress={props.store.clearFilters}
-    />
-  );
-}
-
 /** The funnel and its layer of list filters. */
 export function Filters(props: { store: Store }) {
   const s = props.store;
@@ -102,7 +84,14 @@ export function Filters(props: { store: Store }) {
         <View class="flex-row items-center gap-2">
           <Icon name="funnel" />
           <Text class="flex-1 text-sm font-semibold uppercase text-foreground">Filter</Text>
-          <ClearFilters store={s} short />
+          <Button
+            label="Clear"
+            accessibilityLabel="Clear filters"
+            variant="ghost"
+            edge
+            disabled={!s.filtering()}
+            onPress={s.clearFilters}
+          />
         </View>
         <View class="gap-6">
           <Checkbox

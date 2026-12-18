@@ -3,8 +3,7 @@ import { DataTable, type DataTableColumn, type DataTableHeaderCell } from "nsh/b
 import { barShadow, formatBytes, formatTime } from "../utils";
 import type { Row } from "../model";
 import type { Hidden, Store } from "../store";
-import { Checkbox, CopyButton, hint, Icon, type IconName, OpenButton } from "../components";
-import { ClearFilters } from "./filters";
+import { Button, Checkbox, CopyButton, hint, Icon, type IconName, OpenButton } from "../components";
 
 type Direction = "ascending" | "descending";
 type ValueKey = (typeof VALUE_KEYS)[number];
@@ -91,6 +90,10 @@ export function emptyText(scanning: boolean, folders: number, lastScan: number |
   if (hidden === "empty") return "Nothing to clean";
   return hidden === "filtered" ? "No match" : "No projects found";
 }
+
+/** What the button under "No match" clears. */
+const clearLabel = (searching: boolean, filtering: boolean) =>
+  searching && filtering ? "Clear search and filters" : searching ? "Clear search" : "Clear filters";
 
 /**
  * A sorted copy, empty rows (0 B) last in any sort. The sort is stable: ties keep their order, so rows do not jump.
@@ -304,7 +307,7 @@ export function ProjectsTable(props: { store: Store }) {
             {emptyText(s.progress() !== null, s.toScan().length, s.lastScan(), s.hidden())}
           </Text>
           <If when={s.hidden() === "filtered"}>
-            <ClearFilters store={s} />
+            <Button label={clearLabel(s.searching(), s.filtering())} variant="ghost" flat edge onPress={s.clearAll} />
           </If>
         </View>
       }

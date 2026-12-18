@@ -322,6 +322,12 @@ export function passesFilters(row: Row, filters: Filters, now: number): boolean 
   return minMB === null || row.bytes >= minMB * MB;
 }
 
+/** Whether `row`'s name or path holds `text`, case ignored. Blank text matches every row. */
+function matches(row: Row, text: string): boolean {
+  const t = text.trim().toLowerCase();
+  return t === "" || row.name.toLowerCase().includes(t) || row.path.toLowerCase().includes(t);
+}
+
 /** Whether a filter is set. */
 export const isFiltering = (f: Filters) => f.hideEmpty || f.olderThan !== null || f.minMB !== null;
 
@@ -447,6 +453,8 @@ export function createStore(saved: Settings, disk: Disk) {
   const scanAtStart = signal(saved.scanAtStart);
   const view = signal(saved.view);
   const filters = signal(saved.filters);
+  /** The search text: not saved. */
+  const search = signal("");
   const ageUnit = signal(saved.ageUnit);
   const sizeUnit = signal(saved.sizeUnit);
   /** The scan of each folder, by path. A folder not in it is `idle`. */
@@ -487,10 +495,13 @@ export function createStore(saved: Settings, disk: Disk) {
   /** The rows of the filtered kinds, empty ones too. */
   const filtered = computed(() => listRows(rows(), filter(), kindList()));
 
+  /** The rows of the filtered kinds that match the search. */
+  const matched = computed(() => filtered().filter((r) => matches(r, search())));
+
   /** The project list: hide empty drops the empty projects from their rows, then the rows must pass the filters. */
   const visible = computed(() => {
     const f = filters();
-    const list = f.hideEmpty ? filtered().flatMap((r) => narrowed(r, (p) => p.bytes > 0, kindList())) : filtered();
+    const list = f.hideEmpty ? matched().flatMap((r) => narrowed(r, (p) => p.bytes > 0, kindList())) : matched();
     const now = Date.now();
     return list.filter((r) => passesFilters(r, f, now));
   });
@@ -498,10 +509,13 @@ export function createStore(saved: Settings, disk: Disk) {
   /** Whether a filter is set. */
   const filtering = computed(() => isFiltering(filters()));
 
-  /** Why the filters hide every row; `null`: rows show, or there are none. */
+  /** Whether a search text is set. */
+  const searching = computed(() => search().trim() !== "");
+
+  /** Why the search or the filters hide every row; `null`: rows show, or there are none. */
   const hidden = computed<Hidden | null>(() => {
     if (visible().length > 0 || filtered().length === 0) return null;
-    return filtered().every((r) => r.bytes === 0) ? "empty" : "filtered";
+    return matched().length > 0 && matched().every((r) => r.bytes === 0) ? "empty" : "filtered";
   });
 
   const totals = computed(() => kindTotals(results(), roots(), activeKinds(), filter(), selection()));
@@ -702,6 +716,8 @@ export function createStore(saved: Settings, disk: Disk) {
     ageUnit,
     sizeUnit,
     filtering,
+    search,
+    searching,
     hidden,
 
     setAppearance(a: Appearance) {
@@ -728,6 +744,14 @@ export function createStore(saved: Settings, disk: Disk) {
     },
     /** Not a filter: Clear filters keeps it. */
     clearFilters() {
+      filters.set(NO_FILTERS);
+    },
+    setSearch(text: string) {
+      search.set(text);
+    },
+    /** Clears the search and the filters. */
+    clearAll() {
+      search.set("");
       filters.set(NO_FILTERS);
     },
     setAgeUnit(unit: AgeUnit) {
