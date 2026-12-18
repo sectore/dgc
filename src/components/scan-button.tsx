@@ -40,7 +40,6 @@ export function ScanButton(props: {
         <Button
           label={label()}
           icon={ICON}
-          size="sm"
           variant={props.variant}
           flat={props.flat}
           edge={props.edge}

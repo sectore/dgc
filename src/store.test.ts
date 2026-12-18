@@ -28,6 +28,7 @@ import {
   listRows,
   narrowed,
   outermost,
+  passesFilters,
   projectsOfKinds,
   scaleName,
   scanResults,
@@ -196,7 +197,7 @@ test("splitRows folds the empty projects of a tree into one row, without the kin
   ]);
 });
 
-test("hideEmpty drops the empty projects from their rows, and is saved", async () => {
+test("hide empty drops the empty projects from their rows, and is saved", async () => {
   const a = found("~/code/a", "rust", 10);
   const web = found("~/code/a/web", "node", 0);
   const b = found("~/code/b", "rust", 0);
@@ -210,13 +211,55 @@ test("hideEmpty drops the empty projects from their rows, and is saved", async (
     ["~/code/a", ["Node", "Rust"]],
     ["~/code/b", ["Rust"]],
   ]);
-  s.setHideEmpty(true);
+  s.setFilters({ hideEmpty: true });
   expect(s.visible().map((r) => [r.path, r.kinds])).toEqual([["~/code/a", ["Rust"]]]);
   expect(s.listed().count).toBe(1);
-  expect(s.allHidden()).toBe(false);
-  expect(s.toSettings().hideEmpty).toBe(true);
+  expect(s.hidden()).toBe(null);
+  expect(s.toSettings().filters.hideEmpty).toBe(true);
   s.pressKind(node, false);
-  expect(s.allHidden()).toBe(true);
+  expect(s.hidden()).toBe("empty");
+});
+
+const DAY = 24 * 60 * 60 * 1000;
+
+test("passesFilters checks a row's last build and size; no date counts as the oldest", () => {
+  const now = 100 * DAY;
+  const row = (bytes: number, lastBuild: number | null) => ({ ...toRow("r", "r", "~/r", [], kinds), bytes, lastBuild });
+  const off = { hideEmpty: false, olderThan: null, minMB: null };
+  expect(passesFilters(row(0, now), off, now)).toBe(true);
+  const old = { ...off, olderThan: 30 };
+  expect(passesFilters(row(1, now - 31 * DAY), old, now)).toBe(true);
+  expect(passesFilters(row(1, now - 29 * DAY), old, now)).toBe(false);
+  expect(passesFilters(row(1, null), old, now)).toBe(true);
+  const big = { ...off, minMB: 100 };
+  expect(passesFilters(row(100e6, null), big, now)).toBe(true);
+  expect(passesFilters(row(99e6, null), big, now)).toBe(false);
+});
+
+test("the filters hide rows: no match, a dot while one is set, clear (keeps the unit), saved", async () => {
+  const old = { ...found("~/code/old", "rust", 200e6), lastBuild: Date.now() - 100 * DAY };
+  const fresh = { ...found("~/code/new", "rust", 300e6), lastBuild: Date.now() };
+  const s = createStore(
+    settingsWith(folder("~/code", true)),
+    fakeDisk({ scans: { "~/code": { projects: [old, fresh], unreadable: [] } } }),
+  );
+  await s.loadKinds();
+  await s.scan();
+  expect(s.filtering()).toBe(false);
+  s.setFilters({ olderThan: 90 });
+  expect(s.visible().map((r) => r.path)).toEqual(["~/code/old"]);
+  expect(s.filtering()).toBe(true);
+  s.setFilters({ minMB: 250 });
+  expect(s.visible()).toEqual([]);
+  expect(s.hidden()).toBe("filtered");
+  expect(s.toSettings().filters).toEqual({ hideEmpty: false, olderThan: 90, minMB: 250 });
+  s.setSizeUnit("GB");
+  s.setAgeUnit("years");
+  s.clearFilters();
+  expect(s.toSettings()).toMatchObject({ ageUnit: "years", sizeUnit: "GB" });
+  expect(s.visible().length).toBe(2);
+  expect(s.filtering()).toBe(false);
+  expect(s.hidden()).toBe(null);
 });
 
 test("compactRows joins the projects inside the outermost one, of any kind", () => {
@@ -675,7 +718,7 @@ test("a cancel ends the clean after the current project", async () => {
   expect(s.selection().size).toBe(1);
 });
 
-test("setAllSelected selects the rows in the list; allSelected follows the rows", async () => {
+test("setAllSelected selects exactly the rows in the list, or deselects all; allSelected follows the rows", async () => {
   const a = found("~/code/a", "rust", 10);
   const b = found("~/code/b", "node", 20);
   const s = createStore(
@@ -695,6 +738,14 @@ test("setAllSelected selects the rows in the list; allSelected follows the rows"
   s.pressKind(rust, false);
   s.setAllSelected(true);
   expect([...s.selection()]).toEqual([projectKey(a)]);
+  s.pressKind(node, false);
+  s.setAllSelected(true);
+  expect([...s.selection()]).toEqual([projectKey(b)]);
+  s.pressKind(null, false);
+  s.setAllSelected(true);
+  s.pressKind(node, false);
+  s.setAllSelected(false);
+  expect(s.selection().size).toBe(0);
 });
 
 test("a project without outputs is listed and counted, but not selectable", async () => {

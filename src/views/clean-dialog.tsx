@@ -111,7 +111,9 @@ export function CleanDialog(props: { store: Store }) {
           <If when={state() !== "done"}>
             <Button
               label="Cancel"
-              variant="secondary"
+              variant="ghost"
+              flat
+              edge
               disabled={state() === "stopping"}
               onPress={() => (state() === "confirming" ? s.closeClean() : s.stopClean())}
             />

@@ -2,7 +2,8 @@
   "name": "devgc",
   "cssVars": {
     "theme": {
-      "destructive-foreground": "#ffffff"
+      "destructive-foreground": "#ffffff",
+      "highlight": "#F7931A"
     },
     "light": {
       "warning": "#b45309"

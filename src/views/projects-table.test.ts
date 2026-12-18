@@ -59,13 +59,14 @@ test("the selection sort keeps the rows picked at the press", () => {
   expect(desc?.key === "select" && desc.picked).toBe(now);
 });
 
-test("emptyText says scanning, no folders, not scanned yet, nothing to clean, or none found", () => {
-  expect(emptyText(true, 1, null, false)).toBe("Scanning…");
-  expect(emptyText(true, 1, 1000, false)).toBe("Scanning…");
-  expect(emptyText(false, 0, 1000, false)).toBe("No folders to scan");
-  expect(emptyText(false, 1, null, false)).toBe("Not scanned yet");
-  expect(emptyText(false, 1, 1000, true)).toBe("Nothing to clean");
-  expect(emptyText(false, 1, 1000, false)).toBe("No projects found");
+test("emptyText says scanning, no folders, not scanned yet, nothing to clean, no match, or none found", () => {
+  expect(emptyText(true, 1, null, null)).toBe("Scanning…");
+  expect(emptyText(true, 1, 1000, "filtered")).toBe("Scanning…");
+  expect(emptyText(false, 0, 1000, null)).toBe("No folders to scan");
+  expect(emptyText(false, 1, null, null)).toBe("Not scanned yet");
+  expect(emptyText(false, 1, 1000, "empty")).toBe("Nothing to clean");
+  expect(emptyText(false, 1, 1000, "filtered")).toBe("No match");
+  expect(emptyText(false, 1, 1000, null)).toBe("No projects found");
 });
 
 test("empty rows come last in any sort", () => {

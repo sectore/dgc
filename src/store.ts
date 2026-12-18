@@ -7,6 +7,7 @@ import {
   type ConfigPath,
   type FolderFound,
   type FolderScan,
+  type Filters,
   type Kind,
   type KindFilter,
   type KindId,
@@ -14,11 +15,14 @@ import {
   type KindTotal,
   type KindsConfig,
   type ListView,
+  NO_FILTERS,
   type Project,
   projectKey,
   type Row,
   type ScanFolder,
   type ScanProgress,
+  type SizeUnit,
+  type AgeUnit,
 } from "./model";
 import type { Settings } from "./settings";
 import { formatBytes, kindName, sumBytes } from "./utils";
@@ -48,6 +52,12 @@ export type Clean =
 
 /** The found projects, each once, by `projectKey`. */
 export type Found = ReadonlyMap<string, FoundProject>;
+
+/**
+ * Why the list has no row although the scan found some: `empty` all rows are empty (0 B), so nothing is left to
+ * clean; `filtered` the filters hide them.
+ */
+export type Hidden = "empty" | "filtered";
 
 /** What a running scan walks: all selected folders, or one folder only. */
 export type ScanScope = { of: "all" } | { of: "folder"; path: string };
@@ -301,6 +311,20 @@ export function listRows(rows: Row[], filter: KindFilter, kinds: Kind[]): Row[] 
   return rows.flatMap((r) => narrowed(r, (p) => passes(filter, p.kind), kinds)).sort((a, b) => b.bytes - a.bytes);
 }
 
+const DAY = 24 * 60 * 60 * 1000;
+
+const MB = 1000 ** 2;
+
+/** Whether `row` passes the age and size filters at `now` (ms). A row without a date counts as the oldest. */
+export function passesFilters(row: Row, filters: Filters, now: number): boolean {
+  const { olderThan, minMB } = filters;
+  if (olderThan !== null && row.lastBuild !== null && row.lastBuild > now - olderThan * DAY) return false;
+  return minMB === null || row.bytes >= minMB * MB;
+}
+
+/** Whether a filter is set. */
+export const isFiltering = (f: Filters) => f.hideEmpty || f.olderThan !== null || f.minMB !== null;
+
 /** The projects of `row` a clean can take: with outputs, not removed. */
 export const cleanableOf = (row: Row, cleaned: ReadonlyMap<string, CleanResult>) =>
   row.projects.filter((p) => p.outputs.length > 0 && cleaned.get(projectKey(p))?.state !== "removed");
@@ -422,7 +446,9 @@ export function createStore(saved: Settings, disk: Disk) {
   const totalsHeight = signal(saved.totalsHeight);
   const scanAtStart = signal(saved.scanAtStart);
   const view = signal(saved.view);
-  const hideEmpty = signal(saved.hideEmpty);
+  const filters = signal(saved.filters);
+  const ageUnit = signal(saved.ageUnit);
+  const sizeUnit = signal(saved.sizeUnit);
   /** The scan of each folder, by path. A folder not in it is `idle`. */
   const scans = signal<ReadonlyMap<string, FolderScan>>(new Map());
   /** The projects of all scans, each once. Folders show the ones they hold. */
@@ -461,13 +487,22 @@ export function createStore(saved: Settings, disk: Disk) {
   /** The rows of the filtered kinds, empty ones too. */
   const filtered = computed(() => listRows(rows(), filter(), kindList()));
 
-  /** The project list: with `hideEmpty`, without the empty projects. */
-  const visible = computed(() =>
-    hideEmpty() ? filtered().flatMap((r) => narrowed(r, (p) => p.bytes > 0, kindList())) : filtered(),
-  );
+  /** The project list: hide empty drops the empty projects from their rows, then the rows must pass the filters. */
+  const visible = computed(() => {
+    const f = filters();
+    const list = f.hideEmpty ? filtered().flatMap((r) => narrowed(r, (p) => p.bytes > 0, kindList())) : filtered();
+    const now = Date.now();
+    return list.filter((r) => passesFilters(r, f, now));
+  });
 
-  /** Whether `hideEmpty` hides every row: there is nothing left to clean. */
-  const allHidden = computed(() => visible().length === 0 && filtered().length > 0);
+  /** Whether a filter is set. */
+  const filtering = computed(() => isFiltering(filters()));
+
+  /** Why the filters hide every row; `null`: rows show, or there are none. */
+  const hidden = computed<Hidden | null>(() => {
+    if (visible().length > 0 || filtered().length === 0) return null;
+    return filtered().every((r) => r.bytes === 0) ? "empty" : "filtered";
+  });
 
   const totals = computed(() => kindTotals(results(), roots(), activeKinds(), filter(), selection()));
 
@@ -663,8 +698,11 @@ export function createStore(saved: Settings, disk: Disk) {
     totalsHeight,
     scanAtStart,
     view,
-    hideEmpty,
-    allHidden,
+    filters,
+    ageUnit,
+    sizeUnit,
+    filtering,
+    hidden,
 
     setAppearance(a: Appearance) {
       appearance.set(a);
@@ -685,8 +723,18 @@ export function createStore(saved: Settings, disk: Disk) {
     setView(v: ListView) {
       view.set(v);
     },
-    setHideEmpty(on: boolean) {
-      hideEmpty.set(on);
+    setFilters(change: Partial<Filters>) {
+      filters.update((f) => ({ ...f, ...change }));
+    },
+    /** Not a filter: Clear filters keeps it. */
+    clearFilters() {
+      filters.set(NO_FILTERS);
+    },
+    setAgeUnit(unit: AgeUnit) {
+      ageUnit.set(unit);
+    },
+    setSizeUnit(unit: SizeUnit) {
+      sizeUnit.set(unit);
     },
     /** What to save on exit. */
     toSettings(): Settings {
@@ -699,7 +747,9 @@ export function createStore(saved: Settings, disk: Disk) {
         folders: folders(),
         scanAtStart: scanAtStart(),
         view: view(),
-        hideEmpty: hideEmpty(),
+        filters: filters(),
+        ageUnit: ageUnit(),
+        sizeUnit: sizeUnit(),
       }));
     },
 
@@ -782,10 +832,10 @@ export function createStore(saved: Settings, disk: Disk) {
     },
     selectable,
     allSelected,
-    /** Selects or deselects all selectable rows in the list. */
+    /** Selects exactly the selectable rows in the list, or deselects all projects, hidden ones too. */
     setAllSelected(on: boolean) {
-      const list = untracked(() => selectable().flatMap(cleanable));
-      selection.update((set) => list.reduce((next, p) => withMember(next, projectKey(p), on), set));
+      const list = on ? untracked(() => selectable().flatMap(cleanable)) : [];
+      selection.set(new Set(list.map(projectKey)));
     },
     clean,
     /** The projects that `list` is part of. */

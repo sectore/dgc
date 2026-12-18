@@ -2,6 +2,7 @@ import { View } from "nsh";
 import { formatBytes, projectCount } from "../utils";
 import type { Store } from "../store";
 import { Button, ButtonBar, IconToggle, Section } from "../components";
+import { Filters } from "./filters";
 import { ProjectsTable } from "./projects-table";
 
 const VIEWS = [
@@ -19,7 +20,7 @@ export const cleanLabel = (selected: number, bytes: number) => (selected > 0 ? `
 /**
  * One row per project. The table shows and scrolls; we sort, and the selection is ours
  * (a set of projects), so the table's own selection is off. A press on a row (de)selects it.
- * The title row ends with the view toggle and Clean: Clean asks first, and needs a selection.
+ * The title row ends with the view toggle, the filters and Clean: Clean asks first, and needs a selection.
  */
 export function Projects(props: { store: Store }) {
   const s = props.store;
@@ -46,13 +47,10 @@ export function Projects(props: { store: Store }) {
               />
             ))}
           </ButtonBar>
-          <ButtonBar>
-            <IconToggle icon="funnel" label="Hide empty projects" pressed={s.hideEmpty()} onChange={s.setHideEmpty} />
-          </ButtonBar>
+          <Filters store={s} />
           <Button
             label={cleanLabel(s.listed().selected, s.all().selected)}
             variant="primary"
-            size="sm"
             disabled={s.listed().selected === 0 || s.scope() !== null || s.clean().state !== "idle"}
             onPress={s.askClean}
           />

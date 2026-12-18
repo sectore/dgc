@@ -1,4 +1,13 @@
-// The look of the raised buttons: shadows and gradients as Tailwind class strings. Several components share it.
+// The look of the raised buttons: sizes, shadows and gradients as Tailwind class strings. Several components share it.
+
+/** Every icon-only button or toggle: 24 pt square. */
+export const ICON_SIZE = "size-6";
+
+/** A row of controls: a toggle with text, a `ButtonBar` segment, a field next to them. As high as `ICON_SIZE`. */
+export const CONTROL_HEIGHT = "h-6";
+
+/** Every text button: 28 pt high. */
+export const TEXT_HEIGHT = "h-7";
 
 const SHADOW_LIGHT = "[inset_0_1px_0_rgba(255,255,255,0.2),0_1px_4px_rgba(0,0,0,0.3),0_0_0_1px_rgba(0,0,0,0.12)]";
 const SHADOW_DARK = "[inset_0_1px_0_rgba(255,255,255,0.1),0_1px_4px_rgba(0,0,0,0.5),0_0_0_1px_rgba(0,0,0,0.4)]";
@@ -35,3 +44,17 @@ export const fade = (light: Stops, dark: Stops) => {
 };
 /** The soft gradient at rest, with the hover and press gradient. */
 export const SOFT = `bg-linear-to-b from-white/15 to-white/0 dark:from-white/10 dark:to-white/0 ${STATE_GRADIENT}`;
+
+const INSET_LIGHT = "[inset_0_1px_5px_rgba(0,0,0,0.2)]";
+const INSET_DARK = "[inset_0_1px_5px_rgba(0,0,0,0.4)]";
+
+/** A flat segment of a `ButtonBar` with the soft gradient. A `ButtonBar` draws the shadow and the corners. */
+export const SEGMENT =
+  `${SOFT} group items-center justify-center bg-background transition-all duration-150 ease-out ` +
+  "hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring";
+
+/** A pressed segment: the accent background and an inset shadow. */
+export const SEGMENT_ON = `bg-accent shadow-${INSET_LIGHT} dark:shadow-${INSET_DARK}`;
+
+/** `SEGMENT_ON` while `aria-pressed` (a `Toggle`). */
+export const SEGMENT_PRESSED = `aria-pressed:bg-accent aria-pressed:shadow-${INSET_LIGHT} dark:aria-pressed:shadow-${INSET_DARK}`;

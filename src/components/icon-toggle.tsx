@@ -1,14 +1,8 @@
-import { View } from "nsh";
+import { Text, View } from "nsh";
 import { Toggle } from "nsh/base";
-import { SOFT } from "./look";
+import { ICON_SIZE, CONTROL_HEIGHT, SEGMENT, SEGMENT_PRESSED } from "./look";
 import { Icon, type IconName } from "./icon";
 import { hint } from "./tooltip";
-
-// A flat segment with the soft gradient. A `ButtonBar` draws the shadow and the corners.
-const TOGGLE =
-  `${SOFT} group items-center justify-center bg-background transition-all duration-150 ease-out ` +
-  "hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-accent " +
-  "aria-pressed:shadow-[inset_0_1px_5px_rgba(0,0,0,0.2)] dark:aria-pressed:shadow-[inset_0_1px_5px_rgba(0,0,0,0.4)]";
 
 /**
  * An icon toggle for a `ButtonBar` (also a bar of one): pressed, it has the accent background and an inset
@@ -27,10 +21,29 @@ export function IconToggle(props: {
         pressed={props.pressed}
         accessibilityLabel={props.label}
         onChange={({ pressed }) => props.onChange(pressed)}
-        class={`${props.wide ? "h-6 w-8" : "size-6"} ${TOGGLE}`}
+        class={`${props.wide ? `${CONTROL_HEIGHT} w-8` : ICON_SIZE} ${SEGMENT} ${SEGMENT_PRESSED}`}
       >
         <Icon name={props.icon} tintClass="tint-muted-foreground group-aria-pressed:tint-foreground" />
       </Toggle>
     </View>
+  );
+}
+
+/** A text toggle for a `ButtonBar`, as `IconToggle` with `wide`, wider for a longer text. `label` is for screen readers; without it, `text` names it. */
+export function TextToggle(props: {
+  text: string;
+  label?: string;
+  pressed: boolean;
+  onChange: (pressed: boolean) => void;
+}) {
+  return (
+    <Toggle
+      pressed={props.pressed}
+      accessibilityLabel={props.label ?? props.text}
+      onChange={({ pressed }) => props.onChange(pressed)}
+      class={`${CONTROL_HEIGHT} min-w-8 px-1.5 ${SEGMENT} ${SEGMENT_PRESSED}`}
+    >
+      <Text class="text-xs uppercase text-muted-foreground group-aria-pressed:text-foreground">{props.text}</Text>
+    </Toggle>
   );
 }

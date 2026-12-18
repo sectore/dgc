@@ -1,11 +1,11 @@
 import { Text, View } from "nsh";
 import { Button as BaseButton } from "nsh/base";
 import { Icon, type IconName, type Tint } from "./icon";
-import { EDGE, fade, HOVER_RAISED, SHADOW, SOFT } from "./look";
+import { EDGE, fade, HOVER_RAISED, ICON_SIZE, SHADOW, SOFT, TEXT_HEIGHT } from "./look";
 import { hint } from "./tooltip";
 
 export type ButtonVariant = "primary" | "secondary" | "destructive" | "outline" | "ghost";
-export type ButtonSize = "default" | "sm" | "icon";
+export type ButtonSize = "default" | "icon";
 
 /**
  * A button with a label, an icon or both. An icon-only button is `size="icon"` and needs
@@ -24,7 +24,7 @@ type ButtonProps = {
   onPress?: () => void;
 } & (
   | { size: "icon"; icon: IconName; accessibilityLabel: string; label?: never }
-  | { size?: "default" | "sm"; label: string; icon?: IconName; accessibilityLabel?: string }
+  | { size?: "default"; label: string; icon?: IconName; accessibilityLabel?: string }
 );
 
 const BASE =
@@ -71,9 +71,8 @@ const VARIANTS: Record<ButtonVariant, { class: string; text: string; fade: strin
 };
 
 const SIZES: Record<ButtonSize, string> = {
-  default: "h-8 px-3",
-  sm: "h-7 px-2.5",
-  icon: "size-6",
+  default: `${TEXT_HEIGHT} px-2.5`,
+  icon: ICON_SIZE,
 };
 
 export function Button(props: ButtonProps) {
@@ -99,9 +98,7 @@ export function Button(props: ButtonProps) {
         )}
       </If>
       <If when={props.label}>
-        <Text class={`font-medium uppercase ${variant().text} ${props.size === "sm" ? "text-xs" : "text-sm"}`}>
-          {props.label}
-        </Text>
+        <Text class={`font-medium uppercase ${variant().text} text-xs`}>{props.label}</Text>
       </If>
     </BaseButton>
   );

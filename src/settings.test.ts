@@ -15,7 +15,9 @@ test("parseSettings reads what was saved", () => {
     ],
     scanAtStart: false,
     view: "split",
-    hideEmpty: true,
+    filters: { hideEmpty: true, olderThan: 90, minMB: 0.5 },
+    ageUnit: "years",
+    sizeUnit: "GB",
   };
   expect(parseSettings(JSON.stringify(settings))).toEqual(settings);
 });
@@ -26,7 +28,9 @@ test("parseSettings uses the defaults for missing and unknown values", () => {
     "{}",
     '{"appearance":"blue"}',
     '{"view":"tree"}',
-    '{"hideEmpty":"yes"}',
+    '{"sizeUnit":"TB"}',
+    '{"ageUnit":"weeks"}',
+    '{"filters":{"hideEmpty":"yes","olderThan":0,"minMB":"1"}}',
     '{"appearance":1}',
     "null",
     "[]",
