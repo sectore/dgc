@@ -1,5 +1,5 @@
 import { View } from "nsh";
-import { Popover } from "nsh/base";
+import { Button, Popover } from "nsh/base";
 import type { JSX } from "nsh/jsx-runtime";
 import { ICON_SIZE, SEGMENT, SEGMENT_ON, SHADOW } from "./look";
 import { Icon, type IconName } from "./icon";
@@ -26,7 +26,8 @@ export function PopoverToggle(props: {
       margin={8}
       popupClass="rounded-lg border border-border bg-popover px-6 pb-6 pt-4 shadow-lg"
       trigger={
-        <View
+        // A button, not a view: it takes the keyboard focus, and Space and Enter open the popover.
+        <Button
           tooltip={hint(props.label)}
           accessibilityLabel={props.dot ? `${props.label} (on)` : props.label}
           class={`${ICON_SIZE} rounded-md ${SHADOW} ${SEGMENT} ${props.open ? SEGMENT_ON : ""}`}
@@ -35,7 +36,7 @@ export function PopoverToggle(props: {
           <If when={props.dot}>
             <View class="absolute -right-1 -top-1 size-2 rounded-full bg-highlight" />
           </If>
-        </View>
+        </Button>
       }
     >
       {props.children}
