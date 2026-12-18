@@ -240,7 +240,7 @@ export function outermost(paths: string[]): ReadonlyMap<string, string> {
 
 const lastPart = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 
-/** A row of `projects`: their kinds, bytes and newest build. */
+/** A row of `projects`: their kinds, bytes, newest build, and whether one is in git. */
 export function toRow(key: string, name: string, path: string, projects: Project[], kinds: Kind[]): Row {
   const builds = projects.flatMap((p) => (p.lastBuild === null ? [] : [p.lastBuild]));
   return {
@@ -250,6 +250,7 @@ export function toRow(key: string, name: string, path: string, projects: Project
     kinds: [...new Set(projects.map((p) => kindName(kinds, p.kind)))].sort((a, b) => a.localeCompare(b)),
     bytes: sumBytes(projects),
     lastBuild: builds.length > 0 ? Math.max(...builds) : null,
+    git: projects.some((p) => p.git),
     projects,
   };
 }

@@ -2,6 +2,7 @@
 //!
 //! A project is a folder with a marker, one per kind; its outputs are optional (none: it is
 //! clean). The walk does not go into hidden folders, links, other devices or outputs of any kind.
+//! A project is in git with a `.git` in its folder or above.
 //!
 //! Two passes: the walk notes the folders with a marker, then each one is sized. A running scan
 //! shares its progress and each sized project ([`Shared`]), and ends early on a cancel.
@@ -9,7 +10,7 @@
 use crate::config::{Output, Rule};
 use crate::platform;
 use globset::{Glob, GlobSet, GlobSetBuilder};
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -28,6 +29,8 @@ pub struct Project {
     /// Its output folders, next to the marker; empty if it is clean.
     pub outputs: Vec<PathBuf>,
     pub size: Size,
+    /// Whether a `.git` is in its folder or above.
+    pub git: bool,
 }
 
 /// What outputs take on disk.
@@ -133,6 +136,7 @@ pub fn scan(root: &Path, rules: &[Rule], shared: &Shared) -> io::Result<Found> {
 
     // Pass 2: each marked folder is a project, with its outputs sized.
     shared.sizing.store(true, Relaxed);
+    let mut git = HashMap::new();
     for (dir, k) in marked {
         let rule = &rules[k];
         let outputs: Vec<_> = rule
@@ -149,6 +153,7 @@ pub fn scan(root: &Path, rules: &[Rule], shared: &Shared) -> io::Result<Found> {
         }
         shared.sized.fetch_add(1, Relaxed);
         let project = Project {
+            git: in_git(&dir, &mut git),
             path: dir,
             kind: rule.id.clone(),
             outputs,
@@ -167,6 +172,18 @@ pub(crate) fn markers(rule: &Rule) -> Result<GlobSet, globset::Error> {
         set.add(Glob::new(marker)?);
     }
     set.build()
+}
+
+/// Whether `dir` or a folder above it has a `.git`: a folder, or a file in a worktree or a
+/// submodule. `known` keeps the answer of each folder asked, so projects in one repo share it.
+fn in_git(dir: &Path, known: &mut HashMap<PathBuf, bool>) -> bool {
+    if let Some(&git) = known.get(dir) {
+        return git;
+    }
+    let git = fs::symlink_metadata(dir.join(".git")).is_ok()
+        || dir.parent().is_some_and(|parent| in_git(parent, known));
+    known.insert(dir.to_path_buf(), git);
+    git
 }
 
 /// Whether the walk goes into the folder `e`: not hidden, not an output of any kind
@@ -263,6 +280,24 @@ mod tests {
 
     fn pair(path: &str, kind: &str) -> (String, String) {
         (path.into(), kind.into())
+    }
+
+    #[test]
+    fn a_git_folder_or_file_counts_for_the_folder_and_all_inside() {
+        let tmp = tempfile::tempdir().unwrap();
+        put(tmp.path(), "repo/.git/HEAD");
+        put(tmp.path(), "worktree/.git");
+        fs::create_dir_all(tmp.path().join("repo/crates/m")).unwrap();
+        fs::create_dir_all(tmp.path().join("plain/sub/.git")).unwrap();
+        // The temp folder may be inside a repo: start the answers there with "no".
+        let mut known = HashMap::from([(tmp.path().to_path_buf(), false)]);
+        let mut git = |rel: &str| in_git(&tmp.path().join(rel), &mut known);
+        assert!(git("repo"));
+        assert!(git("repo/crates/m"));
+        assert!(git("worktree"));
+        assert!(git("plain/sub"));
+        // A `.git` below does not count.
+        assert!(!git("plain"));
     }
 
     #[test]

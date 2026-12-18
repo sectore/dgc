@@ -11,12 +11,14 @@ const rowOf = (count: number): Row => ({
   kinds: [],
   bytes: 0,
   lastBuild: null,
+  git: false,
   projects: Array.from({ length: count }, (_, i) => ({
     path: `~/w/${i}`,
     kind: toKindId("rust"),
     bytes: 0,
     lastBuild: null,
     outputs: [],
+    git: false,
     folder: "~",
   })),
 });

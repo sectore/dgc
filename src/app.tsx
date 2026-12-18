@@ -31,6 +31,7 @@ const toFoundProject = (p: ProjectInfo): FoundProject => ({
   bytes: p.bytes,
   lastBuild: p.lastBuild ?? null,
   outputs: p.outputs,
+  git: p.git,
 });
 
 let rules: Rules | null = null;

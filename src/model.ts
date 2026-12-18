@@ -30,6 +30,8 @@ export type Project = {
   lastBuild: number | null;
   /** The output folders: a clean moves these to the trash. Empty: the project is clean. */
   outputs: string[];
+  /** Whether a `.git` is in its folder or above. */
+  git: boolean;
 };
 
 /** A project as the scan finds it. `scanResults` gives it its `folder`. */
@@ -46,6 +48,8 @@ export type Row = {
   bytes: number;
   /** The newest of its projects; `null` if none has one. */
   lastBuild: number | null;
+  /** Whether one of its projects is in git. */
+  git: boolean;
   projects: Project[];
 };
 
