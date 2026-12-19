@@ -1,10 +1,11 @@
 import { expect, test } from "nsh/test";
-import { type CleanResult, type Row, toKindId } from "../model";
+import { type CleanResult, type Root, type Row, toKindId } from "../model";
 import type { Clean } from "../store";
-import { cleanTitle, outputMark, pathIn, rowHint, rowMark, stepOf } from "./clean-dialog";
+import { chosenOf } from "../store";
+import { cleanTitle, movedNix, outputMark, pathIn, rowHint, rowMark, stepOf } from "./clean-dialog";
 
-/** A row of `count` projects, each with one output: only their number counts here. */
-const rowOf = (count: number): Row => ({
+/** A row of `count` projects, each with one output (Nix only at `nixAt`): only their number counts here. */
+const rowOf = (count: number, nixAt = -1): Row => ({
   key: "~/w",
   name: "w",
   path: "~/w",
@@ -12,15 +13,19 @@ const rowOf = (count: number): Row => ({
   bytes: 0,
   lastBuild: null,
   git: false,
-  projects: Array.from({ length: count }, (_, i) => ({
-    path: `~/w/${i}`,
-    kind: toKindId("rust"),
-    bytes: 0,
-    lastBuild: null,
-    outputs: [{ path: `~/w/${i}/target`, bytes: 0 }],
-    git: false,
-    folder: "~",
-  })),
+  empty: false,
+  projects: Array.from({ length: count }, (_, i) => {
+    const root: Root = i === nixAt ? { is: "link", target: "/nix/store/x", targetBytes: 10 } : { is: "not" };
+    return {
+      path: `~/w/${i}`,
+      kind: toKindId("rust"),
+      bytes: 0,
+      lastBuild: null,
+      outputs: [{ path: `~/w/${i}/target`, bytes: 0, root }],
+      git: false,
+      folder: "~",
+    };
+  }),
 });
 
 test("pathIn gives a path inside its parent", () => {
@@ -44,6 +49,16 @@ test("stepOf: a result, the next one running, the rest waiting, or skipped at th
   expect([0, 1, 2].map((i) => stepOf(running, i).state)).toEqual(["failed", "running", "waiting"]);
   const done: Clean = { state: "done", rows: [rowOf(3)], unchecked: new Set(), results: [failed] };
   expect([0, 1, 2].map((i) => stepOf(done, i).state)).toEqual(["failed", "skipped", "skipped"]);
+});
+
+test("movedNix: only a Nix output in the trash asks for a GC", () => {
+  const rows = [rowOf(2, 1)];
+  const unchecked = new Set<string>();
+  const chosen = chosenOf(rows, unchecked);
+  const failed: CleanResult = { state: "failed", reason: "x" };
+  const removed: CleanResult = { state: "removed" };
+  expect(movedNix({ state: "done", rows, unchecked, results: [removed, failed] }, chosen)).toBe(false);
+  expect(movedNix({ state: "done", rows, unchecked, results: [failed, removed] }, chosen)).toBe(true);
 });
 
 test("cleanTitle counts the projects with a checked output while the clean runs", () => {

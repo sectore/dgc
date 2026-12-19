@@ -1,6 +1,6 @@
 // Helpers that two or more files use. A helper of one file lives in that file.
 
-import type { Kind, KindId } from "./model";
+import type { Kind, KindId, Output } from "./model";
 
 const UNITS = ["B", "kB", "MB", "GB", "TB"];
 
@@ -33,6 +33,15 @@ export function formatTime(ms: number, withTime = false): string {
 
 /** The bytes of all items. */
 export const sumBytes = (list: { bytes: number }[]) => list.reduce((n, item) => n + item.bytes, 0);
+
+/** The Nix root links among `outputs`. */
+export const linkCount = (outputs: Output[]) => outputs.filter((o) => o.root.is === "link").length;
+
+/** What a clean frees: its size; at 0 B the links it moves ("1 link"), as a Nix root link takes no space itself. */
+export function freedLabel(bytes: number, links: number): string {
+  if (bytes > 0 || links === 0) return formatBytes(bytes);
+  return links === 1 ? "1 link" : `${links} links`;
+}
 
 /** The display name of a kind in `kinds`, e.g. "Rust"; its id if it is not there. */
 export const kindName = (kinds: Kind[], id: KindId) => kinds.find((k) => k.id === id)?.name ?? id;

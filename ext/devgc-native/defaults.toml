@@ -34,3 +34,9 @@ id      = "direnv"
 name    = "direnv"
 markers = [".envrc"]
 outputs = [{ path = ".direnv" }]
+
+[[kind]]
+id      = "nix-build"
+name    = "Nix build"
+markers = ["flake.nix", "default.nix"]
+outputs = [{ path = "result" }, { path = "result-*" }]

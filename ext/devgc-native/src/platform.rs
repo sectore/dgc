@@ -7,9 +7,10 @@
 //!   attribute, e.g. `AppData`).
 //! - `device`, `file_id`: file identity (Windows: volume serial and file index).
 //! - `disk_bytes`, `is_shared`: space on disk and hard links.
+//! - `nix_paths`: the Nix store and its automatic GC roots (macOS: the same; Windows: no Nix).
 //!
-//! The rest of the crate is the same on every OS. Later steps add more items here (the trash,
-//! Nix roots), each with a line in this list.
+//! The rest of the crate is the same on every OS. Later steps add more items here, each with a
+//! line in this list.
 
 #[cfg(not(target_os = "linux"))]
 compile_error!(
@@ -53,4 +54,26 @@ pub fn disk_bytes(meta: &Metadata) -> u64 {
 /// Whether other paths link to this file too (a hard link). A folder always has several links.
 pub fn is_shared(meta: &Metadata) -> bool {
     !meta.is_dir() && meta.nlink() > 1
+}
+
+/// Where Nix keeps its store, and the folder of its automatic GC roots (`nix build`, nix-direnv).
+#[derive(Debug, Clone)]
+pub struct NixPaths {
+    pub store: PathBuf,
+    pub roots: PathBuf,
+}
+
+/// The Nix paths, with the overrides that Nix reads (`NIX_STORE_DIR`, `NIX_STATE_DIR`). A desktop
+/// start often lacks them, so the defaults count.
+pub fn nix_paths() -> NixPaths {
+    let var = |name: &str| {
+        std::env::var_os(name)
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+    };
+    let state = var("NIX_STATE_DIR").unwrap_or_else(|| PathBuf::from("/nix/var/nix"));
+    NixPaths {
+        store: var("NIX_STORE_DIR").unwrap_or_else(|| PathBuf::from("/nix/store")),
+        roots: state.join("gcroots").join("auto"),
+    }
 }

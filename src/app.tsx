@@ -1,8 +1,15 @@
-import { type CleanResult as NativeCleanResult, Folders, Kinds, type ProjectInfo, type Rules } from "devgc-native";
+import {
+  type CleanResult as NativeCleanResult,
+  Folders,
+  Kinds,
+  type ProjectInfo,
+  type Root as NativeRoot,
+  type Rules,
+} from "devgc-native";
 import { effect, setColorScheme, View } from "nsh";
 import { Application, Menu } from "nsh/desktop";
 import { applicationMenu, menuPlace } from "./menu";
-import { type CleanResult, type FoundProject, toKindId } from "./model";
+import { type CleanResult, type FoundProject, type Root, toKindId } from "./model";
 import { loadSettings, saveSettings } from "./settings";
 import { createStore, type Disk, type Note } from "./store";
 import { type Notice, Resizable, ResizablePanel, Toaster } from "./components";
@@ -25,12 +32,23 @@ function toNotice(note: Note | null): Notice | null {
   }
 }
 
+function toRoot(r: NativeRoot): Root {
+  switch (r.is) {
+    case "not":
+      return { is: "not" };
+    case "holds":
+      return { is: "holds" };
+    case "link":
+      return { is: "link", target: r.target, targetBytes: r.targetBytes };
+  }
+}
+
 const toFoundProject = (p: ProjectInfo): FoundProject => ({
   path: p.path,
   kind: toKindId(p.kind),
   bytes: p.bytes,
   lastBuild: p.lastBuild ?? null,
-  outputs: p.outputs.map((o) => ({ path: o.path, bytes: o.bytes })),
+  outputs: p.outputs.map((o) => ({ path: o.path, bytes: o.bytes, root: toRoot(o.root) })),
   git: p.git,
 });
 

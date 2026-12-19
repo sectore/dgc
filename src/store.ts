@@ -25,7 +25,7 @@ import {
   type AgeUnit,
 } from "./model";
 import type { Settings } from "./settings";
-import { formatBytes, kindName, sumBytes } from "./utils";
+import { formatBytes, kindName, linkCount, sumBytes } from "./utils";
 
 export type Store = ReturnType<typeof createStore>;
 
@@ -54,8 +54,8 @@ export type Clean =
 export type Found = ReadonlyMap<string, FoundProject>;
 
 /**
- * Why the list has no row although the scan found some: `empty` all rows are empty (0 B), so nothing is left to
- * clean; `filtered` the filters hide them.
+ * Why the list has no row although the scan found some: `empty` all rows are empty (no outputs), so nothing is left
+ * to clean; `filtered` the filters hide them.
  */
 export type Hidden = "empty" | "filtered";
 
@@ -272,9 +272,13 @@ export function toRow(key: string, name: string, path: string, projects: Project
     bytes: sumBytes(projects),
     lastBuild: builds.length > 0 ? Math.max(...builds) : null,
     git: projects.some((p) => p.git),
+    empty: !projects.some(hasOutputs),
     projects,
   };
 }
+
+/** Whether a project has something to clean: an output, of any size. */
+const hasOutputs = (p: Project) => p.outputs.length > 0;
 
 /** A row per outermost folder (`roots`) of `list`: the projects inside it join it, of any kind. */
 function treeRows(list: Project[], roots: ReadonlyMap<string, string>, kinds: Kind[]): Row[] {
@@ -296,13 +300,13 @@ function treeRows(list: Project[], roots: ReadonlyMap<string, string>, kinds: Ki
 export function splitRows(results: Project[], kinds: Kind[]): Row[] {
   const roots = outermost(results.map((p) => p.path));
   const rootOf = (p: Project) => roots.get(p.path) ?? p.path;
-  const full = results.filter((p) => p.bytes > 0);
+  const full = results.filter(hasOutputs);
   const shown = new Set(full.map((p) => `${p.kind}:${rootOf(p)}`));
   const own = full.map((p) => {
     const root = rootOf(p);
     return toRow(projectKey(p), lastPart(root) + p.path.slice(root.length), p.path, [p], kinds);
   });
-  const folded = results.filter((p) => p.bytes === 0 && !shown.has(`${p.kind}:${rootOf(p)}`));
+  const folded = results.filter((p) => !hasOutputs(p) && !shown.has(`${p.kind}:${rootOf(p)}`));
   return [...own, ...treeRows(folded, roots, kinds)];
 }
 
@@ -343,7 +347,7 @@ function matches(row: Row, text: string): boolean {
 export const isFiltering = (f: Filters) => f.hideEmpty || f.olderThan !== null || f.minMB !== null;
 
 /** The projects of `row` a clean can take: with outputs left. */
-export const cleanableOf = (row: Row) => row.projects.filter((p) => p.outputs.length > 0);
+export const cleanableOf = (row: Row) => row.projects.filter(hasOutputs);
 
 /** One total per kind, in the order of `kinds`. `count`: the projects with a part of the kind. */
 export function kindTotals(
@@ -511,7 +515,7 @@ export function createStore(saved: Settings, disk: Disk) {
   /** The project list: hide empty drops the empty projects from their rows, then the rows must pass the filters. */
   const visible = computed(() => {
     const f = filters();
-    const list = f.hideEmpty ? matched().flatMap((r) => narrowed(r, (p) => p.bytes > 0, kindList())) : matched();
+    const list = f.hideEmpty ? matched().flatMap((r) => narrowed(r, hasOutputs, kindList())) : matched();
     const now = Date.now();
     return list.filter((r) => passesFilters(r, f, now));
   });
@@ -525,7 +529,7 @@ export function createStore(saved: Settings, disk: Disk) {
   /** Why the search or the filters hide every row; `null`: rows show, or there are none. */
   const hidden = computed<Hidden | null>(() => {
     if (visible().length > 0 || filtered().length === 0) return null;
-    return matched().length > 0 && matched().every((r) => r.bytes === 0) ? "empty" : "filtered";
+    return matched().length > 0 && matched().every((r) => r.empty) ? "empty" : "filtered";
   });
 
   const totals = computed(() => kindTotals(results(), roots(), activeKinds(), filter(), selection()));
@@ -547,10 +551,15 @@ export function createStore(saved: Settings, disk: Disk) {
   const shown = computed(() => visible().flatMap((r) => r.projects));
 
   /** Projects in the list, and those with a selected part. */
-  const listed = computed(() => ({
-    count: countProjects(shown(), roots()),
-    selected: countProjects(selectedOf(shown(), selection()), roots()),
-  }));
+  const listed = computed(() => {
+    const chosen = selectedOf(shown(), selection());
+    return {
+      count: countProjects(shown(), roots()),
+      selected: countProjects(chosen, roots()),
+      /** The Nix root links of the selected projects. */
+      links: linkCount(chosen.flatMap((p) => p.outputs)),
+    };
+  });
 
   /** The kinds folder bars show: the filtered ones, else all selected kinds. */
   const barKinds = computed(() => shownKinds(activeKinds(), filter()));

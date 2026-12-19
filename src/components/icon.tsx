@@ -10,8 +10,10 @@ import copy from "./icons/copy.svg";
 import folder from "./icons/folder.svg";
 import funnel from "./icons/funnel.svg";
 import githubLogo from "./icons/github-logo.svg";
+import linkSimple from "./icons/link-simple.svg";
 import list from "./icons/list.svg";
 import magnifyingGlass from "./icons/magnifying-glass.svg";
+import nix from "./icons/nix.svg";
 import plus from "./icons/plus.svg";
 import squareHalfBottom from "./icons/square-half-bottom.svg";
 import squareSplitVertical from "./icons/square-split-vertical.svg";
@@ -25,7 +27,8 @@ export type IconName = keyof typeof ICONS;
 /** A theme color token, e.g. "foreground": the tokens with a string value (not `radius`). */
 export type Tint = { [K in keyof Tokens]: Tokens[K] extends string ? K : never }[keyof Tokens];
 
-// Phosphor icons, Regular or `-bold` (MIT, see `icons/LICENSE`), filled black and recolored by `tintColor`.
+// Phosphor icons, Regular or `-bold` (MIT, see `icons/LICENSE`), filled black and recolored by `tintColor`. `nix`: the
+// snowflake of the NixOS logo (CC-BY 4.0, see the README).
 const ICONS = {
   "arrow-down": arrowDown,
   "arrow-square-out": arrowSquareOut,
@@ -38,8 +41,10 @@ const ICONS = {
   folder,
   funnel,
   "github-logo": githubLogo,
+  "link-simple": linkSimple,
   list,
   "magnifying-glass": magnifyingGlass,
+  nix,
   plus,
   "square-half-bottom": squareHalfBottom,
   "square-split-vertical": squareSplitVertical,

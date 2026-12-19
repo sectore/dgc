@@ -1,7 +1,7 @@
 import { cleanup, Clipboard, signal } from "nsh";
 import { Button as BaseButton } from "nsh/base";
 import { HOVER_RAISED, ICON_SIZE } from "./look";
-import { Icon } from "./icon";
+import { Icon, type IconName } from "./icon";
 import { hint } from "./tooltip";
 
 /** The look of a small icon button that turns its icon `foreground` on hover (with `group-hover:` in `iconClass`). */
@@ -13,10 +13,17 @@ export const ICON_BUTTON =
 const COPIED_FOR = 2000;
 
 /**
- * An icon button that copies `text` to the clipboard, then shows a check for 2 s. `class` is for layout only;
- * `iconClass` takes `tint-*` classes for the icon (see `Icon`), e.g. `group-hover:` for the button's hover.
+ * An icon button that copies `text` to the clipboard, then shows a check for 2 s. `icon`: the icon at rest (default:
+ * copy). `class` is for layout only; `iconClass` takes `tint-*` classes for the icon (see `Icon`), e.g. `group-hover:`
+ * for the button's hover.
  */
-export function CopyButton(props: { text: string; label: string; class?: string; iconClass?: string }) {
+export function CopyButton(props: {
+  text: string;
+  label: string;
+  icon?: IconName;
+  class?: string;
+  iconClass?: string;
+}) {
   const copied = signal(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
   cleanup(() => clearTimeout(timer));
@@ -36,7 +43,7 @@ export function CopyButton(props: { text: string; label: string; class?: string;
       tooltip={hint(copied() ? "Copied" : props.label)}
       class={`${ICON_BUTTON} ${props.class ?? ""}`}
     >
-      <Icon name={copied() ? "check" : "copy"} tintClass={props.iconClass} />
+      <Icon name={copied() ? "check" : (props.icon ?? "copy")} tintClass={props.iconClass} />
     </BaseButton>
   );
 }
