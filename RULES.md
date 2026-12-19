@@ -38,7 +38,7 @@ Parent `~/a`, nested `~/a/b`:
 
 | Term       | Rule                                                                                                                                       |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Empty      | A project at 0 B. A cleaned project is empty too.                                                                                          |
+| Empty      | A project at 0 B. A clean takes the moved folders and their size from a project: with all moved, it is empty too.                          |
 | Tree       | An outermost project and the projects inside it.                                                                                           |
 | Compact    | One row per tree.                                                                                                                          |
 | Split      | One row per project with output. The empty projects of a tree: one row at its outermost folder, without kinds that have a row in the tree. |
@@ -94,8 +94,9 @@ Other trees:
 
 | Step   | Rule                                                                                                                                                                                                       |
 | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Choose | Each folder has a checkbox, all checked at open. The row's box: checked if one of its folders is; a press sets all. Only checked folders move. |
 | Move   | To the trash only. Never a permanent delete.                                                                                                                                                               |
 | Check  | Each output again, right before its move: a folder (no link), inside a selected scan folder, on the disk of its project, with its marker next to it, no file tracked by Git, no other disk mounted inside. |
 | Fail   | The output stays. The other outputs of its project still move.                                                                                                                                             |
 | Cancel | Stops before the next project. Cleaned projects stay in the trash.                                                                                                                                         |
-| Report | Each output: in the trash, or failed with its reason. A row: a check if all its outputs are in the trash; a warning if some moved and some failed; an error if one failed and none moved.            |
+| Report | Each output: in the trash, failed with its reason, or unchecked (dimmed). A row: a check if all its outputs are in the trash; a warning if some moved and some failed; an error if one failed and none moved.            |

@@ -39,16 +39,16 @@ export type Note =
   | { of: "listed"; id: number; path: string };
 
 /**
- * The clean: the confirmation shows `rows` (only their selected projects), then their projects move to the trash.
- * `results`: one per project of `rows`, in order, so far. `stopping`: a cancel waits for the current project.
- * `done` with fewer results: the clean was cancelled.
+ * The clean: the confirmation shows `rows` (only their selected projects), then their checked outputs move to the
+ * trash. `unchecked`: the output paths the user unchecked. `results`: one per project of `chosenOf`, in order, so far.
+ * `stopping`: a cancel waits for the current project. `done` with fewer results: the clean was cancelled.
  */
 export type Clean =
   | { state: "idle" }
-  | { state: "confirming"; rows: Row[] }
-  | { state: "running"; rows: Row[]; results: CleanResult[] }
-  | { state: "stopping"; rows: Row[]; results: CleanResult[] }
-  | { state: "done"; rows: Row[]; results: CleanResult[] };
+  | { state: "confirming"; rows: Row[]; unchecked: ReadonlySet<string> }
+  | { state: "running"; rows: Row[]; unchecked: ReadonlySet<string>; results: CleanResult[] }
+  | { state: "stopping"; rows: Row[]; unchecked: ReadonlySet<string>; results: CleanResult[] }
+  | { state: "done"; rows: Row[]; unchecked: ReadonlySet<string>; results: CleanResult[] };
 
 /** The found projects, each once, by `projectKey`. */
 export type Found = ReadonlyMap<string, FoundProject>;
@@ -156,11 +156,22 @@ export function withWalk(
 const isCleaning = (c: Clean): c is Extract<Clean, { state: "running" | "stopping" }> =>
   c.state === "running" || c.state === "stopping";
 
-/** `found` with the project `key` at 0 bytes: its row stays. */
-export function withRemoved(found: Found, key: string): Found {
+/** `found` without the `moved` outputs of the project `key`, and without their bytes. Its row stays. */
+export function withMoved(found: Found, key: string, moved: string[]): Found {
   const p = found.get(key);
-  return p === undefined ? found : new Map(found).set(key, { ...p, bytes: 0 });
+  if (p === undefined || moved.length === 0) return found;
+  const outputs = p.outputs.filter((o) => !moved.includes(o.path));
+  return new Map(found).set(key, { ...p, outputs, bytes: sumBytes(outputs) });
 }
+
+/** The projects of `rows` with a checked output, each with only those outputs and their bytes: what a clean moves. */
+export const chosenOf = (rows: Row[], unchecked: ReadonlySet<string>): Project[] =>
+  rows.flatMap((r) =>
+    r.projects.flatMap((p) => {
+      const outputs = p.outputs.filter((o) => !unchecked.has(o.path));
+      return outputs.length > 0 ? [{ ...p, outputs, bytes: sumBytes(outputs) }] : [];
+    }),
+  );
 
 /** `found` without the projects inside `folder`. */
 export const withoutInside = (found: Found, folder: string): Found =>
@@ -331,9 +342,8 @@ function matches(row: Row, text: string): boolean {
 /** Whether a filter is set. */
 export const isFiltering = (f: Filters) => f.hideEmpty || f.olderThan !== null || f.minMB !== null;
 
-/** The projects of `row` a clean can take: with outputs, not removed. */
-export const cleanableOf = (row: Row, cleaned: ReadonlyMap<string, CleanResult>) =>
-  row.projects.filter((p) => p.outputs.length > 0 && cleaned.get(projectKey(p))?.state !== "removed");
+/** The projects of `row` a clean can take: with outputs left. */
+export const cleanableOf = (row: Row) => row.projects.filter((p) => p.outputs.length > 0);
 
 /** One total per kind, in the order of `kinds`. `count`: the projects with a part of the kind. */
 export function kindTotals(
@@ -522,16 +532,14 @@ export function createStore(saved: Settings, disk: Disk) {
 
   const all = computed(() => grandTotal(results(), roots(), totals()));
 
-  const cleanable = (r: Row) => cleanableOf(r, cleaned());
-
   /** Whether all of a row's cleanable projects are selected; a row with none is not. */
   const isSelected = (r: Row) => {
-    const list = cleanable(r);
+    const list = cleanableOf(r);
     return list.length > 0 && list.every((p) => selection().has(projectKey(p)));
   };
 
   /** The rows in the list that can be selected: those with something to clean. */
-  const selectable = computed(() => visible().filter((r) => cleanable(r).length > 0));
+  const selectable = computed(() => visible().filter((r) => cleanableOf(r).length > 0));
 
   /** Whether there is a selectable row and all are selected. */
   const allSelected = computed(() => selectable().length > 0 && selectable().every(isSelected));
@@ -625,25 +633,27 @@ export function createStore(saved: Settings, disk: Disk) {
   const checkFolders = () => check(untracked(() => folders()).map((f) => f.path));
 
   /**
-   * Moves the confirmed projects to the trash, and applies each result as it comes: removed at 0 bytes, failed with
-   * the reason. Their rows stay. The dialog stays open until the user closes it.
+   * Moves the checked outputs of the confirmed projects to the trash, and applies each result as it comes: moved
+   * outputs leave their project, with their bytes; a failure keeps its reason. Their rows stay. The dialog stays open
+   * until the user closes it.
    */
   async function runClean() {
     const c = untracked(() => clean());
     if (c.state !== "confirming") return;
-    clean.set({ state: "running", rows: c.rows, results: [] });
+    clean.set({ state: "running", rows: c.rows, unchecked: c.unchecked, results: [] });
     note.set(null);
-    const projects = c.rows.flatMap((r) => r.projects);
+    const projects = chosenOf(c.rows, c.unchecked);
     let count = 0;
     const apply = (result: CleanResult) => {
       const p = projects[count++];
       if (p === undefined) return;
       const key = projectKey(p);
       cleaned.update((map) => new Map(map).set(key, result));
-      if (result.state === "removed") {
-        found.update((map) => withRemoved(map, key));
-        selection.update((set) => withMember(set, key, false));
-      }
+      const moved = p.outputs
+        .filter((_, i) => (result.state === "partial" ? result.outputs[i] === null : result.state === "removed"))
+        .map((o) => o.path);
+      found.update((map) => withMoved(map, key, moved));
+      if (result.state === "removed") selection.update((set) => withMember(set, key, false));
       clean.update((now) => (isCleaning(now) ? { ...now, results: [...now.results, result] } : now));
     };
     try {
@@ -655,7 +665,7 @@ export function createStore(saved: Settings, disk: Disk) {
     } catch (error) {
       while (count < projects.length) apply({ state: "failed", reason: message(error) });
     }
-    clean.update((now) => (isCleaning(now) ? { state: "done", rows: now.rows, results: now.results } : now));
+    clean.update((now) => (isCleaning(now) ? { ...now, state: "done" } : now));
     await checkFolders();
   }
 
@@ -851,21 +861,21 @@ export function createStore(saved: Settings, disk: Disk) {
     isSelected,
     /** Selects or deselects the cleanable projects of a row. A row with none (clean) shows a check mark. */
     setSelected(r: Row, on: boolean) {
-      const list = untracked(() => cleanable(r));
+      const list = cleanableOf(r);
       selection.update((set) => list.reduce((next, p) => withMember(next, projectKey(p), on), set));
     },
     selectable,
     allSelected,
     /** Selects exactly the selectable rows in the list, or deselects all projects, hidden ones too. */
     setAllSelected(on: boolean) {
-      const list = on ? untracked(() => selectable().flatMap(cleanable)) : [];
+      const list = on ? untracked(() => selectable().flatMap(cleanableOf)) : [];
       selection.set(new Set(list.map(projectKey)));
     },
     clean,
     /** The projects that `list` is part of. */
     countOf: (list: Project[]) => countProjects(list, roots()),
     /** Whether a row has nothing to clean: no outputs, or all moved to the trash. */
-    isClean: (r: Row) => cleanable(r).length === 0,
+    isClean: (r: Row) => cleanableOf(r).length === 0,
     /** Why the last clean did not remove a row's projects, until the next scan. */
     failuresOf: (r: Row) =>
       r.projects.flatMap((p) => {
@@ -890,7 +900,18 @@ export function createStore(saved: Settings, disk: Disk) {
         ),
       );
       if (rows.length === 0 || untracked(() => scope()) !== null || untracked(() => clean()).state !== "idle") return;
-      clean.set({ state: "confirming", rows });
+      clean.set({ state: "confirming", rows, unchecked: new Set() });
+    },
+    /** Checks or unchecks output folders in the confirmation. */
+    setChecked(paths: string[], on: boolean) {
+      const c = untracked(() => clean());
+      if (c.state !== "confirming") return;
+      const unchecked = new Set(c.unchecked);
+      for (const path of paths) {
+        if (on) unchecked.delete(path);
+        else unchecked.add(path);
+      }
+      clean.set({ ...c, unchecked });
     },
     /** Closes the dialog: before or after a clean, not while it runs. */
     closeClean() {

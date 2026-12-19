@@ -1,8 +1,8 @@
-import { Scroll, Text, View } from "nsh";
-import type { CleanResult, Project, Row } from "../model";
+import { computed, Scroll, Text, View } from "nsh";
+import { type CleanResult, type Project, projectKey, type Row } from "../model";
 import { formatBytes, projectCount, sumBytes } from "../utils";
-import type { Clean, Store } from "../store";
-import { Button, hint, Icon, Modal } from "../components";
+import { type Clean, chosenOf, type Store } from "../store";
+import { Button, Checkbox, hint, Icon, Modal } from "../components";
 
 /** What the dialog shows for one project of a clean. */
 export type Step = { state: "waiting" } | { state: "running" } | { state: "skipped" } | CleanResult;
@@ -11,7 +11,10 @@ export type Step = { state: "waiting" } | { state: "running" } | { state: "skipp
 export const pathIn = (parent: string, path: string) =>
   path.startsWith(`${parent}/`) ? path.slice(parent.length + 1) : path;
 
-/** The step of the project at `index` of the clean's projects. Without a result after the end: skipped by a cancel. */
+/**
+ * The step of the project at `index` of the clean's chosen projects (`chosenOf`). Without a result after the end:
+ * skipped by a cancel.
+ */
 export function stepOf(c: Clean, index: number): Step {
   if (c.state === "idle" || c.state === "confirming") return { state: "waiting" };
   const result = c.results[index];
@@ -28,7 +31,7 @@ export function cleanTitle(c: Clean, projects: string): string {
       return `Clean ${projects}`;
     case "running":
     case "stopping": {
-      const total = c.rows.reduce((n, r) => n + r.projects.length, 0);
+      const total = chosenOf(c.rows, c.unchecked).length;
       return `Cleaning ${Math.min(c.results.length + 1, total)} of ${total}`;
     }
     case "done":
@@ -73,16 +76,6 @@ export function outputMark(step: Step, index: number): "removed" | "failed" | "k
   }
 }
 
-/** Each row with the index of its first project in the clean. */
-function withStarts(rows: Row[]) {
-  let start = 0;
-  return rows.map((row) => {
-    const entry = { row, start };
-    start += row.projects.length;
-    return entry;
-  });
-}
-
 /** A fixed slot for the mark of a row or an output, empty without one. A failure or warning has `reason` as its hint. */
 function Mark(props: { mark: ReturnType<typeof rowMark> | ReturnType<typeof outputMark>; reason: string }) {
   return (
@@ -109,42 +102,68 @@ function Mark(props: { mark: ReturnType<typeof rowMark> | ReturnType<typeof outp
   );
 }
 
-/** A size, struck through once its folders are in the trash. */
-function Bytes(props: { bytes: number; removed: boolean; textClass: string }) {
+/** A row of the dialog: while it confirms, a press toggles the row's checkbox. */
+const PRESSABLE = "rounded-sm transition-colors hover:bg-accent active:bg-accent/70";
+
+/** A size: struck through once its folders are in the trash, dimmed if they stay. */
+function Bytes(props: { bytes: number; look: "plain" | "dim" | "struck"; textClass: string }) {
   return (
     <View class="relative">
-      <Text class={`${props.textClass} ${props.removed ? "text-muted-foreground" : "text-foreground"}`}>
+      <Text class={`${props.textClass} ${props.look === "plain" ? "text-foreground" : "text-muted-foreground"}`}>
         {formatBytes(props.bytes)}
       </Text>
       {/* The font's line-through sits low on digits: a line of our own, in the middle. */}
-      <If when={props.removed}>
+      <If when={props.look === "struck"}>
         <View class="absolute inset-x-0 top-1/2 h-px bg-muted-foreground" />
       </If>
     </View>
   );
 }
 
-function ProjectLine(props: { row: Row; project: Project; step: Step }) {
-  const reasonAt = (i: number) => (props.step.state === "partial" ? (props.step.outputs[i] ?? "") : "");
+function ProjectLine(props: {
+  store: Store;
+  row: Row;
+  project: Project;
+  step: Step;
+  unchecked: ReadonlySet<string>;
+  confirming: boolean;
+}) {
+  // The step's results follow the checked outputs only.
+  const checked = () => props.project.outputs.filter((o) => !props.unchecked.has(o.path));
   return (
     <View class="pl-5.5">
       <Each of={props.project.outputs} key="index">
-        {(o, i) => {
-          const mark = () => outputMark(props.step, i());
-          const tint = () => (mark() === "kept" ? "text-muted-foreground" : "text-foreground");
+        {(o) => {
+          const isChecked = () => !props.unchecked.has(o().path);
+          const index = () => checked().findIndex((c) => c.path === o().path);
+          const mark = () => (isChecked() ? outputMark(props.step, index()) : null);
+          const reason = () => (props.step.state === "partial" ? (props.step.outputs[index()] ?? "") : "");
+          const dim = () => !isChecked() || mark() === "kept";
+          const look = () => (mark() === "removed" ? "struck" : dim() || mark() === "failed" ? "dim" : "plain");
           return (
-            <View class="flex-row items-center gap-2">
-              <Mark mark={mark()} reason={reasonAt(i())} />
-              <Text class={`min-w-0 flex-1 truncate text-xs ${tint()}`}>{pathIn(props.row.path, o().path)}</Text>
+            <View
+              class={`flex-row items-center gap-2 px-2 py-1 ${props.confirming ? PRESSABLE : ""}`}
+              onPress={props.confirming ? () => props.store.setChecked([o().path], !isChecked()) : undefined}
+            >
+              <If when={props.confirming} else={<Mark mark={mark()} reason={reason()} />}>
+                <Checkbox
+                  checked={isChecked()}
+                  accessibilityLabel={`Trash ${o().path}`}
+                  onChange={(on) => props.store.setChecked([o().path], on)}
+                />
+              </If>
+              <Text class={`min-w-0 flex-1 truncate text-xs ${dim() ? "text-muted-foreground" : "text-foreground"}`}>
+                {pathIn(props.row.path, o().path)}
+              </Text>
               <View class="w-20 items-end">
-                <Bytes bytes={o().bytes} removed={mark() === "removed"} textClass="text-xs" />
+                <Bytes bytes={o().bytes} look={look()} textClass="text-xs" />
               </View>
             </View>
           );
         }}
       </Each>
       <If when={props.step.state === "skipped"}>
-        <Text class="text-xs uppercase text-muted-foreground">Skipped</Text>
+        <Text class="px-2 text-xs uppercase text-muted-foreground">Skipped</Text>
       </If>
     </View>
   );
@@ -156,18 +175,34 @@ function ProjectLine(props: { row: Row; project: Project; step: Step }) {
  */
 export function CleanDialog(props: { store: Store }) {
   const s = props.store;
-  const rows = () => {
+  // Computed: each notifies only on a change. An `open` set again, even to `true`, shows the dialog again.
+  const state = computed(() => s.clean().state);
+  const rows = computed(() => {
     const c = s.clean();
     return c.state === "idle" ? [] : c.rows;
+  });
+  const unchecked = computed((): ReadonlySet<string> => {
+    const c = s.clean();
+    return c.state === "idle" ? new Set() : c.unchecked;
+  });
+  const chosen = computed(() => chosenOf(rows(), unchecked()));
+  /** The step of `p`; a project without a checked output waits, as it is not cleaned. */
+  const stepFor = (p: Project): Step => {
+    const i = chosen().findIndex((c) => projectKey(c) === projectKey(p));
+    return i < 0 ? { state: "waiting" } : stepOf(s.clean(), i);
   };
-  const state = () => s.clean().state;
-  const steps = (e: { row: Row; start: number }) => e.row.projects.map((_, i) => stepOf(s.clean(), e.start + i));
-  const mark = (e: { row: Row; start: number }) => rowMark(steps(e));
+  const rowChosen = (row: Row) => chosenOf([row], unchecked());
+  const steps = (row: Row) => rowChosen(row).map(stepFor);
+  const mark = (row: Row) => rowMark(steps(row));
+  const rowChecked = (row: Row) => rowChosen(row).length > 0;
+  const rowBytes = (row: Row) => (rowChecked(row) ? sumBytes(rowChosen(row)) : row.bytes);
+  const rowLook = (row: Row) => (mark(row) === "removed" ? "struck" : rowChecked(row) ? "plain" : "dim");
+  const outputPaths = (row: Row) => row.projects.flatMap((p) => p.outputs.map((o) => o.path));
 
   return (
     <Modal
       open={state() !== "idle"}
-      title={cleanTitle(s.clean(), projectCount(s.countOf(rows().flatMap((r) => r.projects))))}
+      title={cleanTitle(s.clean(), projectCount(s.countOf(chosen())))}
       onClose={s.closeClean}
       actions={
         <View class="flex-row gap-2">
@@ -183,8 +218,9 @@ export function CleanDialog(props: { store: Store }) {
           </If>
           <If when={state() === "confirming"}>
             <Button
-              label={`Trash ${formatBytes(sumBytes(rows()))}`}
+              label={`Trash ${formatBytes(sumBytes(chosen()))}`}
               variant="primary"
+              disabled={chosen().length === 0}
               onPress={() => void s.runClean()}
             />
           </If>
@@ -195,21 +231,39 @@ export function CleanDialog(props: { store: Store }) {
       }
     >
       <Scroll class="max-h-[320px]">
-        <Each of={withStarts(rows())} key={(e) => e.row.key}>
-          {(e) => (
-            <View class="gap-0.5 px-2 py-1.5">
-              <View class="flex-row items-center gap-2">
-                <Mark mark={mark(e())} reason={rowHint(steps(e()))} />
+        <Each of={rows()} key={(r) => r.key}>
+          {(r) => (
+            <View class="py-1">
+              <View
+                class={`flex-row items-center gap-2 px-2 py-1 ${state() === "confirming" ? PRESSABLE : ""}`}
+                onPress={state() === "confirming" ? () => s.setChecked(outputPaths(r()), !rowChecked(r())) : undefined}
+              >
+                <If when={state() === "confirming"} else={<Mark mark={mark(r())} reason={rowHint(steps(r()))} />}>
+                  <Checkbox
+                    checked={rowChecked(r())}
+                    accessibilityLabel={`Trash all of ${r().name}`}
+                    onChange={(on) => s.setChecked(outputPaths(r()), on)}
+                  />
+                </If>
                 <View class="min-w-0 flex-1">
-                  <Text class="truncate text-sm font-medium text-foreground">{e().row.name}</Text>
-                  <Text class="truncate text-xs text-muted-foreground">{e().row.path}</Text>
+                  <Text class="truncate text-sm font-medium text-foreground">{r().name}</Text>
+                  <Text class="truncate text-xs text-muted-foreground">{r().path}</Text>
                 </View>
                 <View class="w-20 items-end">
-                  <Bytes bytes={e().row.bytes} removed={mark(e()) === "removed"} textClass="text-sm font-medium" />
+                  <Bytes bytes={rowBytes(r())} look={rowLook(r())} textClass="text-sm font-medium" />
                 </View>
               </View>
-              <Each of={e().row.projects} key="index">
-                {(p, i) => <ProjectLine row={e().row} project={p()} step={stepOf(s.clean(), e().start + i())} />}
+              <Each of={r().projects} key="index">
+                {(p) => (
+                  <ProjectLine
+                    store={s}
+                    row={r()}
+                    project={p()}
+                    step={stepFor(p())}
+                    unchecked={unchecked()}
+                    confirming={state() === "confirming"}
+                  />
+                )}
               </Each>
             </View>
           )}
