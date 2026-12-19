@@ -1,7 +1,7 @@
 //! The remover: the one module that removes anything. All other code only reads.
 //!
 //! Right before the outputs of a project go to the trash, [`check`] proves again on the disk that
-//! each one is build output. A failed check removes nothing. Never a permanent delete: every
+//! each one is build output. An output that fails its check stays. Never a permanent delete: every
 //! clean can be undone from the trash. [`clean`] has the only `move_to_trash` call of devgc, and
 //! it trashes only the paths that `check` returned.
 
@@ -24,55 +24,69 @@ pub struct Target {
     pub outputs: Vec<PathBuf>,
 }
 
-/// Checks `target` again, then moves its outputs to the trash, one after the other. Stops at the
-/// first problem: the outputs before it stay in the trash. `folders`: the selected scan folders.
+/// Why the clean of a project failed.
+#[derive(Debug, PartialEq)]
+pub enum Failure {
+    /// The project itself: no output moved.
+    Project(String),
+    /// Per output: `None` if it is in the trash, else why not.
+    Outputs(Vec<Option<String>>),
+}
+
+/// Checks `target` again, then moves each output that passed to the trash, one after the other.
+/// A failed output does not stop the others. `folders`: the selected scan folders.
 pub async fn clean(
     target: Target,
     rule: Rule,
     folders: Vec<PathBuf>,
     home: Option<PathBuf>,
-) -> Result<(), String> {
-    let project = target.path.clone();
+) -> Result<(), Failure> {
     let checked = blocking(move || check(&target, &rule, &folders, home.as_deref()))
         .await
-        .map_err(|e| e.to_string())??; // the blocking task panicked or was cancelled
+        .map_err(|e| Failure::Project(e.to_string()))??; // the blocking task panicked or was cancelled
+    let mut errors = Vec::with_capacity(checked.len());
     for output in checked {
-        let shown = shown(&output, &project);
-        move_to_trash(output)
-            .await
-            .map_err(|e| format!("{shown}: {e}"))?;
+        errors.push(match output {
+            Ok(path) => move_to_trash(path).await.err().map(|e| e.to_string()),
+            Err(reason) => Some(reason),
+        });
     }
-    Ok(())
+    outcome(errors)
 }
 
-/// The outputs of `target`, if each is build output of `rule` on the disk now: the scan's checks
-/// again, and Git tracks no file inside. `folders`: the selected scan folders.
+/// `Ok` if each output is in the trash.
+fn outcome(errors: Vec<Option<String>>) -> Result<(), Failure> {
+    if errors.iter().all(Option::is_none) {
+        Ok(())
+    } else {
+        Err(Failure::Outputs(errors))
+    }
+}
+
+/// Each output of `target`, if it is build output of `rule` on the disk now (the scan's checks
+/// again, and Git tracks no file inside), else why not. `folders`: the selected scan folders.
 pub fn check(
     target: &Target,
     rule: &Rule,
     folders: &[PathBuf],
     home: Option<&Path>,
-) -> Result<Vec<PathBuf>, String> {
+) -> Result<Vec<Result<PathBuf, String>>, Failure> {
     if target.outputs.is_empty() {
-        return Err("no outputs".into());
+        return Err(Failure::Project("no outputs".into()));
     }
-    let markers = scan::markers(rule).map_err(|e| e.to_string())?;
-    let project = fs::symlink_metadata(&target.path).map_err(reason)?;
+    let markers = scan::markers(rule).map_err(|e| Failure::Project(e.to_string()))?;
+    let project = fs::symlink_metadata(&target.path).map_err(|e| Failure::Project(reason(e)))?;
     let place = Place {
         project: &target.path,
         device: platform::device(&project),
         folders,
         home,
     };
-    target
+    Ok(target
         .outputs
         .iter()
-        .map(|output| {
-            check_output(output, rule, &markers, &place)
-                .map(|()| output.clone())
-                .map_err(|e| format!("{}: {e}", shown(output, &target.path)))
-        })
-        .collect()
+        .map(|output| check_output(output, rule, &markers, &place).map(|()| output.clone()))
+        .collect())
 }
 
 /// Where an output must be.
@@ -189,15 +203,6 @@ fn untracked(output: &Path) -> Result<(), String> {
     }
 }
 
-/// `output` in `project` (`target`, `crates/m/target`), for a reason.
-fn shown(output: &Path, project: &Path) -> String {
-    output
-        .strip_prefix(project)
-        .unwrap_or(output)
-        .display()
-        .to_string()
-}
-
 fn reason(e: io::Error) -> String {
     if e.kind() == ErrorKind::NotFound {
         "not found".into()
@@ -250,16 +255,23 @@ mod tests {
     }
 
     /// `check`, then the stand-in trash: it takes only what `check` gave.
-    fn cleaned(root: &Path, target: &Target, folders: &[PathBuf]) -> Result<(), String> {
+    fn cleaned(root: &Path, target: &Target, folders: &[PathBuf]) -> Result<(), Failure> {
         let checked = check(target, &rust(), folders, None)?;
         in_temp(root);
         let trash = root.join("trash");
-        fs::create_dir_all(&trash).unwrap();
+        let mut errors = Vec::new();
         for (i, output) in checked.into_iter().enumerate() {
-            in_temp(&output);
-            fs::rename(output, trash.join(i.to_string())).unwrap();
+            errors.push(match output {
+                Ok(path) => {
+                    in_temp(&path);
+                    fs::create_dir_all(&trash).unwrap();
+                    fs::rename(path, trash.join(i.to_string())).unwrap();
+                    None
+                }
+                Err(reason) => Some(reason),
+            });
         }
-        Ok(())
+        outcome(errors)
     }
 
     /// All paths in `root`, sorted.
@@ -273,7 +285,7 @@ mod tests {
     }
 
     /// Sets up project `a` in a scan folder, lets `change` break it, then asserts that the clean
-    /// fails and every file stays. Returns the reason.
+    /// fails at its one output and every file stays. Returns the reason.
     fn refused(change: impl FnOnce(&Path, &mut Target, &mut Vec<PathBuf>)) -> String {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path();
@@ -282,9 +294,15 @@ mod tests {
         let mut folders = vec![root.to_path_buf()];
         change(root, &mut target, &mut folders);
         let before = files(root);
-        let reason = cleaned(root, &target, &folders).unwrap_err();
+        let failure = cleaned(root, &target, &folders).unwrap_err();
         assert_eq!(files(root), before);
-        reason
+        match failure {
+            Failure::Outputs(errors) => match &errors[..] {
+                [Some(reason)] => reason.clone(),
+                _ => panic!("{errors:?}"),
+            },
+            Failure::Project(reason) => panic!("project: {reason}"),
+        }
     }
 
     #[test]
@@ -297,6 +315,20 @@ mod tests {
         cleaned(root, &target, &folders).unwrap();
         assert!(!root.join("a/target").exists());
         assert!(root.join("a/Cargo.toml").exists());
+    }
+
+    #[test]
+    fn a_failed_output_does_not_stop_the_others() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        let mut target = project(root);
+        put(root, "a/src/main.rs");
+        target.outputs.insert(0, root.join("a/src"));
+        let failure = cleaned(root, &target, &[root.to_path_buf()]).unwrap_err();
+        let errors = vec![Some("not an output of its kind".into()), None];
+        assert_eq!(failure, Failure::Outputs(errors));
+        assert!(root.join("a/src/main.rs").exists());
+        assert!(!root.join("a/target").exists());
     }
 
     #[test]
@@ -316,7 +348,7 @@ mod tests {
             fs::rename(root.join("a/target"), root.join("elsewhere")).unwrap();
             symlink(root.join("elsewhere"), root.join("a/target")).unwrap();
         });
-        assert_eq!(reason, "target: a link");
+        assert_eq!(reason, "a link");
     }
 
     #[test]
@@ -335,40 +367,40 @@ mod tests {
             git(&["init", "-q"]);
             git(&["add", "-f", "target/debug/bin"]);
         });
-        assert_eq!(reason, "target: Git tracks files inside");
+        assert_eq!(reason, "Git tracks files inside");
     }
 
     #[test]
     fn a_path_with_dots_is_refused() {
         let reason = refused(|root, target, _| target.outputs = vec![root.join("a/../a/target")]);
-        assert!(reason.ends_with("not a plain absolute path"), "{reason}");
+        assert_eq!(reason, "not a plain absolute path");
     }
 
     #[test]
     fn a_missing_marker_or_contains_file_is_refused() {
         let reason = refused(|root, _, _| fs::remove_file(root.join("a/Cargo.toml")).unwrap());
-        assert_eq!(reason, "target: no marker next to it");
+        assert_eq!(reason, "no marker next to it");
         let reason =
             refused(|root, _, _| fs::remove_file(root.join("a/target/CACHEDIR.TAG")).unwrap());
-        assert_eq!(reason, "target: no `CACHEDIR.TAG` inside");
+        assert_eq!(reason, "no `CACHEDIR.TAG` inside");
     }
 
     #[test]
     fn a_missing_output_is_not_found() {
         let reason = refused(|root, _, _| fs::remove_dir_all(root.join("a/target")).unwrap());
-        assert_eq!(reason, "target: not found");
+        assert_eq!(reason, "not found");
     }
 
     #[test]
     fn an_output_outside_the_scan_folders_or_not_of_its_kind_is_refused() {
         let reason = refused(|root, _, folders| *folders = vec![root.join("b")]);
-        assert_eq!(reason, "target: not inside a selected scan folder");
+        assert_eq!(reason, "not inside a selected scan folder");
         let reason = refused(|root, _, folders| *folders = vec![root.join("a/target")]);
-        assert_eq!(reason, "target: not inside a selected scan folder");
+        assert_eq!(reason, "not inside a selected scan folder");
         let reason = refused(|root, target, _| {
             put(root, "a/src/main.rs");
             target.outputs = vec![root.join("a/src")];
         });
-        assert_eq!(reason, "src: not an output of its kind");
+        assert_eq!(reason, "not an output of its kind");
     }
 }

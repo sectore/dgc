@@ -58,7 +58,7 @@ const found = (path: string, kind: string, bytes: number): FoundProject => ({
   kind: toKindId(kind),
   bytes,
   lastBuild: null,
-  outputs: [`${path}/target`],
+  outputs: [{ path: `${path}/target`, bytes }],
   git: false,
 });
 
@@ -692,7 +692,7 @@ test("a clean asks first, applies each result as it comes, and stays open until 
       onResult({ state: "removed" });
       expect(s?.clean()).toMatchObject({ state: "running", results: [{ state: "removed" }] });
       expect(s?.visible().find((r) => r.path === "~/code/b")?.bytes).toBe(0);
-      onResult({ state: "failed", reason: "target: a link" });
+      onResult({ state: "partial", outputs: ["a link"] });
     },
   });
   s = createStore(settingsWith(folder("~/code", true)), disk);
@@ -705,11 +705,11 @@ test("a clean asks first, applies each result as it comes, and stays open until 
   expect(s.clean().state).toBe("idle");
   s.askClean();
   await s.runClean();
-  expect(s.clean()).toMatchObject({ state: "done", results: [{ state: "removed" }, { state: "failed" }] });
+  expect(s.clean()).toMatchObject({ state: "done", results: [{ state: "removed" }, { state: "partial" }] });
   const [first, second] = s.visible();
   if (!first || !second) throw new Error("two rows");
   expect([first.path, first.bytes, second.path, second.bytes]).toEqual(["~/code/a", 10, "~/code/b", 0]);
-  expect(s.failuresOf(first)).toEqual(["target: a link"]);
+  expect(s.failuresOf(first)).toEqual(["a link"]);
   expect([s.isClean(first), s.isClean(second)]).toEqual([false, true]);
   expect([...s.selection()]).toEqual([projectKey(a)]);
   expect(s.note()).toBe(null);

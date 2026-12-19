@@ -96,5 +96,6 @@ Other trees:
 | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Move   | To the trash only. Never a permanent delete.                                                                                                                                                               |
 | Check  | Each output again, right before its move: a folder (no link), inside a selected scan folder, on the disk of its project, with its marker next to it, no file tracked by Git, no other disk mounted inside. |
-| Fail   | The output stays. Its project stops there. Outputs moved before stay in the trash.                                                                                                                         |
+| Fail   | The output stays. The other outputs of its project still move.                                                                                                                                             |
 | Cancel | Stops before the next project. Cleaned projects stay in the trash.                                                                                                                                         |
+| Report | Each output: in the trash, or failed with its reason. A row: a check if all its outputs are in the trash; a warning if some moved and some failed; an error if one failed and none moved.            |

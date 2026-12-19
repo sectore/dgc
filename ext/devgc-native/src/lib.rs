@@ -188,7 +188,10 @@ impl Rules {
                 return;
             }
             let result = match rules.iter().find(|r| r.id == item.kind) {
-                None => Err(format!("unknown kind `{}`", item.kind)),
+                None => Err(clean::Failure::Project(format!(
+                    "unknown kind `{}`",
+                    item.kind
+                ))),
                 Some(rule) => {
                     let target = clean::Target {
                         path: expanded(&item.path, h),
@@ -219,21 +222,25 @@ pub struct CleanItem {
     pub outputs: Vec<String>,
 }
 
-/// What a clean did to one project: `{ state: "removed" }` or `{ state: "failed", reason }`.
+/// What a clean did to one project: `{ state: "removed" }`, `{ state: "failed", reason }` or
+/// `{ state: "partial", outputs }`.
 #[derive(Debug, Clone, PartialEq, JsObject)]
 #[prop(tag = "state")]
 pub enum CleanResult {
     /// Its outputs are in the trash.
     Removed,
-    /// Why not: the outputs before the problem are in the trash.
+    /// The project itself failed: no output moved.
     Failed { reason: String },
+    /// Some outputs failed. Per output: `null` if it is in the trash, else why not.
+    Partial { outputs: Vec<Option<String>> },
 }
 
-impl From<Result<(), String>> for CleanResult {
-    fn from(result: Result<(), String>) -> Self {
+impl From<Result<(), clean::Failure>> for CleanResult {
+    fn from(result: Result<(), clean::Failure>) -> Self {
         match result {
             Ok(()) => CleanResult::Removed,
-            Err(reason) => CleanResult::Failed { reason },
+            Err(clean::Failure::Project(reason)) => CleanResult::Failed { reason },
+            Err(clean::Failure::Outputs(outputs)) => CleanResult::Partial { outputs },
         }
     }
 }
@@ -297,7 +304,7 @@ pub struct ProjectInfo {
     /// The kind's `id`.
     pub kind: String,
     /// Its output folders, next to the marker; empty if it is clean.
-    pub outputs: Vec<String>,
+    pub outputs: Vec<OutputInfo>,
     /// All bytes of the outputs on disk.
     pub bytes: u64,
     /// The part of `bytes` in files that other paths link to too: a clean frees it only when the
@@ -309,12 +316,27 @@ pub struct ProjectInfo {
     pub git: bool,
 }
 
+/// An output folder of a project.
+#[derive(Debug, Clone, PartialEq, JsObject)]
+pub struct OutputInfo {
+    pub path: String,
+    /// All bytes on disk.
+    pub bytes: u64,
+}
+
 impl ProjectInfo {
     fn new(p: scan::Project, home: Option<&Path>) -> Self {
         ProjectInfo {
             path: shown(&p.path, home),
             kind: p.kind,
-            outputs: p.outputs.iter().map(|o| shown(o, home)).collect(),
+            outputs: p
+                .outputs
+                .iter()
+                .map(|o| OutputInfo {
+                    path: shown(&o.path, home),
+                    bytes: o.bytes,
+                })
+                .collect(),
             bytes: p.size.bytes,
             shared: p.size.shared,
             last_build: p

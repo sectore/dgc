@@ -870,7 +870,14 @@ export function createStore(saved: Settings, disk: Disk) {
     failuresOf: (r: Row) =>
       r.projects.flatMap((p) => {
         const result = cleaned().get(projectKey(p));
-        return result?.state === "failed" ? [result.reason] : [];
+        switch (result?.state) {
+          case "failed":
+            return [result.reason];
+          case "partial":
+            return result.outputs.filter((o) => o !== null);
+          default:
+            return [];
+        }
       }),
     /** Opens the confirmation for the selected projects in the list. Not during a scan or a clean. */
     askClean() {
