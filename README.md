@@ -17,8 +17,8 @@ On another OS, the build stops with a message that points there.
 ## Kinds
 
 devgc finds the kinds in `~/.config/devgc/config.toml` (or in `$XDG_CONFIG_HOME`). Only the kinds of that file
-exist. On the first start, devgc writes its defaults there: **Rust**, **Node**, **Haskell** and **Python**. devgc
-never writes over a file that is there. Restart devgc after an edit.
+exist. On the first start, devgc writes its defaults there: **Rust**, **Node**, **Haskell**, **Python** and **direnv**.
+devgc never writes over a file that is there. Restart devgc after an edit.
 
 ```toml
 [[kind]]
