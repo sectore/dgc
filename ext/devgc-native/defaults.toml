@@ -11,7 +11,7 @@ outputs = [{ path = "target", contains = "CACHEDIR.TAG" }]
 id      = "node"
 name    = "Node"
 markers = ["package.json"]
-outputs = [{ path = "node_modules" }]
+outputs = [{ path = "node_modules" }, { path = "build" }, { path = "dist" }]
 
 [[kind]]
 id      = "haskell"
