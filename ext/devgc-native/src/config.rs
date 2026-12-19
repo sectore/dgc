@@ -162,7 +162,7 @@ mod tests {
     #[test]
     fn the_defaults_parse() {
         let ids: Vec<_> = parse(DEFAULTS).unwrap().into_iter().map(|k| k.id).collect();
-        assert_eq!(ids, ["rust", "node", "haskell", "python"]);
+        assert_eq!(ids, ["rust", "node", "haskell", "python", "direnv"]);
     }
 
     #[test]

@@ -28,3 +28,9 @@ outputs = [
   { path = "venv", contains = "pyvenv.cfg" },
   { path = ".tox" },
 ]
+
+[[kind]]
+id      = "direnv"
+name    = "direnv"
+markers = [".envrc"]
+outputs = [{ path = ".direnv" }]
