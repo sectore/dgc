@@ -27,10 +27,18 @@ pub struct Project {
     /// The kind's `id`.
     pub kind: String,
     /// Its output folders, next to the marker; empty if it is clean.
-    pub outputs: Vec<PathBuf>,
+    pub outputs: Vec<OutputDir>,
+    /// The sum of its outputs.
     pub size: Size,
     /// Whether a `.git` is in its folder or above.
     pub git: bool,
+}
+
+/// An output folder of a project, with its bytes on disk.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OutputDir {
+    pub path: PathBuf,
+    pub bytes: u64,
 }
 
 /// What outputs take on disk.
@@ -139,14 +147,18 @@ pub fn scan(root: &Path, rules: &[Rule], shared: &Shared) -> io::Result<Found> {
     let mut git = HashMap::new();
     for (dir, k) in marked {
         let rule = &rules[k];
-        let outputs: Vec<_> = rule
-            .outputs
-            .iter()
-            .filter_map(|output| output_in(&dir, output, device))
-            .collect();
+        let mut outputs = Vec::new();
         let mut size = Size::default();
-        for output in &outputs {
-            size.add(measure(output, &mut found.unreadable, &shared.cancel));
+        for output in &rule.outputs {
+            let Some(path) = output_in(&dir, output, device) else {
+                continue;
+            };
+            let measured = measure(&path, &mut found.unreadable, &shared.cancel);
+            size.add(measured);
+            outputs.push(OutputDir {
+                path,
+                bytes: measured.bytes,
+            });
         }
         if shared.cancelled() {
             return Ok(found);
@@ -312,6 +324,23 @@ mod tests {
         assert!(size.bytes >= 2 * 8192, "{size:?}");
         assert_eq!(size.shared, 0);
         assert!(size.last_build.is_some());
+    }
+
+    #[test]
+    fn each_output_has_its_size_and_the_project_their_sum() {
+        let tmp = tempfile::tempdir().unwrap();
+        put(tmp.path(), "a/cabal.project");
+        put(tmp.path(), "a/dist-newstyle/x");
+        put(tmp.path(), "a/.stack-work/x");
+        put(tmp.path(), "a/.stack-work/y");
+        let found = scanned(tmp.path());
+        let p = &found.projects[0];
+        let [dist, stack] = &p.outputs[..] else {
+            panic!("{:?}", p.outputs)
+        };
+        assert!(dist.path.ends_with("dist-newstyle"));
+        assert!(stack.bytes > dist.bytes, "{stack:?} {dist:?}");
+        assert_eq!(dist.bytes + stack.bytes, p.size.bytes);
     }
 
     #[test]

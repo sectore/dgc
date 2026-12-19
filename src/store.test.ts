@@ -47,7 +47,7 @@ import {
   withFolderSelected,
   withMember,
   withProjects,
-  withRemoved,
+  withMoved,
   withWalk,
   withoutInside,
 } from "./store";
@@ -58,7 +58,7 @@ const found = (path: string, kind: string, bytes: number): FoundProject => ({
   kind: toKindId(kind),
   bytes,
   lastBuild: null,
-  outputs: [`${path}/target`],
+  outputs: [{ path: `${path}/target`, bytes }],
   git: false,
 });
 
@@ -674,12 +674,49 @@ test("cancel of one folder's scan sets only that folder back to not scanned", as
   expect(s.scanOf("~/b").state).toBe("done");
 });
 
-test("withRemoved sets a project to 0 bytes", () => {
-  const a = found("~/a", "rust", 10);
+test("withMoved takes the moved outputs and their bytes from a project", () => {
+  const a = {
+    ...found("~/a", "node", 0),
+    outputs: [
+      { path: "~/a/x", bytes: 3 },
+      { path: "~/a/y", bytes: 5 },
+    ],
+    bytes: 8,
+  };
   const b = found("~/b", "rust", 20);
-  const after = withRemoved(withProjects(new Map(), [a, b]), projectKey(a));
-  expect(after.get(projectKey(a))?.bytes).toBe(0);
+  const after = withMoved(withProjects(new Map(), [a, b]), projectKey(a), ["~/a/x"]);
+  expect(after.get(projectKey(a))).toMatchObject({ outputs: [{ path: "~/a/y" }], bytes: 5 });
   expect(after.get(projectKey(b))?.bytes).toBe(20);
+});
+
+test("a clean moves only the checked outputs; the unchecked ones stay with the project", async () => {
+  const a = {
+    ...found("~/code/a", "node", 0),
+    outputs: [
+      { path: "~/code/a/x", bytes: 3 },
+      { path: "~/code/a/y", bytes: 5 },
+    ],
+    bytes: 8,
+  };
+  const sent: string[][] = [];
+  const disk = fakeDisk({
+    scans: { "~/code": { projects: [a], unreadable: [] } },
+    clean: async (projects, onResult) => {
+      sent.push(...projects.map((p) => p.outputs.map((o) => o.path)));
+      onResult({ state: "removed" });
+    },
+  });
+  const s = createStore(settingsWith(folder("~/code", true)), disk);
+  await s.loadKinds();
+  await s.scan();
+  for (const r of s.visible()) s.setSelected(r, true);
+  s.askClean();
+  s.setChecked(["~/code/a/x"], false);
+  await s.runClean();
+  expect(sent).toEqual([["~/code/a/y"]]);
+  const [row] = s.visible();
+  expect(row?.bytes).toBe(3);
+  expect(row && s.isClean(row)).toBe(false);
 });
 
 test("a clean asks first, applies each result as it comes, and stays open until closed", async () => {
@@ -692,7 +729,7 @@ test("a clean asks first, applies each result as it comes, and stays open until 
       onResult({ state: "removed" });
       expect(s?.clean()).toMatchObject({ state: "running", results: [{ state: "removed" }] });
       expect(s?.visible().find((r) => r.path === "~/code/b")?.bytes).toBe(0);
-      onResult({ state: "failed", reason: "target: a link" });
+      onResult({ state: "partial", outputs: ["a link"] });
     },
   });
   s = createStore(settingsWith(folder("~/code", true)), disk);
@@ -705,11 +742,11 @@ test("a clean asks first, applies each result as it comes, and stays open until 
   expect(s.clean().state).toBe("idle");
   s.askClean();
   await s.runClean();
-  expect(s.clean()).toMatchObject({ state: "done", results: [{ state: "removed" }, { state: "failed" }] });
+  expect(s.clean()).toMatchObject({ state: "done", results: [{ state: "removed" }, { state: "partial" }] });
   const [first, second] = s.visible();
   if (!first || !second) throw new Error("two rows");
   expect([first.path, first.bytes, second.path, second.bytes]).toEqual(["~/code/a", 10, "~/code/b", 0]);
-  expect(s.failuresOf(first)).toEqual(["target: a link"]);
+  expect(s.failuresOf(first)).toEqual(["a link"]);
   expect([s.isClean(first), s.isClean(second)]).toEqual([false, true]);
   expect([...s.selection()]).toEqual([projectKey(a)]);
   expect(s.note()).toBe(null);

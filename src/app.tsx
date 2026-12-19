@@ -1,8 +1,8 @@
-import { Folders, Kinds, type ProjectInfo, type Rules } from "devgc-native";
+import { type CleanResult as NativeCleanResult, Folders, Kinds, type ProjectInfo, type Rules } from "devgc-native";
 import { effect, setColorScheme, View } from "nsh";
 import { Application, Menu } from "nsh/desktop";
 import { applicationMenu, menuPlace } from "./menu";
-import { type FoundProject, toKindId } from "./model";
+import { type CleanResult, type FoundProject, toKindId } from "./model";
 import { loadSettings, saveSettings } from "./settings";
 import { createStore, type Disk, type Note } from "./store";
 import { type Notice, Resizable, ResizablePanel, Toaster } from "./components";
@@ -30,9 +30,20 @@ const toFoundProject = (p: ProjectInfo): FoundProject => ({
   kind: toKindId(p.kind),
   bytes: p.bytes,
   lastBuild: p.lastBuild ?? null,
-  outputs: p.outputs,
+  outputs: p.outputs.map((o) => ({ path: o.path, bytes: o.bytes })),
   git: p.git,
 });
+
+function toCleanResult(r: NativeCleanResult): CleanResult {
+  switch (r.state) {
+    case "removed":
+      return { state: "removed" };
+    case "failed":
+      return { state: "failed", reason: r.reason };
+    case "partial":
+      return { state: "partial", outputs: r.outputs.map((o) => o ?? null) };
+  }
+}
 
 let rules: Rules | null = null;
 
@@ -58,8 +69,8 @@ const disk: Disk = {
   cancelScan: () => rules?.cancel(),
   cleanProjects: async (projects, folders, onResult) => {
     if (rules === null) throw new Error("No kinds loaded");
-    const items = projects.map((p) => ({ path: p.path, kind: p.kind, outputs: p.outputs }));
-    await rules.clean(items, folders, onResult);
+    const items = projects.map((p) => ({ path: p.path, kind: p.kind, outputs: p.outputs.map((o) => o.path) }));
+    await rules.clean(items, folders, (r) => onResult(toCleanResult(r)));
   },
   cancelClean: () => rules?.cancelClean(),
   openFolder: (path) => Folders.open(path),

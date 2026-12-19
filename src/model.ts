@@ -19,6 +19,9 @@ export type ScanFolder = {
   selected: boolean;
 };
 
+/** An output folder of a project, with its bytes on disk. */
+export type Output = { path: string; bytes: number };
+
 /** A folder with a marker of one kind. */
 export type Project = {
   path: string;
@@ -29,7 +32,7 @@ export type Project = {
   /** Newest change inside the outputs (ms since 1970); `null` if unknown or none. */
   lastBuild: number | null;
   /** The output folders: a clean moves these to the trash. Empty: the project is clean. */
-  outputs: string[];
+  outputs: Output[];
   /** Whether a `.git` is in its folder or above. */
   git: boolean;
 };
@@ -70,8 +73,12 @@ export type FolderScan =
   | { state: "done"; time: number; unreadable: string[] }
   | { state: "error"; error: string };
 
-/** What a clean did to one project: its outputs are in the trash, or why not (some may be). */
-export type CleanResult = { state: "removed" } | { state: "failed"; reason: string };
+/**
+ * What a clean did to one project: all its outputs are in the trash; the project itself failed, no output moved; or
+ * some outputs failed (per output: `null` if it is in the trash, else why not).
+ */
+export type CleanResult =
+  { state: "removed" } | { state: "failed"; reason: string } | { state: "partial"; outputs: (string | null)[] };
 
 /** Kinds the user selected (`true`) or deselected (`false`), by id; also ids that are not loaded now. A kind not in it is on. */
 export type KindStates = Record<string, boolean>;
