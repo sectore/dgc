@@ -556,7 +556,8 @@ export function createStore(saved: Settings, disk: Disk) {
     return {
       count: countProjects(shown(), roots()),
       selected: countProjects(chosen, roots()),
-      /** The Nix root links of the selected projects. */
+      /** What a clean of the selection moves: its bytes and its Nix root links. */
+      bytes: sumBytes(chosen),
       links: linkCount(chosen.flatMap((p) => p.outputs)),
     };
   });

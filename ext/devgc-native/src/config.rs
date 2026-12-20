@@ -39,6 +39,9 @@ pub struct Output {
     pub path: Pattern,
     /// Only an output if this file is inside, a file the build tool writes (`CACHEDIR.TAG`).
     pub contains: Option<String>,
+    /// Only a link that Nix lists as a GC root (`result`), never a folder.
+    #[serde(default)]
+    pub link: bool,
 }
 
 /// A kind, as the app lists it.
@@ -144,6 +147,9 @@ fn check(rule: &Rule) -> Result<(), String> {
     }
     for output in &rule.outputs {
         if let Some(file) = &output.contains {
+            if output.link {
+                return Err(format!("contains `{file}`: not with `link`"));
+            }
             relative_check(file).map_err(|e| format!("contains `{file}`: {e}"))?;
         }
     }
@@ -238,6 +244,10 @@ mod tests {
             (
                 with_output("{ path = \"out\", contains = \"/x\" }"),
                 "contains `/x`",
+            ),
+            (
+                with_output("{ path = \"out\", contains = \"x\", link = true }"),
+                "not with `link`",
             ),
         ];
         for (text, want) in cases {

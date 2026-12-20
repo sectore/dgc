@@ -192,15 +192,10 @@ function ProjectLine(props: {
                 <If when={root().is !== "not"}>
                   <CopyButton text={GC} label={NIX_HINT} icon="nix" class="-my-1" iconClass={HOVER_ICON} />
                 </If>
-                <View class="flex-row items-center gap-1.5">
-                  <If when={link() !== null}>
-                    <View class="flex-row gap-1.5">
-                      <Text class="text-xs text-muted-foreground">{formatBytes(link()?.targetBytes ?? 0)}</Text>
-                      <Text class="text-xs text-muted-foreground">/</Text>
-                    </View>
-                  </If>
-                  <Bytes bytes={o().bytes} look={look()} textClass="text-xs" />
-                </View>
+                <If when={link() !== null}>
+                  <Text class="text-xs text-muted-foreground">{`${formatBytes(link()?.targetBytes ?? 0)} /`}</Text>
+                </If>
+                <Bytes bytes={o().bytes} look={look()} textClass="text-xs" />
               </View>
             </View>
           );

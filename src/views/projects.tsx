@@ -52,7 +52,7 @@ export function Projects(props: { store: Store }) {
           </ButtonBar>
           <Filters store={s} />
           <Button
-            label={cleanLabel(s.listed().selected, s.all().selected, s.listed().links)}
+            label={cleanLabel(s.listed().selected, s.listed().bytes, s.listed().links)}
             variant="primary"
             disabled={s.listed().selected === 0 || s.scope() !== null || s.clean().state !== "idle"}
             onPress={s.askClean}

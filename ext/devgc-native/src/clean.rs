@@ -12,6 +12,7 @@ use crate::platform::NixPaths;
 use crate::{platform, scan};
 use globset::GlobSet;
 use nsh_core::prelude::*;
+use std::ffi::OsStr;
 use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::{Component, Path, PathBuf};
@@ -126,7 +127,10 @@ fn check_output(
     if output == place.project || !output.starts_with(place.project) {
         return Err("not inside its project".into());
     }
-    if Some(output) == place.home || output.parent().is_none() {
+    let (Some(dir), Some(name)) = (output.parent(), output.file_name()) else {
+        return Err("the home folder or `/`".into());
+    };
+    if Some(output) == place.home {
         return Err("the home folder or `/`".into());
     }
     // An output may be a listed folder too: it must be inside another one.
@@ -137,34 +141,39 @@ fn check_output(
     {
         return Err("not inside a selected scan folder".into());
     }
-    let spec = output
-        .file_name()
-        .and_then(|name| rule.outputs.iter().find(|o| o.path.matches(name)))
+    let spec = rule
+        .outputs
+        .iter()
+        .find(|o| o.path.matches(name))
         .ok_or("not an output of its kind")?;
     let meta = fs::symlink_metadata(output).map_err(reason)?;
     // A link only as a Nix root: the trash moves the link, never its target.
     let link = meta.is_symlink();
-    if link && (spec.contains.is_some() || !place.roots.is_link(output)) {
+    if spec.link {
+        if !link || !place.roots.is_link(output) {
+            return Err("not a Nix root link".into());
+        }
+    } else if link {
         return Err("a link".into());
-    }
-    if !link && !meta.is_dir() {
+    } else if !meta.is_dir() {
         return Err("not a folder".into());
     }
     if platform::device(&meta) != place.device {
         return Err("on another file system".into());
     }
-    if !output.parent().is_some_and(|dir| has_marker(dir, markers)) {
+    if !has_marker(dir, markers) {
         return Err("no marker next to it".into());
     }
     if link {
-        return untracked(output, true);
+        // Git runs in its folder, never in the store.
+        return untracked(dir, Some(name));
     }
     if !scan::holds(output, spec) {
         let file = spec.contains.as_deref().unwrap_or_default();
         return Err(format!("no `{file}` inside"));
     }
     one_device(output, place.device)?;
-    untracked(output, false)
+    untracked(output, None)
 }
 
 /// Whether `dir` has a file that is a marker.
@@ -189,20 +198,14 @@ fn one_device(output: &Path, device: u64) -> Result<(), String> {
     Ok(())
 }
 
-/// Git tracks no file inside `output`, or not the `link` itself: Git then runs in its folder, never
-/// in the store. Outside a repository, or without Git, nothing is tracked.
-fn untracked(output: &Path, link: bool) -> Result<(), String> {
-    let mut git = Command::new("git");
-    match (link, output.parent(), output.file_name()) {
-        (true, Some(dir), Some(name)) => git
-            .arg("-C")
-            .arg(dir)
-            .args(["ls-files", "-z", "--"])
-            .arg(name),
-        (true, ..) => return Err("not a plain absolute path".into()),
-        (false, ..) => git.arg("-C").arg(output).args(["ls-files", "-z"]),
-    };
-    let run = git
+/// Git tracks no file inside `dir`; with `name`, only `dir/name` and what is inside it counts.
+/// Outside a repository, or without Git, nothing is tracked.
+fn untracked(dir: &Path, name: Option<&OsStr>) -> Result<(), String> {
+    let run = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(["ls-files", "-z", "--"])
+        .args(name)
         // A name is a name, not a pattern.
         .env("GIT_LITERAL_PATHSPECS", "1")
         .env_remove("GIT_DIR")
@@ -396,6 +399,11 @@ mod tests {
         assert_eq!(reason, "a link");
     }
 
+    /// The temporary folder, physical as Nix lists roots.
+    fn physical(tmp: &tempfile::TempDir) -> PathBuf {
+        fs::canonicalize(tmp.path()).unwrap()
+    }
+
     /// A Nix project `n` in `root` with a `result` link into the stand-in store. `listed`: Nix
     /// lists the link as a root.
     fn nix_project(root: &Path, listed: bool) -> Target {
@@ -417,14 +425,15 @@ mod tests {
     fn nix_refused(root: &Path, target: &Target) {
         let before = files(root);
         let failure = cleaned_as(root, &kind("nix-build"), target, &[root.to_path_buf()]);
-        assert_eq!(failure, Err(Failure::Outputs(vec![Some("a link".into())])));
+        let reason = Some("not a Nix root link".into());
+        assert_eq!(failure, Err(Failure::Outputs(vec![reason])));
         assert_eq!(files(root), before);
     }
 
     #[test]
     fn a_nix_root_link_goes_to_the_trash_but_its_target_stays() {
         let tmp = tempfile::tempdir().unwrap();
-        let root = tmp.path();
+        let root = &physical(&tmp);
         let target = nix_project(root, true);
         cleaned_as(root, &kind("nix-build"), &target, &[root.to_path_buf()]).unwrap();
         assert!(fs::symlink_metadata(root.join("n/result")).is_err());
@@ -434,14 +443,15 @@ mod tests {
     #[test]
     fn a_link_into_the_store_that_nix_does_not_list_is_refused() {
         let tmp = tempfile::tempdir().unwrap();
-        let target = nix_project(tmp.path(), false);
-        nix_refused(tmp.path(), &target);
+        let root = &physical(&tmp);
+        let target = nix_project(root, false);
+        nix_refused(root, &target);
     }
 
     #[test]
     fn a_listed_link_out_of_the_store_is_refused() {
         let tmp = tempfile::tempdir().unwrap();
-        let root = tmp.path();
+        let root = &physical(&tmp);
         let target = nix_project(root, true);
         fs::remove_file(root.join("n/result")).unwrap();
         symlink(root.join("elsewhere"), root.join("n/result")).unwrap();

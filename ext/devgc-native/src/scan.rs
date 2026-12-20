@@ -2,7 +2,7 @@
 //!
 //! A project is a folder with a marker, one per kind; its outputs are optional (none: it is
 //! clean). The walk does not go into hidden folders, links, other devices or outputs of any kind.
-//! An output is a real folder, or a link that Nix lists as a GC root ([`Root`]).
+//! An output is a real folder, or with `link` a link that Nix lists as a GC root ([`Root`]).
 //! A project is in git with a `.git` in its folder or above.
 //!
 //! Two passes: the walk notes the folders with a marker, then each one is sized. A running scan
@@ -166,12 +166,12 @@ pub fn scan(root: &Path, rules: &[Rule], nix: &NixPaths, shared: &Shared) -> io:
         let mut outputs: Vec<OutputDir> = Vec::new();
         let mut size = Size::default();
         for output in &rule.outputs {
-            for (path, link) in outputs_in(&dir, output, device, &roots) {
+            for path in outputs_in(&dir, output, device, &roots) {
                 // Two patterns may match one name.
                 if outputs.iter().any(|o| o.path == path) {
                     continue;
                 }
-                let (measured, root) = if link {
+                let (measured, root) = if output.link {
                     let target = fs::read_link(&path).unwrap_or_default();
                     // The store is no scan folder: what it can't read is not reported.
                     let target_bytes = measure(&target, &mut Vec::new(), &shared.cancel).bytes;
@@ -234,36 +234,34 @@ fn in_git(dir: &Path, known: &mut HashMap<PathBuf, bool>) -> bool {
     git
 }
 
-/// Whether the walk goes into the folder `e`: not hidden, not an output of any kind
-/// (with or without a marker next to it).
+/// Whether the walk goes into the folder `e`: not hidden, not an output folder of any kind
+/// (with or without a marker next to it). A link output is never a folder.
 fn enter(e: &DirEntry, rules: &[Rule]) -> bool {
     let name = e.file_name();
     let is_output = rules
         .iter()
         .flat_map(|rule| &rule.outputs)
-        .any(|output| output.path.matches(name) && holds(e.path(), output));
+        .any(|output| !output.link && output.path.matches(name) && holds(e.path(), output));
     !platform::is_hidden(name) && !is_output
 }
 
 /// The entries of `dir` that are outputs of `output`, sorted: a real folder on `device` with its
-/// `contains` file, or a link that Nix lists as a root (only without `contains`). `true`: a link.
-fn outputs_in(dir: &Path, output: &Output, device: u64, roots: &Roots) -> Vec<(PathBuf, bool)> {
+/// `contains` file, or with `link` a link that Nix lists as a root.
+fn outputs_in(dir: &Path, output: &Output, device: u64, roots: &Roots) -> Vec<PathBuf> {
     let Ok(entries) = fs::read_dir(dir) else {
         return Vec::new();
     };
     let mut found: Vec<_> = entries
         .flatten()
         .filter(|e| output.path.matches(&e.file_name()))
-        .filter_map(|e| {
-            let path = e.path();
-            let meta = fs::symlink_metadata(&path).ok()?;
-            let link = meta.is_symlink();
-            let ok = if link {
-                output.contains.is_none() && roots.is_link(&path)
-            } else {
-                meta.is_dir() && platform::device(&meta) == device && holds(&path, output)
-            };
-            ok.then_some((path, link))
+        .map(|e| e.path())
+        .filter(|path| {
+            if output.link {
+                return roots.is_link(path);
+            }
+            fs::symlink_metadata(path).is_ok_and(|meta| {
+                meta.is_dir() && platform::device(&meta) == device && holds(path, output)
+            })
         })
         .collect();
     found.sort();
@@ -448,26 +446,26 @@ mod tests {
     }
 
     #[test]
-    fn a_glob_output_matches_each_name() {
+    fn a_folder_named_as_a_link_output_is_no_output_and_is_walked() {
         let tmp = tempfile::tempdir().unwrap();
         put(tmp.path(), "p/flake.nix");
-        put(tmp.path(), "p/result-a/x");
-        put(tmp.path(), "p/results/x");
+        put(tmp.path(), "p/result-a/Cargo.toml");
         let found = scanned(tmp.path());
-        let p = &found.projects[0];
-        let paths: Vec<_> = p.outputs.iter().map(|o| o.path.clone()).collect();
-        assert_eq!(paths, [tmp.path().join("p/result-a")]);
-        assert_eq!(p.outputs[0].root, Root::Not);
+        let want = [pair("p", "nix-build"), pair("p/result-a", "rust")];
+        assert_eq!(listed(tmp.path(), &found), want);
+        assert!(found.projects.iter().all(|p| p.outputs.is_empty()));
     }
 
     #[test]
     fn a_nix_root_link_is_an_output_with_its_target_size() {
         let tmp = tempfile::tempdir().unwrap();
-        let at = |rel: &str| tmp.path().join(rel);
-        put(tmp.path(), ".store/abc-pkg/bin/x");
-        put(tmp.path(), "p/flake.nix");
-        put(tmp.path(), "p/.envrc");
-        put(tmp.path(), "p/.direnv/x");
+        // Physical, as Nix lists roots.
+        let root = fs::canonicalize(tmp.path()).unwrap();
+        let at = |rel: &str| root.join(rel);
+        put(&root, ".store/abc-pkg/bin/x");
+        put(&root, "p/flake.nix");
+        put(&root, "p/.envrc");
+        put(&root, "p/.direnv/x");
         fs::create_dir_all(at(".roots")).unwrap();
         symlink(at(".store/abc-pkg"), at("p/result")).unwrap();
         symlink(at(".store/abc-pkg"), at("p/.direnv/flake-profile")).unwrap();
@@ -475,7 +473,7 @@ mod tests {
         symlink(at(".store/abc-pkg"), at("p/result-dev")).unwrap();
         symlink(at("p/result"), at(".roots/1")).unwrap();
         symlink(at("p/.direnv/flake-profile"), at(".roots/2")).unwrap();
-        let found = scanned(tmp.path());
+        let found = scanned(&root);
         let outputs = |kind: &str| {
             let p = found.projects.iter().find(|p| p.kind == kind).unwrap();
             p.outputs.clone()

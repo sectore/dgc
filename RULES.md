@@ -33,13 +33,13 @@ Parent `~/a`, nested `~/a/b`:
 | Config | A change needs a restart.                                                                                           |
 | Size   | Space on disk (as `du`), in decimal units (1 GB = 1000³ B). A file with more links in one output counts once.       |
 | Shared | A file linked from outside (pnpm, bun) counts in full. A clean frees it only when its last link goes.               |
-| Nix    | A link is an output only if Nix lists it as a GC root and it points into the store. Size: the link itself. |
+| Nix    | An output with `link` is only a link that Nix lists as a GC root, to a store path. Never a folder. Paths compare with the links in their folders resolved, as Nix lists them. Size: the link itself. |
 
 ## Project list
 
 | Term       | Rule                                                                                                                                       |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Empty      | A project without outputs, of any size. A clean takes the moved folders and their size from a project: with all moved, it is empty too.   |
+| Empty      | A project without outputs. A clean takes the moved folders and their size from a project: with all moved, it is empty too.   |
 | Tree       | An outermost project and the projects inside it.                                                                                           |
 | Compact    | One row per tree.                                                                                                                          |
 | Split      | One row per project with output. The empty projects of a tree: one row at its outermost folder, without kinds that have a row in the tree. |
@@ -94,7 +94,7 @@ Other trees:
 | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Choose | Each folder has a checkbox, all checked at open. The row's box: checked if one of its folders is; a press sets all. Only checked folders move. |
 | Move   | To the trash only. Never a permanent delete.                                                                                                                                                               |
-| Check  | Each output again, right before its move: a folder, or a link that Nix lists as a root into the store (roots read again), inside a selected scan folder, on the disk of its project, with its marker next to it, no file tracked by Git, no other disk mounted inside. |
+| Check  | Each output again, right before its move: a folder, or with `link` a link that Nix lists as a root to a store path (roots read again), inside a selected scan folder, on the disk of its project, with its marker next to it, no file tracked by Git, no other disk mounted inside. |
 | Fail   | The output stays. The other outputs of its project still move.                                                                                                                                             |
 | Nix    | A link moves itself, never its store path. devgc runs no Nix command. |
 | Cancel | Stops before the next project. Cleaned projects stay in the trash.                                                                                                                                         |
