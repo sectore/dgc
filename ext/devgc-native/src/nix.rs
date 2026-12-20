@@ -47,7 +47,11 @@ impl Roots {
 
 /// `path` with the links in its folders resolved, its last part kept as it is.
 fn physical(path: &Path) -> Option<PathBuf> {
-    Some(fs::canonicalize(path.parent()?).ok()?.join(path.file_name()?))
+    Some(
+        fs::canonicalize(path.parent()?)
+            .ok()?
+            .join(path.file_name()?),
+    )
 }
 
 #[cfg(test)]
@@ -75,9 +79,15 @@ mod tests {
         symlink(at("store/../elsewhere"), at("p/dots")).unwrap();
         symlink(at("store"), at("p/whole")).unwrap();
         symlink(at("p"), at("alias")).unwrap();
-        for (i, rel) in ["p/result", "p/.direnv/flake-profile", "p/out", "p/dots", "p/whole"]
-            .iter()
-            .enumerate()
+        for (i, rel) in [
+            "p/result",
+            "p/.direnv/flake-profile",
+            "p/out",
+            "p/dots",
+            "p/whole",
+        ]
+        .iter()
+        .enumerate()
         {
             symlink(at(rel), at(&format!("roots/{i}"))).unwrap();
         }

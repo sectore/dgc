@@ -435,7 +435,13 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let root = &physical(&tmp);
         let target = nix_project(root, true);
-        cleaned_as(root, &kind("nix-build"), &target, &[root.to_path_buf()]).unwrap();
+        cleaned_as(
+            root,
+            &kind("nix-build"),
+            &target,
+            std::slice::from_ref(root),
+        )
+        .unwrap();
         assert!(fs::symlink_metadata(root.join("n/result")).is_err());
         assert!(root.join("store/abc-pkg/bin/x").exists());
     }
