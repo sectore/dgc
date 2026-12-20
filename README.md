@@ -37,9 +37,9 @@ outputs = [{ path = ".venv", contains = "pyvenv.cfg" }]   # folders next to it t
   the error with its line.
 - To get the defaults of a newer devgc version, delete the file and restart devgc.
 - Hidden folders (name starts with `.`) are not scanned. Add one to the scan folders to scan it.
-- **Nix roots:** an output with `link = true` is a link, never a folder: Nix must list it as a GC root, and it must
-  point to a store path (`result` of `nix build`). A clean moves the link, never the store path. Run `nix-store --gc`
-  after a clean to free the store. devgc runs no Nix command. Use it in your own kinds too, e.g. devenv.
+- **Nix roots:** an output may be a link only if Nix lists it as a GC root and it points to a store path in
+  `/nix/store` (`result` of `nix build`). A clean moves the link, never the store path. Run `nix-store --gc` after a
+  clean to free the store. devgc runs no Nix command. Any kind gets this, e.g. your own devenv kind.
 
 **For AI agents:** to add a kind, append a `[[kind]]` entry as above, with all four fields. Keep the other entries.
 

@@ -149,13 +149,10 @@ fn check_output(
     let meta = fs::symlink_metadata(output).map_err(reason)?;
     // A link only as a Nix root: the trash moves the link, never its target.
     let link = meta.is_symlink();
-    if spec.link {
-        if !link || !place.roots.is_link(output) {
-            return Err("not a Nix root link".into());
-        }
-    } else if link {
+    if link && (spec.contains.is_some() || !place.roots.is_link(output)) {
         return Err("a link".into());
-    } else if !meta.is_dir() {
+    }
+    if !link && !meta.is_dir() {
         return Err("not a folder".into());
     }
     if platform::device(&meta) != place.device {
@@ -425,8 +422,7 @@ mod tests {
     fn nix_refused(root: &Path, target: &Target) {
         let before = files(root);
         let failure = cleaned_as(root, &kind("nix-build"), target, &[root.to_path_buf()]);
-        let reason = Some("not a Nix root link".into());
-        assert_eq!(failure, Err(Failure::Outputs(vec![reason])));
+        assert_eq!(failure, Err(Failure::Outputs(vec![Some("a link".into())])));
         assert_eq!(files(root), before);
     }
 
