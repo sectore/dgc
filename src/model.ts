@@ -19,8 +19,14 @@ export type ScanFolder = {
   selected: boolean;
 };
 
-/** An output folder of a project, with its bytes on disk. */
-export type Output = { path: string; bytes: number };
+/** An output of a project, with its bytes on disk. */
+export type Output = { path: string; bytes: number; root: Root };
+
+/**
+ * What an output is to Nix: a plain folder; a folder that is a GC root or holds one (`.direnv`); a root link to the
+ * store path `target`, with the size of that path (a clean does not free it, `nix-store --gc` may).
+ */
+export type Root = { is: "not" } | { is: "holds" } | { is: "link"; target: string; targetBytes: number };
 
 /** A folder with a marker of one kind. */
 export type Project = {
@@ -53,6 +59,8 @@ export type Row = {
   lastBuild: number | null;
   /** Whether one of its projects is in git. */
   git: boolean;
+  /** No project has an output: nothing to clean. Not the same as 0 B: a Nix root link takes a few KB or none. */
+  empty: boolean;
   projects: Project[];
 };
 

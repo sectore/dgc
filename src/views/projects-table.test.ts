@@ -10,6 +10,7 @@ const p = (name: string, bytes: number, lastBuild: number | null, kinds = ["Rust
   bytes,
   lastBuild,
   git,
+  empty: bytes === 0,
   projects: [],
 });
 

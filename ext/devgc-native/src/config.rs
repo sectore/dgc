@@ -1,10 +1,11 @@
 //! The kinds of build output, from the user's `config.toml`. That file is the only source of
 //! kinds. Without it, the app writes `defaults.toml` there first.
 
-use globset::Glob;
+use globset::{Glob, GlobMatcher};
 use nsh_core::prelude::*;
 use serde::Deserialize;
 use std::collections::HashSet;
+use std::ffi::OsStr;
 use toml::Spanned;
 
 /// The default kinds: written to `config.toml` when there is none, and used by headless tests.
@@ -30,14 +31,17 @@ pub struct Rule {
     pub outputs: Vec<Output>,
 }
 
-/// An output folder.
+/// An output folder, or a Nix root link.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Output {
-    /// A folder name next to the marker, e.g. `target`.
-    pub path: String,
+    /// A name or glob next to the marker, e.g. `target` or `result-*`.
+    pub path: Pattern,
     /// Only an output if this file is inside, a file the build tool writes (`CACHEDIR.TAG`).
     pub contains: Option<String>,
+    /// Only a link that Nix lists as a GC root (`result`), never a folder.
+    #[serde(default)]
+    pub link: bool,
 }
 
 /// A kind, as the app lists it.
@@ -47,6 +51,32 @@ pub struct KindInfo {
     pub id: String,
     /// Its label.
     pub name: String,
+}
+
+/// A name or glob of one file or folder: no `/`, not `.` or `..`. Checked when the file is read.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(try_from = "String")]
+pub struct Pattern {
+    glob: GlobMatcher,
+}
+
+impl Pattern {
+    /// Whether `name` matches.
+    pub fn matches(&self, name: &OsStr) -> bool {
+        self.glob.is_match(name)
+    }
+}
+
+impl TryFrom<String> for Pattern {
+    type Error = String;
+
+    fn try_from(text: String) -> Result<Self, String> {
+        name_check(&text).map_err(|e| format!("output `{text}`: {e}"))?;
+        let glob = Glob::new(&text)
+            .map_err(|e| format!("output `{text}`: {e}"))?
+            .compile_matcher();
+        Ok(Pattern { glob })
+    }
 }
 
 impl From<&Rule> for KindInfo {
@@ -116,9 +146,10 @@ fn check(rule: &Rule) -> Result<(), String> {
         return Err("`outputs` is empty".into());
     }
     for output in &rule.outputs {
-        let path = &output.path;
-        name_check(path).map_err(|e| format!("output `{path}`: {e}"))?;
         if let Some(file) = &output.contains {
+            if output.link {
+                return Err(format!("contains `{file}`: not with `link`"));
+            }
             relative_check(file).map_err(|e| format!("contains `{file}`: {e}"))?;
         }
     }
@@ -162,7 +193,18 @@ mod tests {
     #[test]
     fn the_defaults_parse() {
         let ids: Vec<_> = parse(DEFAULTS).unwrap().into_iter().map(|k| k.id).collect();
-        assert_eq!(ids, ["rust", "node", "haskell", "python", "direnv"]);
+        assert_eq!(
+            ids,
+            ["rust", "node", "haskell", "python", "direnv", "nix-build"]
+        );
+    }
+
+    #[test]
+    fn an_output_path_may_be_a_glob() {
+        let rules = parse(&with_output("{ path = \"result-*\" }")).unwrap();
+        let path = &rules[0].outputs[0].path;
+        assert!(path.matches(OsStr::new("result-dev")));
+        assert!(!path.matches(OsStr::new("results")));
     }
 
     #[test]
@@ -194,6 +236,7 @@ mod tests {
             (kind("x", "\"x.toml\"", ""), "`outputs` is empty"),
             (with_output("{ path = \"..\" }"), "output `..`"),
             (with_output("{ path = \"a/b\" }"), "output `a/b`"),
+            (with_output("{ path = \"a[\" }"), "output `a[`"),
             (
                 with_output("{ path = \"out\", contains = \"../x\" }"),
                 "contains `../x`",
@@ -201,6 +244,10 @@ mod tests {
             (
                 with_output("{ path = \"out\", contains = \"/x\" }"),
                 "contains `/x`",
+            ),
+            (
+                with_output("{ path = \"out\", contains = \"x\", link = true }"),
+                "not with `link`",
             ),
         ];
         for (text, want) in cases {

@@ -7,6 +7,7 @@
 
 mod clean;
 mod config;
+mod nix;
 mod platform;
 mod scan;
 
@@ -119,6 +120,7 @@ impl Rules {
         sys: System,
     ) -> Result<Scanned, String> {
         let home = home(&sys);
+        let nix = nix_paths(&sys);
         // Paths go back in the form of `folder`, so TSX finds each project in its folder: `~/…`
         // under `~`, absolute under an absolute folder (also one under the home folder).
         let shown_home = if folder.starts_with('~') {
@@ -136,8 +138,8 @@ impl Rules {
             blocking(move || {
                 let home = home.as_deref();
                 let root = expanded(&folder, home);
-                let found =
-                    scan::scan(&root, &rules, &shared).map_err(|e| format!("{folder}: {e}"))?;
+                let found = scan::scan(&root, &rules, &nix, &shared)
+                    .map_err(|e| format!("{folder}: {e}"))?;
                 Ok(Scanned::new(found, shown_home.as_deref()))
             })
         };
@@ -183,6 +185,7 @@ impl Rules {
             (r.rules.clone(), r.stop_clean.clone())
         });
         let folders: Vec<_> = folders.iter().map(|f| expanded(f, h)).collect();
+        let nix = nix_paths(&sys);
         for item in projects {
             if stop.load(Relaxed) {
                 return;
@@ -197,7 +200,8 @@ impl Rules {
                         path: expanded(&item.path, h),
                         outputs: item.outputs.iter().map(|o| expanded(o, h)).collect(),
                     };
-                    clean::clean(target, rule.clone(), folders.clone(), home.clone()).await
+                    let (folders, home) = (folders.clone(), home.clone());
+                    clean::clean(target, rule.clone(), folders, home, nix.clone()).await
                 }
             };
             // The loop awaits on the engine thread, so it posts each result directly.
@@ -316,12 +320,40 @@ pub struct ProjectInfo {
     pub git: bool,
 }
 
-/// An output folder of a project.
+/// An output of a project.
 #[derive(Debug, Clone, PartialEq, JsObject)]
 pub struct OutputInfo {
     pub path: String,
     /// All bytes on disk.
     pub bytes: u64,
+    pub root: Root,
+}
+
+/// What an output is to Nix: `{ is: "not" }`, a plain folder; `{ is: "holds" }`, a folder that is a
+/// GC root or holds one (`.direnv`); `{ is: "link", target, targetBytes }`, a root link to the store
+/// path `target`, with the size of that path: a clean does not free it, a GC may.
+#[derive(Debug, Clone, PartialEq, JsObject)]
+#[prop(tag = "is")]
+pub enum Root {
+    Not,
+    Holds,
+    Link { target: String, target_bytes: u64 },
+}
+
+impl From<scan::Root> for Root {
+    fn from(root: scan::Root) -> Self {
+        match root {
+            scan::Root::Not => Root::Not,
+            scan::Root::Holds => Root::Holds,
+            scan::Root::Link {
+                target,
+                target_bytes,
+            } => Root::Link {
+                target: target.display().to_string(),
+                target_bytes,
+            },
+        }
+    }
 }
 
 impl ProjectInfo {
@@ -331,10 +363,11 @@ impl ProjectInfo {
             kind: p.kind,
             outputs: p
                 .outputs
-                .iter()
+                .into_iter()
                 .map(|o| OutputInfo {
                     path: shown(&o.path, home),
                     bytes: o.bytes,
+                    root: o.root.into(),
                 })
                 .collect(),
             bytes: p.size.bytes,
@@ -413,6 +446,18 @@ fn home(sys: &System) -> Option<PathBuf> {
 fn config_file(sys: &System) -> Option<PathBuf> {
     sys.data_dir.as_ref()?;
     platform::config_path(home(sys).as_deref())
+}
+
+/// Where Nix keeps its store and GC roots. Headless tests (no app data folder) get empty paths,
+/// so they find no roots and never read the machine's.
+fn nix_paths(sys: &System) -> platform::NixPaths {
+    match sys.data_dir {
+        Some(_) => platform::nix_paths(),
+        None => platform::NixPaths {
+            store: PathBuf::new(),
+            roots: PathBuf::new(),
+        },
+    }
 }
 
 /// The text of `config.toml` at `path`. Without a file there, writes the defaults first. Never

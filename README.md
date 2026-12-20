@@ -17,7 +17,8 @@ On another OS, the build stops with a message that points there.
 ## Kinds
 
 devgc finds the kinds in `~/.config/devgc/config.toml` (or in `$XDG_CONFIG_HOME`). Only the kinds of that file
-exist. On the first start, devgc writes its defaults there: **Rust**, **Node**, **Haskell**, **Python** and **direnv**.
+exist. On the first start, devgc writes its defaults there: **Rust**, **Node**, **Haskell**, **Python**, **direnv**
+and **Nix build**.
 devgc never writes over a file that is there. Restart devgc after an edit.
 
 ```toml
@@ -29,13 +30,16 @@ outputs = [{ path = ".venv", contains = "pyvenv.cfg" }]   # folders next to it t
 ```
 
 - `markers`: file names or globs (`*.cabal`).
-- `outputs`: `path` is a folder name next to the marker. `contains` (optional) is a file the build tool writes
+- `outputs`: `path` is a name or glob (`result-*`) next to the marker. `contains` (optional) is a file the build tool writes
   into that folder, e.g. `CACHEDIR.TAG`, `pyvenv.cfg`, `CMakeCache.txt`. Use it for a common name such as `build`
   or `env`, so a folder of your own is never cleaned.
 - An error in the file (TOML, a missing or unknown field, a bad kind, no kind) gives no kinds. The kinds box shows
   the error with its line.
 - To get the defaults of a newer devgc version, delete the file and restart devgc.
 - Hidden folders (name starts with `.`) are not scanned. Add one to the scan folders to scan it.
+- **Nix roots:** an output with `link = true` is a link, never a folder: Nix must list it as a GC root, and it must
+  point to a store path (`result` of `nix build`). A clean moves the link, never the store path. Run `nix-store --gc`
+  after a clean to free the store. devgc runs no Nix command. Use it in your own kinds too, e.g. devenv.
 
 **For AI agents:** to add a kind, append a `[[kind]]` entry as above, with all four fields. Keep the other entries.
 
@@ -71,3 +75,8 @@ just           # lists the commands
 
 CI (`.github/workflows/ci.yml`) runs `fmt-check`, `lint`, `test` and `build` in the same Nix
 dev shell, and caches the Rust builds (saved on `main`, restored on pull requests).
+
+## Credits
+
+The Nix icon is the snowflake of the [NixOS logo](https://github.com/NixOS/nixos-artwork/tree/master/logo) by Simon
+Frankau, revised by Tim Cuthbertson, [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/). devgc uses it without the text, in one color.

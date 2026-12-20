@@ -1,5 +1,5 @@
 import { View } from "nsh";
-import { formatBytes, projectCount } from "../utils";
+import { freedLabel, projectCount } from "../utils";
 import type { Store } from "../store";
 import { Button, ButtonBar, IconToggle, Section } from "../components";
 import { Filters } from "./filters";
@@ -15,8 +15,9 @@ const VIEWS = [
 export const projectsTitle = (selected: number, shown: number) =>
   selected > 0 ? `${selected} of ${projectCount(shown)}` : projectCount(shown);
 
-/** "Clean" with nothing selected, else with what the selection frees: "Clean 1.2 GB". */
-export const cleanLabel = (selected: number, bytes: number) => (selected > 0 ? `Clean ${formatBytes(bytes)}` : "Clean");
+/** "Clean" with nothing selected, else with what the selection frees: "Clean 1.2 GB", or "Clean 1 link" at 0 B. */
+export const cleanLabel = (selected: number, bytes: number, links: number) =>
+  selected > 0 ? `Clean ${freedLabel(bytes, links)}` : "Clean";
 
 /**
  * One row per project. The table shows and scrolls; we sort, and the selection is ours
@@ -51,7 +52,7 @@ export function Projects(props: { store: Store }) {
           </ButtonBar>
           <Filters store={s} />
           <Button
-            label={cleanLabel(s.listed().selected, s.all().selected)}
+            label={cleanLabel(s.listed().selected, s.listed().bytes, s.listed().links)}
             variant="primary"
             disabled={s.listed().selected === 0 || s.scope() !== null || s.clean().state !== "idle"}
             onPress={s.askClean}

@@ -7,6 +7,7 @@ import {
   type Kind,
   type Project,
   projectKey,
+  type Root,
   type Row,
   type ScanFolder,
   toKindId,
@@ -53,12 +54,15 @@ import {
 } from "./store";
 import { sumBytes } from "./utils";
 
+const NOT: Root = { is: "not" };
+
+/** A project; at 0 B without outputs (empty). */
 const found = (path: string, kind: string, bytes: number): FoundProject => ({
   path,
   kind: toKindId(kind),
   bytes,
   lastBuild: null,
-  outputs: [{ path: `${path}/target`, bytes }],
+  outputs: bytes > 0 ? [{ path: `${path}/target`, bytes, root: NOT }] : [],
   git: false,
 });
 
@@ -195,6 +199,18 @@ test("splitRows folds the empty projects of a tree into one row, without the kin
     ["~/a/app", "~/a/app", ["Node"], 1],
     ["~/a/lib", "~/a/lib", ["Rust"], 1],
   ]);
+});
+
+test("a project with an output of 0 B is not empty: hide empty keeps it", async () => {
+  const link = { ...found("~/code/n", "rust", 0), outputs: [{ path: "~/code/n/result", bytes: 0, root: NOT }] };
+  const s = createStore(
+    settingsWith(folder("~/code", true)),
+    fakeDisk({ scans: { "~/code": { projects: [link], unreadable: [] } } }),
+  );
+  await s.loadKinds();
+  await s.scan();
+  s.setFilters({ hideEmpty: true });
+  expect(s.visible().map((r) => [r.path, r.empty])).toEqual([["~/code/n", false]]);
 });
 
 test("hide empty drops the empty projects from their rows, and is saved", async () => {
@@ -678,8 +694,8 @@ test("withMoved takes the moved outputs and their bytes from a project", () => {
   const a = {
     ...found("~/a", "node", 0),
     outputs: [
-      { path: "~/a/x", bytes: 3 },
-      { path: "~/a/y", bytes: 5 },
+      { path: "~/a/x", bytes: 3, root: NOT },
+      { path: "~/a/y", bytes: 5, root: NOT },
     ],
     bytes: 8,
   };
@@ -693,8 +709,8 @@ test("a clean moves only the checked outputs; the unchecked ones stay with the p
   const a = {
     ...found("~/code/a", "node", 0),
     outputs: [
-      { path: "~/code/a/x", bytes: 3 },
-      { path: "~/code/a/y", bytes: 5 },
+      { path: "~/code/a/x", bytes: 3, root: NOT },
+      { path: "~/code/a/y", bytes: 5, root: NOT },
     ],
     bytes: 8,
   };

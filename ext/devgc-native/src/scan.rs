@@ -2,13 +2,15 @@
 //!
 //! A project is a folder with a marker, one per kind; its outputs are optional (none: it is
 //! clean). The walk does not go into hidden folders, links, other devices or outputs of any kind.
+//! An output is a real folder, or with `link` a link that Nix lists as a GC root ([`Root`]).
 //! A project is in git with a `.git` in its folder or above.
 //!
 //! Two passes: the walk notes the folders with a marker, then each one is sized. A running scan
 //! shares its progress and each sized project ([`Shared`]), and ends early on a cancel.
 
 use crate::config::{Output, Rule};
-use crate::platform;
+use crate::nix::Roots;
+use crate::platform::{self, NixPaths};
 use globset::{Glob, GlobSet, GlobSetBuilder};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;
@@ -34,11 +36,24 @@ pub struct Project {
     pub git: bool,
 }
 
-/// An output folder of a project, with its bytes on disk.
+/// An output of a project, with its bytes on disk.
 #[derive(Debug, Clone, PartialEq)]
 pub struct OutputDir {
     pub path: PathBuf,
     pub bytes: u64,
+    pub root: Root,
+}
+
+/// What an output is to Nix.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Root {
+    /// A plain folder.
+    Not,
+    /// A folder that is a GC root or holds one (`.direnv`).
+    Holds,
+    /// A link that Nix lists as a GC root, to the store path `target`. `target_bytes`: the size
+    /// of that path alone; a clean does not free it, a GC may.
+    Link { target: PathBuf, target_bytes: u64 },
 }
 
 /// What outputs take on disk.
@@ -100,16 +115,17 @@ pub struct Found {
     pub unreadable: Vec<PathBuf>,
 }
 
-/// The projects in `root` of all `rules`. The walk goes into no output.
-/// A cancel (`shared.cancel`) ends it early, with what it found so far.
-/// Errors: `root` is not a readable folder.
-pub fn scan(root: &Path, rules: &[Rule], shared: &Shared) -> io::Result<Found> {
+/// The projects in `root` of all `rules`. The walk goes into no output. `nix`: where the GC roots
+/// are, read once at the start. A cancel (`shared.cancel`) ends it early, with what it found so
+/// far. Errors: `root` is not a readable folder.
+pub fn scan(root: &Path, rules: &[Rule], nix: &NixPaths, shared: &Shared) -> io::Result<Found> {
     let meta = fs::metadata(root)?;
     if !meta.is_dir() {
         return Err(io::ErrorKind::NotADirectory.into());
     }
     fs::read_dir(root)?;
     let device = platform::device(&meta);
+    let roots = Roots::read(nix);
     let markers = rules
         .iter()
         .map(markers)
@@ -147,18 +163,38 @@ pub fn scan(root: &Path, rules: &[Rule], shared: &Shared) -> io::Result<Found> {
     let mut git = HashMap::new();
     for (dir, k) in marked {
         let rule = &rules[k];
-        let mut outputs = Vec::new();
+        let mut outputs: Vec<OutputDir> = Vec::new();
         let mut size = Size::default();
         for output in &rule.outputs {
-            let Some(path) = output_in(&dir, output, device) else {
-                continue;
-            };
-            let measured = measure(&path, &mut found.unreadable, &shared.cancel);
-            size.add(measured);
-            outputs.push(OutputDir {
-                path,
-                bytes: measured.bytes,
-            });
+            for path in outputs_in(&dir, output, device, &roots) {
+                // Two patterns may match one name.
+                if outputs.iter().any(|o| o.path == path) {
+                    continue;
+                }
+                let (measured, root) = if output.link {
+                    let target = fs::read_link(&path).unwrap_or_default();
+                    // The store is no scan folder: what it can't read is not reported.
+                    let target_bytes = measure(&target, &mut Vec::new(), &shared.cancel).bytes;
+                    let root = Root::Link {
+                        target,
+                        target_bytes,
+                    };
+                    (link_size(&path), root)
+                } else {
+                    let root = if roots.within(&path) {
+                        Root::Holds
+                    } else {
+                        Root::Not
+                    };
+                    (measure(&path, &mut found.unreadable, &shared.cancel), root)
+                };
+                size.add(measured);
+                outputs.push(OutputDir {
+                    path,
+                    bytes: measured.bytes,
+                    root,
+                });
+            }
         }
         if shared.cancelled() {
             return Ok(found);
@@ -198,23 +234,49 @@ fn in_git(dir: &Path, known: &mut HashMap<PathBuf, bool>) -> bool {
     git
 }
 
-/// Whether the walk goes into the folder `e`: not hidden, not an output of any kind
-/// (with or without a marker next to it).
+/// Whether the walk goes into the folder `e`: not hidden, not an output folder of any kind
+/// (with or without a marker next to it). A link output is never a folder.
 fn enter(e: &DirEntry, rules: &[Rule]) -> bool {
     let name = e.file_name();
     let is_output = rules
         .iter()
         .flat_map(|rule| &rule.outputs)
-        .any(|output| name == output.path.as_str() && holds(e.path(), output));
+        .any(|output| !output.link && output.path.matches(name) && holds(e.path(), output));
     !platform::is_hidden(name) && !is_output
 }
 
-/// The folder of `output` in `dir`, if it is one: a real folder on `device`, with its `contains`
-/// file.
-fn output_in(dir: &Path, output: &Output, device: u64) -> Option<PathBuf> {
-    let path = dir.join(&output.path);
-    let meta = fs::symlink_metadata(&path).ok()?;
-    (meta.is_dir() && platform::device(&meta) == device && holds(&path, output)).then_some(path)
+/// The entries of `dir` that are outputs of `output`, sorted: a real folder on `device` with its
+/// `contains` file, or with `link` a link that Nix lists as a root.
+fn outputs_in(dir: &Path, output: &Output, device: u64, roots: &Roots) -> Vec<PathBuf> {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut found: Vec<_> = entries
+        .flatten()
+        .filter(|e| output.path.matches(&e.file_name()))
+        .map(|e| e.path())
+        .filter(|path| {
+            if output.link {
+                return roots.is_link(path);
+            }
+            fs::symlink_metadata(path).is_ok_and(|meta| {
+                meta.is_dir() && platform::device(&meta) == device && holds(path, output)
+            })
+        })
+        .collect();
+    found.sort();
+    found
+}
+
+/// The size of a link itself, and when it was made.
+fn link_size(path: &Path) -> Size {
+    fs::symlink_metadata(path)
+        .map(|meta| Size {
+            bytes: platform::disk_bytes(&meta),
+            shared: 0,
+            last_build: meta.modified().ok(),
+        })
+        .unwrap_or_default()
 }
 
 /// Whether `dir` has the `contains` file of `output` (if it sets one).
@@ -270,10 +332,18 @@ mod tests {
         fs::write(path, [b'x'; 8192]).unwrap();
     }
 
+    /// Nix paths in `root`, hidden so the walk leaves them out. Never the real ones.
+    fn nix_in(root: &Path) -> NixPaths {
+        NixPaths {
+            store: root.join(".store"),
+            roots: root.join(".roots"),
+        }
+    }
+
     /// A scan of `root` with the default kinds.
     fn scanned(root: &Path) -> Found {
         let rules = config::parse(config::DEFAULTS).unwrap();
-        scan(root, &rules, &Shared::default()).unwrap()
+        scan(root, &rules, &nix_in(root), &Shared::default()).unwrap()
     }
 
     /// The projects as (path in `root`, kind), sorted.
@@ -376,6 +446,59 @@ mod tests {
     }
 
     #[test]
+    fn a_folder_named_as_a_link_output_is_no_output_and_is_walked() {
+        let tmp = tempfile::tempdir().unwrap();
+        put(tmp.path(), "p/flake.nix");
+        put(tmp.path(), "p/result-a/Cargo.toml");
+        let found = scanned(tmp.path());
+        let want = [pair("p", "nix-build"), pair("p/result-a", "rust")];
+        assert_eq!(listed(tmp.path(), &found), want);
+        assert!(found.projects.iter().all(|p| p.outputs.is_empty()));
+    }
+
+    #[test]
+    fn a_nix_root_link_is_an_output_with_its_target_size() {
+        let tmp = tempfile::tempdir().unwrap();
+        // Physical, as Nix lists roots.
+        let root = fs::canonicalize(tmp.path()).unwrap();
+        let at = |rel: &str| root.join(rel);
+        put(&root, ".store/abc-pkg/bin/x");
+        put(&root, "p/flake.nix");
+        put(&root, "p/.envrc");
+        put(&root, "p/.direnv/x");
+        fs::create_dir_all(at(".roots")).unwrap();
+        symlink(at(".store/abc-pkg"), at("p/result")).unwrap();
+        symlink(at(".store/abc-pkg"), at("p/.direnv/flake-profile")).unwrap();
+        // Into the store, but no root.
+        symlink(at(".store/abc-pkg"), at("p/result-dev")).unwrap();
+        symlink(at("p/result"), at(".roots/1")).unwrap();
+        symlink(at("p/.direnv/flake-profile"), at(".roots/2")).unwrap();
+        let found = scanned(&root);
+        let outputs = |kind: &str| {
+            let p = found.projects.iter().find(|p| p.kind == kind).unwrap();
+            p.outputs.clone()
+        };
+        let [result] = &outputs("nix-build")[..] else {
+            panic!("{:?}", outputs("nix-build"))
+        };
+        assert_eq!(result.path, at("p/result"));
+        assert!(result.bytes < 8192, "{result:?}");
+        let Root::Link {
+            target,
+            target_bytes,
+        } = &result.root
+        else {
+            panic!("{result:?}")
+        };
+        assert_eq!(target, &at(".store/abc-pkg"));
+        assert!(*target_bytes >= 8192, "{result:?}");
+        let [direnv] = &outputs("direnv")[..] else {
+            panic!("{:?}", outputs("direnv"))
+        };
+        assert_eq!(direnv.root, Root::Holds);
+    }
+
+    #[test]
     fn hidden_folders_are_left_out_but_hidden_outputs_count() {
         let tmp = tempfile::tempdir().unwrap();
         put(tmp.path(), ".hidden/a/package.json");
@@ -460,7 +583,8 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let rules = config::parse(config::DEFAULTS).unwrap();
         let shared = Shared::default();
-        assert!(scan(&tmp.path().join("gone"), &rules, &shared).is_err());
+        let gone = tmp.path().join("gone");
+        assert!(scan(&gone, &rules, &nix_in(tmp.path()), &shared).is_err());
     }
 
     #[test]
@@ -471,7 +595,7 @@ mod tests {
         let rules = config::parse(config::DEFAULTS).unwrap();
         let shared = Shared::default();
         shared.cancel.store(true, Relaxed);
-        let found = scan(tmp.path(), &rules, &shared).unwrap();
+        let found = scan(tmp.path(), &rules, &nix_in(tmp.path()), &shared).unwrap();
         assert!(found.projects.is_empty());
         assert!(shared.take().is_empty());
     }
@@ -489,7 +613,7 @@ mod tests {
         put(tmp.path(), "y/Cargo.toml");
         let rules = config::parse(config::DEFAULTS).unwrap();
         let shared = Shared::default();
-        let found = scan(tmp.path(), &rules, &shared).unwrap();
+        let found = scan(tmp.path(), &rules, &nix_in(tmp.path()), &shared).unwrap();
         let sized = shared.take();
         let paths: Vec<_> = sized.iter().map(|p| p.path.clone()).collect();
         let expected = ["w", "w/crates/m", "x", "y"].map(|p| tmp.path().join(p));

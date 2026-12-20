@@ -1,5 +1,6 @@
 // Only the wiring of views. Logic has its tests next to its file. Projects come from a scan of `tests/fixture`.
-// Headless tests have no app data folder: the app touches no `config.toml`, the kinds are those of `defaults.toml`.
+// Headless tests have no app data folder: the app touches no `config.toml`, the kinds are those of `defaults.toml`,
+// and it reads no Nix roots.
 // `texts()` returns text as drawn: titles and buttons with the `uppercase` class are upper case.
 import { expect, open, test } from "nsh/test";
 

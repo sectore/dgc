@@ -1,11 +1,20 @@
 import { computed, Scroll, Text, View } from "nsh";
 import { type CleanResult, type Project, projectKey, type Row } from "../model";
-import { formatBytes, projectCount, sumBytes } from "../utils";
+import { formatBytes, freedLabel, linkCount, projectCount, sumBytes } from "../utils";
 import { type Clean, chosenOf, type Store } from "../store";
-import { Button, Checkbox, hint, Icon, Modal } from "../components";
+import { Button, Checkbox, CopyButton, hint, Icon, Modal } from "../components";
 
 /** What the dialog shows for one project of a clean. */
 export type Step = { state: "waiting" } | { state: "running" } | { state: "skipped" } | CleanResult;
+
+/** Frees the store paths that no GC root holds any more. */
+const GC = "nix-store --gc";
+
+/** The hint of the Nix icon. */
+const NIX_HINT = `Nix root. After the trash, run '${GC}' to free its store`;
+
+/** The icon of a copy button: it turns `foreground` on hover. */
+const HOVER_ICON = "tint-muted-foreground transition-colors group-hover:tint-foreground";
 
 /** A path inside the folder `parent` (`target`, `crates/m/target`); `path` itself if not inside. */
 export const pathIn = (parent: string, path: string) =>
@@ -76,6 +85,14 @@ export function outputMark(step: Step, index: number): "removed" | "failed" | "k
   }
 }
 
+/** Whether the clean moved a Nix output: its store paths are freed only by a GC. `chosen`: as `chosenOf` gives them. */
+export function movedNix(c: Clean, chosen: Project[]): boolean {
+  return chosen.some((p, i) => {
+    const step = stepOf(c, i);
+    return p.outputs.some((o, j) => o.root.is !== "not" && outputMark(step, j) === "removed");
+  });
+}
+
 /** A fixed slot for the mark of a row or an output, empty without one. A failure or warning has `reason` as its hint. */
 function Mark(props: { mark: ReturnType<typeof rowMark> | ReturnType<typeof outputMark>; reason: string }) {
   return (
@@ -140,6 +157,11 @@ function ProjectLine(props: {
           const reason = () => (props.step.state === "partial" ? (props.step.outputs[index()] ?? "") : "");
           const dim = () => !isChecked() || mark() === "kept";
           const look = () => (mark() === "removed" ? "struck" : dim() || mark() === "failed" ? "dim" : "plain");
+          const root = () => o().root;
+          const link = () => {
+            const r = root();
+            return r.is === "link" ? r : null;
+          };
           return (
             <View
               class={`flex-row items-center gap-2 px-2 py-1 ${props.confirming ? PRESSABLE : ""}`}
@@ -152,10 +174,27 @@ function ProjectLine(props: {
                   onChange={(on) => props.store.setChecked([o().path], on)}
                 />
               </If>
-              <Text class={`min-w-0 flex-1 truncate text-xs ${dim() ? "text-muted-foreground" : "text-foreground"}`}>
-                {pathIn(props.row.path, o().path)}
-              </Text>
-              <View class="w-20 items-end">
+              <View class="min-w-0 flex-1 flex-row items-center gap-1.5">
+                <Text class={`min-w-0 truncate text-xs ${dim() ? "text-muted-foreground" : "text-foreground"}`}>
+                  {pathIn(props.row.path, o().path)}
+                </Text>
+                <If when={link() !== null}>
+                  <CopyButton
+                    text={link()?.target ?? ""}
+                    label={`Symlink to ${link()?.target ?? ""}`}
+                    icon="link-simple"
+                    class="-my-1"
+                    iconClass={HOVER_ICON}
+                  />
+                </If>
+              </View>
+              <View class="flex-row items-center gap-1.5">
+                <If when={root().is !== "not"}>
+                  <CopyButton text={GC} label={NIX_HINT} icon="nix" class="-my-1" iconClass={HOVER_ICON} />
+                </If>
+                <If when={link() !== null}>
+                  <Text class="text-xs text-muted-foreground">{`${formatBytes(link()?.targetBytes ?? 0)} /`}</Text>
+                </If>
                 <Bytes bytes={o().bytes} look={look()} textClass="text-xs" />
               </View>
             </View>
@@ -218,7 +257,7 @@ export function CleanDialog(props: { store: Store }) {
           </If>
           <If when={state() === "confirming"}>
             <Button
-              label={`Trash ${formatBytes(sumBytes(chosen()))}`}
+              label={`Trash ${freedLabel(sumBytes(chosen()), linkCount(chosen().flatMap((p) => p.outputs)))}`}
               variant="primary"
               disabled={chosen().length === 0}
               onPress={() => void s.runClean()}
@@ -230,45 +269,56 @@ export function CleanDialog(props: { store: Store }) {
         </View>
       }
     >
-      <Scroll class="max-h-[320px]">
-        <Each of={rows()} key={(r) => r.key}>
-          {(r) => (
-            <View class="py-1">
-              <View
-                class={`flex-row items-center gap-2 px-2 py-1 ${state() === "confirming" ? PRESSABLE : ""}`}
-                onPress={state() === "confirming" ? () => s.setChecked(outputPaths(r()), !rowChecked(r())) : undefined}
-              >
-                <If when={state() === "confirming"} else={<Mark mark={mark(r())} reason={rowHint(steps(r()))} />}>
-                  <Checkbox
-                    checked={rowChecked(r())}
-                    accessibilityLabel={`Trash all of ${r().name}`}
-                    onChange={(on) => s.setChecked(outputPaths(r()), on)}
-                  />
-                </If>
-                <View class="min-w-0 flex-1">
-                  <Text class="truncate text-sm font-medium text-foreground">{r().name}</Text>
-                  <Text class="truncate text-xs text-muted-foreground">{r().path}</Text>
+      <View class="gap-2">
+        <Scroll class="max-h-[320px]">
+          <Each of={rows()} key={(r) => r.key}>
+            {(r) => (
+              <View class="py-1">
+                <View
+                  class={`flex-row items-center gap-2 px-2 py-1 ${state() === "confirming" ? PRESSABLE : ""}`}
+                  onPress={
+                    state() === "confirming" ? () => s.setChecked(outputPaths(r()), !rowChecked(r())) : undefined
+                  }
+                >
+                  <If when={state() === "confirming"} else={<Mark mark={mark(r())} reason={rowHint(steps(r()))} />}>
+                    <Checkbox
+                      checked={rowChecked(r())}
+                      accessibilityLabel={`Trash all of ${r().name}`}
+                      onChange={(on) => s.setChecked(outputPaths(r()), on)}
+                    />
+                  </If>
+                  <View class="min-w-0 flex-1">
+                    <Text class="truncate text-sm font-medium text-foreground">{r().name}</Text>
+                    <Text class="truncate text-xs text-muted-foreground">{r().path}</Text>
+                  </View>
+                  <View class="w-20 items-end">
+                    <Bytes bytes={rowBytes(r())} look={rowLook(r())} textClass="text-sm font-medium" />
+                  </View>
                 </View>
-                <View class="w-20 items-end">
-                  <Bytes bytes={rowBytes(r())} look={rowLook(r())} textClass="text-sm font-medium" />
-                </View>
+                <Each of={r().projects} key="index">
+                  {(p) => (
+                    <ProjectLine
+                      store={s}
+                      row={r()}
+                      project={p()}
+                      step={stepFor(p())}
+                      unchecked={unchecked()}
+                      confirming={state() === "confirming"}
+                    />
+                  )}
+                </Each>
               </View>
-              <Each of={r().projects} key="index">
-                {(p) => (
-                  <ProjectLine
-                    store={s}
-                    row={r()}
-                    project={p()}
-                    step={stepFor(p())}
-                    unchecked={unchecked()}
-                    confirming={state() === "confirming"}
-                  />
-                )}
-              </Each>
-            </View>
-          )}
-        </Each>
-      </Scroll>
+            )}
+          </Each>
+        </Scroll>
+        <If when={state() === "done" && movedNix(s.clean(), chosen())}>
+          <View class="flex-row items-center gap-1 px-2">
+            <Text class="text-sm uppercase text-foreground">To free the Nix store run</Text>
+            <Text class="text-sm text-foreground">{`'${GC}'`}</Text>
+            <CopyButton text={GC} label={`Copy ${GC}`} iconClass={HOVER_ICON} />
+          </View>
+        </If>
+      </View>
     </Modal>
   );
 }

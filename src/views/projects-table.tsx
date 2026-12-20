@@ -24,7 +24,7 @@ const ROW_HEIGHT = 48;
 const COLUMNS: DataTableColumn[] = [
   { key: "select", title: "", width: 52, fixed: "left", selectable: false, movable: false, headerClass: "border-l-0" },
   { key: "name", title: "Project", width: 280, grow: 1, minWidth: 140 },
-  // Fixed, for two kinds ("Python, Rust"). Not `autoFit`: it fits once, to the first rows of a scan.
+  // Fixed, for two kinds a line ("Python, Rust"), two lines. Not `autoFit`: it fits once, to the first rows of a scan.
   { key: "kind", title: "Kind", width: 150 },
   { key: "git", title: "Git", width: 56 },
   { key: "lastBuild", title: "Last build", width: 110 },
@@ -50,6 +50,9 @@ export function toSort(key: string, direction: Direction, picked: ReadonlySet<st
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 const kindText = (r: Row) => r.kinds.join(", ");
+
+/** `kindText` as the Kind column wraps it: a name never splits across lines ("Nix build"). */
+const kindWrap = (r: Row) => r.kinds.map((k) => k.replace(/ /g, "\u00a0")).join(", ");
 
 /**
  * Compares two rows by one key, ascending. Kinds: by how many (names break ties, see `sortRows`). Selection and git:
@@ -96,12 +99,12 @@ const clearLabel = (searching: boolean, filtering: boolean) =>
   searching && filtering ? "Clear search and filters" : searching ? "Clear search" : "Clear filters";
 
 /**
- * A sorted copy, empty rows (0 B) last in any sort. The sort is stable: ties keep their order, so rows do not jump.
+ * A sorted copy, empty rows (nothing to clean) last in any sort. The sort is stable: ties keep their order, so rows do not jump.
  * Ties break the same way in both directions (see `tie`): the direction is for the key, as for a price.
  */
 export function sortRows(list: Row[], sort: Sort = DEFAULT_SORT): Row[] {
   const sign = sort.direction === "ascending" ? 1 : -1;
-  const empty = (r: Row) => Number(r.bytes === 0);
+  const empty = (r: Row) => Number(r.empty);
   return [...list].sort((a, b) => empty(a) - empty(b) || sign * compare(a, b, sort) || tie(a, b, sort.key));
 }
 
@@ -285,6 +288,13 @@ export function ProjectsTable(props: { store: Store }) {
                   <Icon name="check" tint="muted-foreground" />
                 </View>
               </If>
+            </View>
+          );
+        }
+        if (cell.key === "kind") {
+          return (
+            <View class="h-full w-full justify-center">
+              <Text class="line-clamp-2 text-ellipsis text-sm text-muted-foreground">{kindWrap(r)}</Text>
             </View>
           );
         }

@@ -33,32 +33,30 @@ Parent `~/a`, nested `~/a/b`:
 | Config | A change needs a restart.                                                                                           |
 | Size   | Space on disk (as `du`), in decimal units (1 GB = 1000³ B). A file with more links in one output counts once.       |
 | Shared | A file linked from outside (pnpm, bun) counts in full. A clean frees it only when its last link goes.               |
+| Nix    | An output with `link` is only a link that Nix lists as a GC root, to a store path. Never a folder. Paths compare with the links in their folders resolved, as Nix lists them. Size: the link itself. |
 
 ## Project list
 
 | Term       | Rule                                                                                                                                       |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Empty      | A project at 0 B. A clean takes the moved folders and their size from a project: with all moved, it is empty too.                          |
+| Empty      | A project without outputs. A clean takes the moved folders and their size from a project: with all moved, it is empty too.   |
 | Tree       | An outermost project and the projects inside it.                                                                                           |
 | Compact    | One row per tree.                                                                                                                          |
 | Split      | One row per project with output. The empty projects of a tree: one row at its outermost folder, without kinds that have a row in the tree. |
 | Hide empty | Removes empty projects from their rows, as the kind filter does. A row without projects is hidden.                                         |
 | Count      | By tree, in both views.                                                                                                                    |
-| Selection  | A filter keeps the selection. A hidden project is not cleaned and not counted. Nothing to clean: a check mark, no checkbox.                |
+| Selection  | A filter keeps the selection. A hidden project is not cleaned and not counted. A row with nothing to clean is not selectable.            |
 | Select all | Selects exactly the rows in the list. Deselect all clears the whole selection, hidden projects too.                                       |
-| Git        | A project is in git with a `.git` (folder or file) in its folder or above. A row shows a check if one of its projects is in git.          |
+| Git        | A project is in git with a `.git` (folder or file) in its folder or above. A row is in git if one of its projects is.                     |
 
 | Filter      | Rule                                                                                       |
 | ----------- | ------------------------------------------------------------------------------------------ |
 | Hide empty  | Per project (see above).                                                                   |
 | Last build  | Per row, after hide empty: older than N days or years (1 year = 365 days). A row without a date counts as the oldest. |
 | Cleanable   | Per row, after hide empty: at least N MB or GB (decimal units).                            |
-| Preset      | Pressed while the number is its value.                                                     |
 | Saved       | All filters and their units, on exit. Clear filters keeps the units.                       |
-| Funnel      | A dot while a filter is set. Same for the search icon and a search text.                   |
 | Search      | Before the filters: name or path holds the text, case ignored. Not saved.                  |
 | Search keys | Ctrl+F opens. Escape clears, then closes. Closing keeps the text.                          |
-| All hidden  | All matched rows empty: "Nothing to clean". Else: "No match", with a button that clears search and filters. |
 
 | Sort           | Rule                                                                                                       |
 | -------------- | ---------------------------------------------------------------------------------------------------------- |
@@ -96,7 +94,8 @@ Other trees:
 | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Choose | Each folder has a checkbox, all checked at open. The row's box: checked if one of its folders is; a press sets all. Only checked folders move. |
 | Move   | To the trash only. Never a permanent delete.                                                                                                                                                               |
-| Check  | Each output again, right before its move: a folder (no link), inside a selected scan folder, on the disk of its project, with its marker next to it, no file tracked by Git, no other disk mounted inside. |
+| Check  | Each output again, right before its move: a folder, or with `link` a link that Nix lists as a root to a store path (roots read again), inside a selected scan folder, on the disk of its project, with its marker next to it, no file tracked by Git, no other disk mounted inside. |
 | Fail   | The output stays. The other outputs of its project still move.                                                                                                                                             |
+| Nix    | A link moves itself, never its store path. devgc runs no Nix command. |
 | Cancel | Stops before the next project. Cleaned projects stay in the trash.                                                                                                                                         |
-| Report | Each output: in the trash, failed with its reason, or unchecked (dimmed). A row: a check if all its outputs are in the trash; a warning if some moved and some failed; an error if one failed and none moved.            |
+| Report | Each output: in the trash, failed with its reason, or not moved. A row: done if all its outputs are in the trash; partial if some moved and some failed; failed if one failed and none moved. |

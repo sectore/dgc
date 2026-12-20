@@ -3,12 +3,16 @@
 //! Right before the outputs of a project go to the trash, [`check`] proves again on the disk that
 //! each one is build output. An output that fails its check stays. Never a permanent delete: every
 //! clean can be undone from the trash. [`clean`] has the only `move_to_trash` call of devgc, and
-//! it trashes only the paths that `check` returned.
+//! it trashes only the paths that `check` returned. A Nix root link moves itself, never its
+//! target; the store frees its target only on the user's next GC.
 
 use crate::config::Rule;
+use crate::nix::Roots;
+use crate::platform::NixPaths;
 use crate::{platform, scan};
 use globset::GlobSet;
 use nsh_core::prelude::*;
+use std::ffi::OsStr;
 use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::{Component, Path, PathBuf};
@@ -34,16 +38,21 @@ pub enum Failure {
 }
 
 /// Checks `target` again, then moves each output that passed to the trash, one after the other.
-/// A failed output does not stop the others. `folders`: the selected scan folders.
+/// A failed output does not stop the others. `folders`: the selected scan folders. `nix`: where
+/// the GC roots are, read again here.
 pub async fn clean(
     target: Target,
     rule: Rule,
     folders: Vec<PathBuf>,
     home: Option<PathBuf>,
+    nix: NixPaths,
 ) -> Result<(), Failure> {
-    let checked = blocking(move || check(&target, &rule, &folders, home.as_deref()))
-        .await
-        .map_err(|e| Failure::Project(e.to_string()))??; // the blocking task panicked or was cancelled
+    let checked = blocking(move || {
+        let roots = Roots::read(&nix);
+        check(&target, &rule, &folders, home.as_deref(), &roots)
+    })
+    .await
+    .map_err(|e| Failure::Project(e.to_string()))??; // the blocking task panicked or was cancelled
     let mut errors = Vec::with_capacity(checked.len());
     for output in checked {
         errors.push(match output {
@@ -65,11 +74,13 @@ fn outcome(errors: Vec<Option<String>>) -> Result<(), Failure> {
 
 /// Each output of `target`, if it is build output of `rule` on the disk now (the scan's checks
 /// again, and Git tracks no file inside), else why not. `folders`: the selected scan folders.
+/// `roots`: the Nix GC roots, read right before.
 pub fn check(
     target: &Target,
     rule: &Rule,
     folders: &[PathBuf],
     home: Option<&Path>,
+    roots: &Roots,
 ) -> Result<Vec<Result<PathBuf, String>>, Failure> {
     if target.outputs.is_empty() {
         return Err(Failure::Project("no outputs".into()));
@@ -81,6 +92,7 @@ pub fn check(
         device: platform::device(&project),
         folders,
         home,
+        roots,
     };
     Ok(target
         .outputs
@@ -96,6 +108,7 @@ struct Place<'a> {
     device: u64,
     folders: &'a [PathBuf],
     home: Option<&'a Path>,
+    roots: &'a Roots,
 }
 
 fn check_output(
@@ -114,7 +127,10 @@ fn check_output(
     if output == place.project || !output.starts_with(place.project) {
         return Err("not inside its project".into());
     }
-    if Some(output) == place.home || output.parent().is_none() {
+    let (Some(dir), Some(name)) = (output.parent(), output.file_name()) else {
+        return Err("the home folder or `/`".into());
+    };
+    if Some(output) == place.home {
         return Err("the home folder or `/`".into());
     }
     // An output may be a listed folder too: it must be inside another one.
@@ -125,29 +141,39 @@ fn check_output(
     {
         return Err("not inside a selected scan folder".into());
     }
-    let spec = output
-        .file_name()
-        .and_then(|name| rule.outputs.iter().find(|o| name == o.path.as_str()))
+    let spec = rule
+        .outputs
+        .iter()
+        .find(|o| o.path.matches(name))
         .ok_or("not an output of its kind")?;
     let meta = fs::symlink_metadata(output).map_err(reason)?;
-    if meta.is_symlink() {
+    // A link only as a Nix root: the trash moves the link, never its target.
+    let link = meta.is_symlink();
+    if spec.link {
+        if !link || !place.roots.is_link(output) {
+            return Err("not a Nix root link".into());
+        }
+    } else if link {
         return Err("a link".into());
-    }
-    if !meta.is_dir() {
+    } else if !meta.is_dir() {
         return Err("not a folder".into());
     }
     if platform::device(&meta) != place.device {
         return Err("on another file system".into());
     }
-    if !output.parent().is_some_and(|dir| has_marker(dir, markers)) {
+    if !has_marker(dir, markers) {
         return Err("no marker next to it".into());
+    }
+    if link {
+        // Git runs in its folder, never in the store.
+        return untracked(dir, Some(name));
     }
     if !scan::holds(output, spec) {
         let file = spec.contains.as_deref().unwrap_or_default();
         return Err(format!("no `{file}` inside"));
     }
     one_device(output, place.device)?;
-    untracked(output)
+    untracked(output, None)
 }
 
 /// Whether `dir` has a file that is a marker.
@@ -172,12 +198,16 @@ fn one_device(output: &Path, device: u64) -> Result<(), String> {
     Ok(())
 }
 
-/// Git tracks no file inside `output`. Outside a repository, or without Git, nothing is tracked.
-fn untracked(output: &Path) -> Result<(), String> {
+/// Git tracks no file inside `dir`; with `name`, only `dir/name` and what is inside it counts.
+/// Outside a repository, or without Git, nothing is tracked.
+fn untracked(dir: &Path, name: Option<&OsStr>) -> Result<(), String> {
     let run = Command::new("git")
         .arg("-C")
-        .arg(output)
-        .args(["ls-files", "-z"])
+        .arg(dir)
+        .args(["ls-files", "-z", "--"])
+        .args(name)
+        // A name is a name, not a pattern.
+        .env("GIT_LITERAL_PATHSPECS", "1")
         .env_remove("GIT_DIR")
         .env_remove("GIT_WORK_TREE")
         // Git's messages in English: one tells "not a repository".
@@ -219,9 +249,17 @@ mod tests {
     use crate::config;
     use std::os::unix::fs::symlink;
 
-    fn rust() -> Rule {
+    fn kind(id: &str) -> Rule {
         let rules = config::parse(config::DEFAULTS).unwrap();
-        rules.into_iter().find(|r| r.id == "rust").unwrap()
+        rules.into_iter().find(|r| r.id == id).unwrap()
+    }
+
+    /// The Nix paths in `root`, never the real ones.
+    fn nix_in(root: &Path) -> NixPaths {
+        NixPaths {
+            store: root.join("store"),
+            roots: root.join("roots"),
+        }
     }
 
     /// A guard: a test writes, moves and deletes only in the temporary folder.
@@ -256,7 +294,17 @@ mod tests {
 
     /// `check`, then the stand-in trash: it takes only what `check` gave.
     fn cleaned(root: &Path, target: &Target, folders: &[PathBuf]) -> Result<(), Failure> {
-        let checked = check(target, &rust(), folders, None)?;
+        cleaned_as(root, &kind("rust"), target, folders)
+    }
+
+    fn cleaned_as(
+        root: &Path,
+        rule: &Rule,
+        target: &Target,
+        folders: &[PathBuf],
+    ) -> Result<(), Failure> {
+        let roots = Roots::read(&nix_in(root));
+        let checked = check(target, rule, folders, None, &roots)?;
         in_temp(root);
         let trash = root.join("trash");
         let mut errors = Vec::new();
@@ -349,6 +397,71 @@ mod tests {
             symlink(root.join("elsewhere"), root.join("a/target")).unwrap();
         });
         assert_eq!(reason, "a link");
+    }
+
+    /// The temporary folder, physical as Nix lists roots.
+    fn physical(tmp: &tempfile::TempDir) -> PathBuf {
+        fs::canonicalize(tmp.path()).unwrap()
+    }
+
+    /// A Nix project `n` in `root` with a `result` link into the stand-in store. `listed`: Nix
+    /// lists the link as a root.
+    fn nix_project(root: &Path, listed: bool) -> Target {
+        put(root, "n/flake.nix");
+        put(root, "store/abc-pkg/bin/x");
+        put(root, "elsewhere/x");
+        fs::create_dir_all(root.join("roots")).unwrap();
+        symlink(root.join("store/abc-pkg"), root.join("n/result")).unwrap();
+        if listed {
+            symlink(root.join("n/result"), root.join("roots/1")).unwrap();
+        }
+        Target {
+            path: root.join("n"),
+            outputs: vec![root.join("n/result")],
+        }
+    }
+
+    /// Cleans the `result` link of `nix_project` as `nix-build`; fails at it, and every file stays.
+    fn nix_refused(root: &Path, target: &Target) {
+        let before = files(root);
+        let failure = cleaned_as(root, &kind("nix-build"), target, &[root.to_path_buf()]);
+        let reason = Some("not a Nix root link".into());
+        assert_eq!(failure, Err(Failure::Outputs(vec![reason])));
+        assert_eq!(files(root), before);
+    }
+
+    #[test]
+    fn a_nix_root_link_goes_to_the_trash_but_its_target_stays() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = &physical(&tmp);
+        let target = nix_project(root, true);
+        cleaned_as(
+            root,
+            &kind("nix-build"),
+            &target,
+            std::slice::from_ref(root),
+        )
+        .unwrap();
+        assert!(fs::symlink_metadata(root.join("n/result")).is_err());
+        assert!(root.join("store/abc-pkg/bin/x").exists());
+    }
+
+    #[test]
+    fn a_link_into_the_store_that_nix_does_not_list_is_refused() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = &physical(&tmp);
+        let target = nix_project(root, false);
+        nix_refused(root, &target);
+    }
+
+    #[test]
+    fn a_listed_link_out_of_the_store_is_refused() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = &physical(&tmp);
+        let target = nix_project(root, true);
+        fs::remove_file(root.join("n/result")).unwrap();
+        symlink(root.join("elsewhere"), root.join("n/result")).unwrap();
+        nix_refused(root, &target);
     }
 
     #[test]
