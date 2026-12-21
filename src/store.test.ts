@@ -780,7 +780,7 @@ test("a trash applies each result as it comes and keeps a failed project selecte
   if (!first || !second) throw new Error("two rows");
   expect([first.path, first.bytes, second.path, second.bytes]).toEqual(["~/code/a", 10, "~/code/b", 0]);
   expect(s.rowMark(first)).toEqual({ of: "failed", reasons: ["a link"] });
-  expect([s.isClean(first), s.isClean(second)]).toEqual([false, true]);
+  expect([first.empty, second.empty]).toEqual([false, true]);
   expect([...s.selection()]).toEqual([projectKey(a)]);
   await s.scan();
   expect(s.rowMark(first)).toBe(null);
@@ -856,5 +856,5 @@ test("a project without outputs is listed and counted, but not selectable", asyn
   expect([...s.selection()]).toEqual([projectKey(a)]);
   const row = s.visible().find((r) => r.path === "~/code/b");
   if (!row) throw new Error("a row");
-  expect(s.isClean(row)).toBe(true);
+  expect(row.empty).toBe(true);
 });

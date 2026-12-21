@@ -887,8 +887,6 @@ export function createStore(saved: Settings, disk: Disk) {
       const t = trashRun();
       return t.state !== "idle" && r.projects.some((p) => t.waiting.has(projectKey(p)));
     },
-    /** Whether a row has nothing to clean: no outputs, or all moved to the trash. */
-    isClean: (r: Row) => cleanableOf(r).length === 0,
     /** Why a trash did not remove all of a row, until the next scan; `null`: no failure. */
     rowMark: (r: Row) => markOf(r.projects.flatMap((p) => trashed().get(projectKey(p)) ?? [])),
     /** Opens a project or scan folder in the file manager. */

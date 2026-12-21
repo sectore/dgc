@@ -18,6 +18,9 @@ export const DEFAULT_SORT: Sort = { key: "bytes", direction: "descending" };
 /** The columns that sort by a `Row` field. */
 const VALUE_KEYS = ["name", "kind", "git", "lastBuild", "bytes"] as const;
 
+/** A value column without a value. */
+const NONE = "—";
+
 /** Every row has this height: the name and the path in two lines, and room above and below the path's buttons. */
 const ROW_HEIGHT = 52;
 
@@ -81,7 +84,7 @@ function tie(a: Row, b: Row, key: Sort["key"]): number {
   return 0;
 }
 
-const date = (ms: number | null) => (ms === null ? "—" : formatTime(ms));
+const date = (ms: number | null) => (ms === null ? NONE : formatTime(ms));
 
 /**
  * Why the list is empty: a scan runs, no folder to scan, none ran yet, the filters hide all rows (all empty, or
@@ -248,7 +251,8 @@ export function ProjectsTable(props: { store: Store }) {
         kind: kindText(r),
         git: r.git ? "yes" : "",
         lastBuild: date(r.lastBuild),
-        bytes: formatBytes(r.bytes),
+        // No outputs is no value; 0 B is one (a Nix root link).
+        bytes: r.empty ? NONE : formatBytes(r.bytes),
       }))}
       classes={{
         // A title is flat: the accent fill on hover, and on the sorted one. `z-10`: the rows come later and would
@@ -302,24 +306,17 @@ export function ProjectsTable(props: { store: Store }) {
         const r = rows()[cell.row];
         if (!r) return <View />;
         const striped = s.isTrashing(r);
-        if (cell.key === "select" && s.isClean(r)) {
-          return (
-            <Cell busy={striped} class="items-start">
-              <View accessibilityLabel={`${r.name}: nothing to clean`}>
-                <Icon name="check-bold" tint="muted-foreground" />
-              </View>
-            </Cell>
-          );
-        }
         if (cell.key === "select") {
           return (
             <Cell busy={striped} class="items-start">
-              <Checkbox
-                checked={s.isSelected(r)}
-                disabled={s.trashing() ? "box" : undefined}
-                accessibilityLabel={`Select ${r.name} (${kindText(r)})`}
-                onChange={(on) => s.setSelected(r, on)}
-              />
+              <If when={!r.empty}>
+                <Checkbox
+                  checked={s.isSelected(r)}
+                  disabled={s.trashing() ? "box" : undefined}
+                  accessibilityLabel={`Select ${r.name} (${kindText(r)})`}
+                  onChange={(on) => s.setSelected(r, on)}
+                />
+              </If>
             </Cell>
           );
         }
@@ -351,7 +348,14 @@ export function ProjectsTable(props: { store: Store }) {
         if (cell.key === "bytes") {
           return (
             <Cell busy={striped}>
-              <If when={hasButton(r)} else={<Text class="text-sm font-medium text-foreground">{cell.text}</Text>}>
+              <If
+                when={hasButton(r)}
+                else={
+                  <Text class={`text-sm ${r.empty ? "text-muted-foreground" : "font-medium text-foreground"}`}>
+                    {cell.text}
+                  </Text>
+                }
+              >
                 <TrashButton store={s} row={r} />
               </If>
             </Cell>
