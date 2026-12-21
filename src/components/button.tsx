@@ -10,10 +10,12 @@ export type ButtonVariant = keyof typeof VARIANTS;
 type Variant = { class: string; fade: string; tint: Tint; off?: string };
 
 /**
- * A button with a label, an icon or both. An icon-only button is `size="icon"` and needs `accessibilityLabel`; else
- * the label names it (as written, not as drawn in upper case). `class` is for layout only (width, flex, margin);
+ * A button with a label, an icon or both. An icon-only button is `size="icon"` and needs `accessibilityLabel`; a
+ * text-size button may drop its label for a while (e.g. "1.2 GB", then none), then it too needs `accessibilityLabel`.
+ * Else the label names it (as written, not as drawn in upper case). `class` is for layout only (width, flex, margin);
  * `iconClass` is for the icon's box (e.g. `animate-spin`). `flat` raises it only on hover and press (for rows), `edge`
- * adds a hairline edge at rest to a flat one. `open` keeps it pressed while a menu or popup it opened shows.
+ * adds a hairline edge at rest to a flat one. `open` keeps it pressed while a menu or popup it opened shows. `dot`
+ * marks a set state, as on the filters button.
  */
 type ButtonProps = {
   variant?: ButtonVariant;
@@ -21,6 +23,7 @@ type ButtonProps = {
   open?: boolean;
   flat?: boolean;
   edge?: boolean;
+  dot?: boolean;
   tooltip?: string;
   class?: string;
   iconClass?: string;
@@ -28,6 +31,7 @@ type ButtonProps = {
 } & (
   | { size: "icon"; icon: IconName; accessibilityLabel: string; label?: never }
   | { size?: "default"; label: string; icon?: IconName; accessibilityLabel?: string }
+  | { size?: "default"; label?: string; icon: IconName; accessibilityLabel: string }
 );
 
 const BASE =
@@ -88,6 +92,9 @@ export function Button(props: ButtonProps) {
       </If>
       <If when={props.label}>
         <Text class="text-xs font-medium uppercase">{props.label}</Text>
+      </If>
+      <If when={props.dot}>
+        <View class="absolute -right-1 -top-1 size-2 rounded-full bg-highlight" />
       </If>
     </BaseButton>
   );

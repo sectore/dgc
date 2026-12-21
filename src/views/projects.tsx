@@ -15,9 +15,9 @@ const VIEWS = [
 export const projectsTitle = (selected: number, shown: number) =>
   selected > 0 ? `${selected} of ${projectCount(shown)}` : projectCount(shown);
 
-/** "Trash" with nothing selected, else with what the selection frees: "Trash 1.2 GB", or "Trash 1 link" at 0 B. */
+/** What the selection frees: "1.2 GB", or "1 link" at 0 B; nothing without a selection (the icon alone). */
 export const trashLabel = (selected: number, bytes: number, links: number) =>
-  selected > 0 ? `Trash ${freedLabel(bytes, links)}` : "Trash";
+  selected > 0 ? freedLabel(bytes, links) : undefined;
 
 /**
  * One row per project. The table shows and scrolls; we sort, and the selection is ours
@@ -52,10 +52,13 @@ export function Projects(props: { store: Store }) {
           </ButtonBar>
           <Filters store={s} />
           <Button
+            icon="trash"
             label={trashLabel(s.listed().selected, s.listed().bytes, s.listed().links)}
+            accessibilityLabel={`Trash ${trashLabel(s.listed().selected, s.listed().bytes, s.listed().links) ?? ""}`.trim()}
+            tooltip="Trash"
             variant="primary"
             disabled={s.listed().selected === 0 || s.scope() !== null || s.trashing()}
-            class={`px-4 ${s.listed().selected === 0 && !s.trashing() ? "min-w-28" : ""}`}
+            class="px-3"
             onPress={() => void s.trash(s.visible())}
           />
         </View>

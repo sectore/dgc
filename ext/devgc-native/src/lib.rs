@@ -6,6 +6,7 @@
 //! the home folder, else absolute.
 
 mod config;
+mod gc;
 mod nix;
 mod platform;
 mod scan;
@@ -17,8 +18,8 @@ use nsh_core::prelude::*;
 use std::fs::{self, File};
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::Ordering::Relaxed;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, UNIX_EPOCH};
 
 /// What the nshm exports to TSX, imported from `devgc-native`.
@@ -26,6 +27,7 @@ use std::time::{Duration, UNIX_EPOCH};
 fn native(registry: &mut Registry) {
     registry.module::<Folders>();
     registry.module::<Kinds>();
+    registry.module::<Nix>();
     registry.class::<Rules>();
 }
 
@@ -315,14 +317,13 @@ pub struct OutputInfo {
 }
 
 /// What an output is to Nix: `{ is: "not" }`, a plain folder; `{ is: "holds" }`, a folder that is a
-/// GC root or holds one (`.direnv`); `{ is: "link", target, targetBytes }`, a root link to the store
-/// path `target`, with the size of that path: a trash does not free it, a GC may.
+/// GC root or holds one (`.direnv`); `{ is: "link" }`, a root link to a store path.
 #[derive(Debug, Clone, PartialEq, JsObject)]
 #[prop(tag = "is")]
 pub enum Root {
     Not,
     Holds,
-    Link { target: String, target_bytes: u64 },
+    Link,
 }
 
 impl From<scan::Root> for Root {
@@ -330,13 +331,7 @@ impl From<scan::Root> for Root {
         match root {
             scan::Root::Not => Root::Not,
             scan::Root::Holds => Root::Holds,
-            scan::Root::Link {
-                target,
-                target_bytes,
-            } => Root::Link {
-                target: target.display().to_string(),
-                target_bytes,
-            },
+            scan::Root::Link => Root::Link,
         }
     }
 }
@@ -421,6 +416,58 @@ impl Folders {
             .display()
             .to_string()
     }
+}
+
+/// The Nix store.
+#[module]
+pub struct Nix;
+
+#[module]
+impl Nix {
+    /// Whether `nix-store` is found: the GC can run. Headless tests: never.
+    ///
+    /// # Rust
+    ///
+    /// `sys` is filled in by the call, not passed from TSX.
+    pub fn found(sys: System) -> bool {
+        nix_store(&sys).is_some()
+    }
+
+    /// Runs `nix-store --gc` to its end. Calls `onLine` with its newest output line while it runs.
+    /// Returns Nix's last line. Errors: Nix's last line, or `nix-store` not found. Headless tests
+    /// (no app data folder) never run it.
+    ///
+    /// # Rust
+    ///
+    /// `sys` is filled in by the call, not passed from TSX.
+    pub async fn gc(
+        #[args(line)] on_line: Callback<String>,
+        sys: System,
+    ) -> Result<String, String> {
+        let program = nix_store(&sys).ok_or("nix-store not found")?;
+        let latest = Arc::new(Mutex::new(String::new()));
+        let work = {
+            let latest = latest.clone();
+            blocking(move || gc::run(gc::command(&program), &latest))
+        };
+        // A `Callback` posts only on the engine thread, so this task copies the line over.
+        let mut last = String::new();
+        while !work.is_finished() {
+            timer(Duration::from_millis(50)).await;
+            let line = latest.lock().map(|l| l.clone()).unwrap_or_default();
+            if line != last {
+                on_line.post(line.clone());
+                last = line;
+            }
+        }
+        work.await.map_err(|e| e.to_string())? // the blocking task panicked or was cancelled
+    }
+}
+
+/// Where `nix-store` is; `None` in headless tests (no app data folder), so they never run it.
+fn nix_store(sys: &System) -> Option<PathBuf> {
+    sys.data_dir.as_ref()?;
+    gc::find(std::env::var_os("PATH").as_deref(), home(sys).as_deref())
 }
 
 fn home(sys: &System) -> Option<PathBuf> {

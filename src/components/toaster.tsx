@@ -1,20 +1,31 @@
 import { cleanup, effect, Overlay, signal, Text, untracked, View } from "nsh";
 import { Button as BaseButton, Toast, type ToastEntry, ToastManager, ToastStack } from "nsh/base";
+import { CopyButton } from "./copy-button";
+import { Stripes } from "./stripes";
 
-/** A short message with one action, e.g. "REMOVED FROM LIST" over "~/code" · "UNDO". A new `id` replaces the shown one. */
+/**
+ * A short message with one action, e.g. "REMOVED FROM LIST" over "~/code" · "UNDO". A new `id` replaces the shown
+ * one; a change with the same `id` updates its text in place.
+ */
 export type Notice = {
   id: string;
-  /** What happened: the first line, upper case and bold. */
-  title: string;
+  /** What happened: the first line, upper case and bold. `null`: the detail alone, one line. */
+  title: string | null;
   /** What it happened to, e.g. a path: the second line, truncated at the end. */
   detail: string;
   action: string;
+  /** It closes by itself after `DURATION`. */
+  timed: boolean;
   /** Show the time left below the action. */
   countdown: boolean;
+  /** Something runs: a moving bar at the top. */
+  busy: boolean;
+  /** A copy button after the detail, for its text (e.g. an error to paste elsewhere). */
+  copy: boolean;
 };
 
 /**
- * Shows `notice` at the top center for `DURATION`; with `countdown`, the time left shows below the action. It slides out from behind
+ * Shows `notice` at the top center, `timed` for `DURATION`; with `countdown`, the time left shows below the action. It slides out from behind
  * the title bar and back: the overlay starts below the bar and clips it.
  * `onAction`: the user pressed the action. `onClose`: the notice went away by itself (time out,
  * Escape, swipe).
@@ -35,7 +46,7 @@ const FRAME = 16;
 export function Toaster(props: ToasterProps) {
   const manager = new ToastManager();
   /** The notices of the mounted toasts: an ending toast keeps its text after `notice` changed. */
-  const notices = new Map<string, Notice>();
+  const notices = signal<ReadonlyMap<string, Notice>>(new Map());
   const shown = signal<ToastEntry[]>([]);
   const expanded = signal(false);
   /** Time left of the newest notice (ms). The manager has no timeout: it can't tell the time left. */
@@ -44,13 +55,14 @@ export function Toaster(props: ToasterProps) {
 
   function tick() {
     const id = untracked(() => props.notice?.id);
-    if (id !== undefined && !expanded() && left() > 0) {
+    const timed = untracked(() => props.notice?.timed) === true;
+    if (id !== undefined && timed && !expanded() && left() > 0) {
       left.set(left() - TICK);
       if (left() <= 0) dismiss(id);
     }
     const step = manager.advance(expanded());
     for (const gone of step.removed) {
-      notices.delete(gone.id);
+      notices.update((map) => new Map([...map].filter(([id]) => id !== gone.id)));
       if (gone.id === untracked(() => props.notice?.id)) props.onClose();
     }
     if (step.changed) shown.set(manager.visible(1));
@@ -69,9 +81,15 @@ export function Toaster(props: ToasterProps) {
   effect(() => {
     const notice = props.notice;
     untracked(() => {
+      const shownBefore = notice === null ? undefined : notices().get(notice.id);
+      if (notice !== null && shownBefore !== undefined) {
+        notices.update((map) => new Map(map).set(notice.id, notice));
+        if (notice.timed && !shownBefore.timed) left.set(DURATION);
+        return;
+      }
       manager.dismissAll();
       if (notice !== null) {
-        notices.set(notice.id, notice);
+        notices.update((map) => new Map(map).set(notice.id, notice));
         manager.push(notice.id, notice.id);
         left.set(DURATION);
       }
@@ -109,7 +127,7 @@ export function Toaster(props: ToasterProps) {
             return (
               <Toast
                 transitionStatus={entry().status}
-                accessibilityLabel={`${notices.get(entry().id)?.title ?? ""} ${notices.get(entry().id)?.detail ?? ""}`}
+                accessibilityLabel={`${notices().get(entry().id)?.title ?? ""} ${notices().get(entry().id)?.detail ?? ""}`.trim()}
                 onDismissRequest={() => dismiss(entry().id)}
                 swipingClass="transition-none"
                 swipeDirection="up"
@@ -117,25 +135,41 @@ export function Toaster(props: ToasterProps) {
                 <View
                   class={`pt-2 pb-6 transition-transform duration-200 ease-out ${out() ? "-translate-y-full" : ""}`}
                 >
-                  <View class="flex-row overflow-hidden rounded-lg bg-card shadow-lg">
-                    <View class="min-w-0 flex-1 items-center justify-center gap-0.5 px-4 py-2.5">
-                      <Text class="text-sm font-bold uppercase text-card-foreground">
-                        {notices.get(entry().id)?.title ?? ""}
-                      </Text>
-                      <Text class="max-w-full truncate text-sm text-card-foreground">
-                        {notices.get(entry().id)?.detail ?? ""}
-                      </Text>
+                  {/* `min-h-16`: room for two lines on either side, so a countdown that starts does not change the height. */}
+                  <View class="min-h-16 flex-row overflow-hidden rounded-lg bg-card shadow-lg">
+                    <View class="relative min-w-0 flex-1 items-center justify-center gap-0.5 px-4 py-2.5">
+                      <If when={notices().get(entry().id)?.title}>
+                        {(title) => <Text class="text-sm font-bold uppercase text-card-foreground">{title()}</Text>}
+                      </If>
+                      <View class="max-w-full flex-row items-center gap-1">
+                        <Text class="min-w-0 shrink truncate text-sm text-card-foreground">
+                          {notices().get(entry().id)?.detail ?? ""}
+                        </Text>
+                        <If when={notices().get(entry().id)?.copy}>
+                          <CopyButton
+                            text={notices().get(entry().id)?.detail ?? ""}
+                            label="Copy"
+                            iconClass="tint-muted-foreground transition-colors group-hover:tint-foreground"
+                          />
+                        </If>
+                      </View>
+                      {/* A thin bar at the top edge, as an open-ended progress bar: the text keeps the focus. */}
+                      <If when={notices().get(entry().id)?.busy}>
+                        <View class="absolute inset-x-0 top-0 h-1 overflow-hidden">
+                          <Stripes color="muted-foreground" class="opacity-35" />
+                        </View>
+                      </If>
                     </View>
                     <BaseButton
-                      accessibilityLabel={notices.get(entry().id)?.action ?? ""}
+                      accessibilityLabel={notices().get(entry().id)?.action ?? ""}
                       onPress={() => {
                         dismiss(entry().id);
                         props.onAction();
                       }}
                       class="w-20 items-center justify-center gap-0.5 bg-primary py-2.5 text-primary-foreground transition-colors hover:bg-primary/90 active:bg-primary/80 focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <Text class="text-sm font-bold uppercase">{notices.get(entry().id)?.action ?? ""}</Text>
-                      <If when={notices.get(entry().id)?.countdown}>
+                      <Text class="text-sm font-bold uppercase">{notices().get(entry().id)?.action ?? ""}</Text>
+                      <If when={notices().get(entry().id)?.countdown}>
                         <Text class="text-xs">{`${Math.ceil(left() / 1000)} sec`}</Text>
                       </If>
                     </BaseButton>

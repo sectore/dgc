@@ -22,11 +22,8 @@ export type ScanFolder = {
 /** An output of a project, with its bytes on disk. */
 export type Output = { path: string; bytes: number; root: Root };
 
-/**
- * What an output is to Nix: a plain folder; a folder that is a GC root or holds one (`.direnv`); a root link to the
- * store path `target`, with the size of that path (a trash does not free it, `nix-store --gc` may).
- */
-export type Root = { is: "not" } | { is: "holds" } | { is: "link"; target: string; targetBytes: number };
+/** What an output is to Nix: a plain folder; a folder that is a GC root or holds one (`.direnv`); a root link. */
+export type Root = { is: "not" } | { is: "holds" } | { is: "link" };
 
 /** A folder with a marker of one kind. */
 export type Project = {

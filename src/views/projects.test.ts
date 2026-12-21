@@ -8,8 +8,8 @@ test("projectsTitle shows the selection only if there is one", () => {
 });
 
 test("trashLabel shows the size only with a selection", () => {
-  expect(trashLabel(0, 0, 0)).toBe("Trash");
-  expect(trashLabel(1, 0, 0)).toBe("Trash 0 B");
-  expect(trashLabel(1, 0, 2)).toBe("Trash 2 links");
-  expect(trashLabel(2, 1.2e9, 1)).toBe("Trash 1.2 GB");
+  expect(trashLabel(0, 0, 0)).toBeUndefined();
+  expect(trashLabel(1, 0, 0)).toBe("0 B");
+  expect(trashLabel(1, 0, 2)).toBe("2 links");
+  expect(trashLabel(2, 1.2e9, 1)).toBe("1.2 GB");
 });

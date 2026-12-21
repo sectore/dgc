@@ -4,7 +4,7 @@ import { TitleBar as BaseTitleBar } from "nsh/base";
 import { Menu } from "nsh/desktop";
 import { popupMenu } from "../menu";
 import type { Store } from "../store";
-import { IconButton, ScanButton, TextButton } from "../components";
+import { Button, IconButton, ScanButton } from "../components";
 import { barShadow } from "../utils";
 
 type Cell = { index: number; ch: string; bold: boolean };
@@ -77,8 +77,8 @@ function Name() {
 }
 
 /**
- * Our own title bar (with `titleBar: { style: "hidden" }`): the app name, **Scan** (with **Cancel** while a scan
- * runs) and, with `menu`, the `☰` button for the main menu. The base bar moves the window, does what the system's
+ * Our own title bar (with `titleBar: { style: "hidden" }`): the app name, **Free** (the Nix GC, when Nix is found),
+ * **Scan** and, with `menu`, the `☰` button for the main menu. The base bar moves the window, does what the system's
  * title bar does on a double click, and sets its own left and right padding to keep clear of the window buttons.
  * So our padding goes on an inner row: padding on the bar itself replaces those insets. No right padding next to
  * the `☰` button: its own padding is the gap, about the space between two window buttons. Without it (macOS),
@@ -104,8 +104,20 @@ export function TitleBar(props: { store: Store; menu: boolean }) {
       <View class="min-h-10 flex-1 flex-row items-center justify-between pl-4">
         <Name />
         <View class={`flex-row items-center gap-3 ${props.menu ? "" : "pr-4"}`}>
-          <If when={s.scope()?.of === "all"}>
-            <TextButton label="Cancel" action="Cancel scan" onPress={s.cancel} />
+          <If when={s.hasNix}>
+            <Button
+              label="Free"
+              icon="nix"
+              accessibilityLabel={s.gcWaits() ? "Run 'nix-store --gc' (Nix outputs wait)" : "Run 'nix-store --gc'"}
+              tooltip="Run 'nix-store --gc'"
+              variant="ghost"
+              flat
+              edge
+              dot={s.gcWaits()}
+              disabled={s.gc().state === "running"}
+              iconClass={s.gc().state === "running" ? "animate-spin" : undefined}
+              onPress={() => void s.runGc()}
+            />
           </If>
           <ScanButton
             label="Scan"

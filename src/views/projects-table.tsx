@@ -4,7 +4,17 @@ import { DataTable, type DataTableColumn, type DataTableHeaderCell } from "nsh/b
 import { barShadow, formatBytes, formatTime, freedLabel, linkCount, sumBytes } from "../utils";
 import type { Mark, Row } from "../model";
 import { cleanableOf, type Hidden, type Store } from "../store";
-import { Button, Checkbox, CopyButton, hint, Icon, type IconName, OpenButton, Stripes } from "../components";
+import {
+  Button,
+  Checkbox,
+  CopyButton,
+  hint,
+  Icon,
+  IconButton,
+  type IconName,
+  OpenButton,
+  Stripes,
+} from "../components";
 
 type Direction = "ascending" | "descending";
 type ValueKey = (typeof VALUE_KEYS)[number];
@@ -218,15 +228,29 @@ function HeaderCell(props: { cell: DataTableHeaderCell }) {
 function TrashButton(props: { store: Store; row: Row }) {
   const s = props.store;
   const chosen = () => cleanableOf(props.row);
-  const label = () => `Trash ${freedLabel(sumBytes(chosen()), linkCount(chosen().flatMap((p) => p.outputs)))}`;
+  const freed = () => freedLabel(sumBytes(chosen()), linkCount(chosen().flatMap((p) => p.outputs)));
   return (
-    <View class="items-start">
-      <Button
-        label={label()}
-        accessibilityLabel={`${label()} of ${props.row.name}`}
-        disabled={s.trashing() || s.scope() !== null}
-        onPress={() => void s.trash([props.row])}
-      />
+    <IconButton
+      icon="trash"
+      label={`Trash ${freed()} of ${props.row.name}`}
+      tooltip="Trash"
+      flat
+      disabled={s.trashing() || s.scope() !== null}
+      onPress={() => void s.trash([props.row])}
+    />
+  );
+}
+
+/** The cleanable cell: the size (a dash without outputs), and the Trash button of a selected row. */
+function CleanableCell(props: { store: Store; row: Row; text: string; trash: boolean }) {
+  return (
+    <View class="flex-row items-center gap-1">
+      <Text class={`text-sm ${props.row.empty ? "text-muted-foreground" : "font-medium text-foreground"}`}>
+        {props.text}
+      </Text>
+      <If when={props.trash}>
+        <TrashButton store={props.store} row={props.row} />
+      </If>
     </View>
   );
 }
@@ -348,16 +372,7 @@ export function ProjectsTable(props: { store: Store }) {
         if (cell.key === "bytes") {
           return (
             <Cell busy={striped}>
-              <If
-                when={hasButton(r)}
-                else={
-                  <Text class={`text-sm ${r.empty ? "text-muted-foreground" : "font-medium text-foreground"}`}>
-                    {cell.text}
-                  </Text>
-                }
-              >
-                <TrashButton store={s} row={r} />
-              </If>
+              <CleanableCell store={s} row={r} text={cell.text} trash={hasButton(r)} />
             </Cell>
           );
         }

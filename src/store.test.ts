@@ -466,12 +466,14 @@ const fakeDisk = ({
   load = async () => kinds,
   scans = {},
   trash = async (projects, onResult) => projects.forEach(() => onResult({ state: "removed" })),
+  gc = async () => "0 store paths deleted, 0.00 MiB freed",
 }: {
   picked?: string | null;
   missing?: string[];
   load?: () => Promise<Kind[]>;
   scans?: Record<string, FolderFound | Error>;
   trash?: (projects: FoundProject[], onResult: (result: TrashResult) => void) => Promise<void>;
+  gc?: (onLine: (line: string) => void) => Promise<string>;
 } = {}): Disk & { asked: string[][]; scanned: string[] } => {
   const asked: string[][] = [];
   const scanned: string[] = [];
@@ -495,6 +497,8 @@ const fakeDisk = ({
     loadKinds: load,
     trashProjects: (projects, _, onResult) => trash(projects, onResult),
     openFolder: async () => {},
+    hasNix: () => true,
+    runGc: (onLine) => gc(onLine),
     configPath: () => ({ shown: "~/.config/devgc/config.toml", full: "/home/u/.config/devgc/config.toml" }),
   };
 };
@@ -857,4 +861,62 @@ test("a project without outputs is listed and counted, but not selectable", asyn
   const row = s.visible().find((r) => r.path === "~/code/b");
   if (!row) throw new Error("a row");
   expect(row.empty).toBe(true);
+});
+
+/** A project with one Nix output: a root link, or a folder that holds roots. */
+const nixProject = (path: string, root: Root): FoundProject => ({
+  ...found(path, "rust", 0),
+  outputs: [{ path: `${path}/${root.is === "link" ? "result" : ".direnv"}`, bytes: 0, root }],
+});
+
+test("a GC clears the Nix outputs that waited at its start; a failed GC keeps them; a scan too", async () => {
+  const n = nixProject("~/code/n", { is: "link" });
+  const d = nixProject("~/code/d", { is: "holds" });
+  const plain = found("~/code/p", "rust", 10);
+  let s: Store | undefined;
+  let gc: (onLine: (line: string) => void) => Promise<string> = async () => {
+    throw new Error("error: no access");
+  };
+  const disk = fakeDisk({
+    scans: { "~/code": { projects: [n, d, plain], unreadable: [] } },
+    gc: (onLine) => gc(onLine),
+  });
+  s = createStore(settingsWith(folder("~/code", true)), disk);
+  await s.loadKinds();
+  await s.scan();
+  const trashRow = async (path: string) => {
+    const row = s?.visible().find((r) => r.path === path);
+    if (!row) throw new Error(`a row at ${path}`);
+    s?.setSelected(row, true);
+    await s?.trash([row]);
+  };
+  await trashRow("~/code/p");
+  expect(s.gcWaits()).toBe(false);
+  await trashRow("~/code/n");
+  expect(s.gcWaits()).toBe(true);
+
+  await s.runGc();
+  expect(s.gc()).toEqual({ state: "ended", ok: false, line: "error: no access" });
+  expect(s.note()?.of).toBe("gc");
+  expect(s.gcWaits()).toBe(true);
+
+  let during = false;
+  gc = async (onLine) => {
+    onLine("deleting '/nix/store/abc-x'");
+    expect(s?.gc()).toEqual({ state: "running", line: "deleting '/nix/store/abc-x'" });
+    await trashRow("~/code/d");
+    during = s?.gcWaits() === true;
+    return "1 store paths deleted, 6.00 MiB freed";
+  };
+  s.forgetNote();
+  await s.runGc();
+  expect(during).toBe(true);
+  expect(s.gc()).toEqual({ state: "ended", ok: true, line: "1 store paths deleted, 6.00 MiB freed" });
+  expect(s.note()?.of).toBe("gc");
+  expect(s.gcWaits()).toBe(true);
+  await s.scan();
+  expect(s.gcWaits()).toBe(true);
+  gc = async () => "0 store paths deleted, 0.00 MiB freed";
+  await s.runGc();
+  expect(s.gcWaits()).toBe(false);
 });

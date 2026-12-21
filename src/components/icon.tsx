@@ -18,6 +18,7 @@ import plus from "./icons/plus.svg";
 import squareHalfBottom from "./icons/square-half-bottom.svg";
 import squareSplitVertical from "./icons/square-split-vertical.svg";
 import stack from "./icons/stack.svg";
+import trash from "./icons/trash.svg";
 import warningBold from "./icons/warning-bold.svg";
 import warningCircleBold from "./icons/warning-circle-bold.svg";
 import x from "./icons/x.svg";
@@ -49,6 +50,7 @@ const ICONS = {
   "square-half-bottom": squareHalfBottom,
   "square-split-vertical": squareSplitVertical,
   stack,
+  trash,
   "warning-bold": warningBold,
   "warning-circle-bold": warningCircleBold,
   x,

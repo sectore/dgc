@@ -7,6 +7,9 @@ shows how much space it takes, and cleans the parts you pick:
 - **Node**: local `node_modules/` folders (npm, pnpm, bun, yarn)
 - **Nix roots**: `result` links and direnv devShell roots, which keep builds alive in `/nix/store`
 
+devgc never deletes a file permanently. You can restore everything that it removes from the trash. Only the Nix GC
+(`nix-store --gc`, on your press) deletes store paths permanently; Nix builds them again from the project.
+
 ## Platforms
 
 devgc runs on **Linux** only for now. NSH also targets macOS and Windows, and ports are welcome as
@@ -38,8 +41,9 @@ outputs = [{ path = ".venv", contains = "pyvenv.cfg" }]   # folders next to it t
 - To get the defaults of a newer devgc version, delete the file and restart devgc.
 - Hidden folders (name starts with `.`) are not scanned. Add one to the scan folders to scan it.
 - **Nix roots:** an output may be a link only if Nix lists it as a GC root and it points to a store path in
-  `/nix/store` (`result` of `nix build`). A clean moves the link, never the store path. Run `nix-store --gc` after a
-  clean to free the store. devgc runs no Nix command. Any kind gets this, e.g. your own devenv kind.
+  `/nix/store` (`result` of `nix build`). A clean moves the link, never the store path. Then **Free** in the title bar
+  runs `nix-store --gc` to free the store: the only Nix command devgc runs. Any kind gets this, e.g. your own devenv
+  kind.
 
 **For AI agents:** to add a kind, append a `[[kind]]` entry as above, with all four fields. Keep the other entries.
 
