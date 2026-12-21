@@ -87,7 +87,8 @@ const kinds: Kind[] = [
 ];
 const only = (...ids: string[]) => new Set(ids.map(toKindId));
 const none = only();
-const selection = new Set([projectKey(appRust), projectKey(site)]);
+/** The selected projects in the list. */
+const chosen = [appRust, site];
 
 const strip = ({ folder: _, ...p }: Project): FoundProject => p;
 const foundOf = (list: Project[]) => withProjects(new Map(), list.map(strip));
@@ -320,7 +321,7 @@ test("a compact row with a kind filter shows only the filtered kinds", () => {
     ["~/b/site", 40],
     ["~/a/app", 30],
   ]);
-  const totals = kindTotals(results, roots, kinds, none, selection);
+  const totals = kindTotals(results, roots, kinds, chosen);
   expect(totals.map((t) => t.count)).toEqual([2, 2]);
   expect(grandTotal(results, roots, totals).count).toBe(3);
 });
@@ -351,30 +352,24 @@ test("countProjects counts each outermost folder once", () => {
 });
 
 test("kindTotals sums bytes, projects and selected bytes per kind", () => {
-  const totals = kindTotals(results, roots, kinds, none, selection);
+  const totals = kindTotals(results, roots, kinds, chosen);
   expect(totals.map((t) => [t.kind.id, t.bytes, t.count, t.selected])).toEqual([
     ["rust", 30, 2, 10],
     ["node", 70, 2, 40],
   ]);
 });
 
-test("kindTotals does not count selected projects that the filter hides", () => {
-  const totals = kindTotals(results, roots, kinds, only("rust"), selection);
-  expect(totals.map((t) => t.selected)).toEqual([10, 0]);
-  expect(totals.map((t) => t.bytes)).toEqual([30, 70]);
-});
-
 test("grandTotal counts projects once and sums the kinds", () => {
-  const total = grandTotal(results, roots, kindTotals(results, roots, kinds, none, selection));
+  const total = grandTotal(results, roots, kindTotals(results, roots, kinds, chosen));
   expect(total).toEqual({ bytes: 100, count: 3, selected: 50 });
 });
 
 test("barParts has one part per kind, also for an empty one", () => {
-  expect(barParts(results, "~/a", kinds, selection)).toEqual([
+  expect(barParts(results, "~/a", kinds, chosen)).toEqual([
     { bytes: 30, selected: 10 },
     { bytes: 30, selected: 0 },
   ]);
-  expect(barParts(results, "~/b", kinds, selection)).toEqual([
+  expect(barParts(results, "~/b", kinds, chosen)).toEqual([
     { bytes: 0, selected: 0 },
     { bytes: 40, selected: 40 },
   ]);
@@ -735,6 +730,27 @@ test("a filter narrows a compact row: it shows and trashes only the projects tha
   await s.trash(s.visible());
   expect(sent).toEqual(["~/code/app"]);
   expect([...s.selection()]).toEqual([projectKey(env)]);
+});
+
+test("the bars count only the selected projects in the list", async () => {
+  const app = found("~/code/app", "rust", 600e6);
+  const web = found("~/code/web", "node", 1e6);
+  const s = createStore(
+    settingsWith(folder("~/code", true)),
+    fakeDisk({ scans: { "~/code": { projects: [app, web], unreadable: [] } } }),
+  );
+  await s.loadKinds();
+  await s.scan();
+  s.setAllSelected(true);
+  s.setFilters({ minMB: 500 });
+  expect(s.totals().map((t) => [t.kind.id, t.selected])).toEqual([
+    ["rust", 600e6],
+    ["node", 0],
+  ]);
+  expect(s.folderParts("~/code").map((p) => p.selected)).toEqual([600e6, 0]);
+  s.pressKind(rust, false);
+  s.clearFilters();
+  expect(s.totals().map((t) => t.selected)).toEqual([600e6, 0]);
 });
 
 test("a trash applies each result as it comes and keeps a failed project selected, with its mark", async () => {

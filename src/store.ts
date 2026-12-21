@@ -337,18 +337,16 @@ export function markOf(results: TrashResult[]): Mark | null {
   return { of: moved ? "partial" : "failed", reasons };
 }
 
-/** One total per kind, in the order of `kinds`. `count`: the projects with a part of the kind. */
+/**
+ * One total per kind, in the order of `kinds`. `count`: the projects with a part of the kind. `selected`: the selected
+ * projects in the list, so a hidden one does not count.
+ */
 export function kindTotals(
   results: Project[],
   roots: ReadonlyMap<string, string>,
   kinds: Kind[],
-  filter: KindFilter,
-  selection: ReadonlySet<string>,
+  selected: Project[],
 ): KindTotal[] {
-  const selected = selectedOf(
-    results.filter((p) => passes(filter, p.kind)),
-    selection,
-  );
   return kinds.map((kind) => {
     const of = (p: Project) => p.kind === kind.id;
     return {
@@ -369,12 +367,13 @@ export function grandTotal(results: Project[], roots: ReadonlyMap<string, string
   };
 }
 
-/** Bar parts of one scan folder, one per kind of `kinds`. */
-export function barParts(results: Project[], folder: string, kinds: Kind[], selection: ReadonlySet<string>): BarPart[] {
-  return kinds.map((kind) => {
-    const list = results.filter((p) => p.folder === folder && p.kind === kind.id);
-    return { bytes: sumBytes(list), selected: sumBytes(selectedOf(list, selection)) };
-  });
+/** Bar parts of one scan folder, one per kind of `kinds`. `selected`: the selected projects in the list. */
+export function barParts(results: Project[], folder: string, kinds: Kind[], selected: Project[]): BarPart[] {
+  const of = (kind: Kind) => (p: Project) => p.folder === folder && p.kind === kind.id;
+  return kinds.map((kind) => ({
+    bytes: sumBytes(results.filter(of(kind))),
+    selected: sumBytes(selected.filter(of(kind))),
+  }));
 }
 
 /** The kinds folder bars show: the filtered ones, else all of `kinds`. */
@@ -519,7 +518,12 @@ export function createStore(saved: Settings, disk: Disk) {
     return matched().length > 0 && matched().every((r) => r.empty) ? "empty" : "filtered";
   });
 
-  const totals = computed(() => kindTotals(results(), roots(), activeKinds(), filter(), selection()));
+  const shown = computed(() => visible().flatMap((r) => r.projects));
+
+  /** The selected projects in the list: what Trash takes and the bars show as selected. */
+  const chosen = computed(() => selectedOf(shown(), selection()));
+
+  const totals = computed(() => kindTotals(results(), roots(), activeKinds(), chosen()));
 
   const all = computed(() => grandTotal(results(), roots(), totals()));
 
@@ -538,25 +542,20 @@ export function createStore(saved: Settings, disk: Disk) {
   /** Whether there is a selectable row and all are selected. */
   const allSelected = computed(() => selectable().length > 0 && selectable().every(isSelected));
 
-  const shown = computed(() => visible().flatMap((r) => r.projects));
-
   /** Projects in the list, and those with a selected part. */
-  const listed = computed(() => {
-    const chosen = selectedOf(shown(), selection());
-    return {
-      count: countProjects(shown(), roots()),
-      selected: countProjects(chosen, roots()),
-      /** What a trash of the selection moves: its bytes and its Nix root links. */
-      bytes: sumBytes(chosen),
-      links: linkCount(chosen.flatMap((p) => p.outputs)),
-    };
-  });
+  const listed = computed(() => ({
+    count: countProjects(shown(), roots()),
+    selected: countProjects(chosen(), roots()),
+    /** What a trash of the selection moves: its bytes and its Nix root links. */
+    bytes: sumBytes(chosen()),
+    links: linkCount(chosen().flatMap((p) => p.outputs)),
+  }));
 
   /** The kinds folder bars show: the filtered ones, else all selected kinds. */
   const barKinds = computed(() => shownKinds(activeKinds(), filter()));
 
   /** Bar parts of one scan folder, one per kind of `barKinds`. */
-  const folderParts = (path: string) => barParts(results(), path, barKinds(), selection());
+  const folderParts = (path: string) => barParts(results(), path, barKinds(), chosen());
 
   /** 100% of a folder bar: the total of `barKinds` over all folders. */
   const folderScale = computed(() => sumBytes(projectsOfKinds(results(), barKinds())));
@@ -638,8 +637,8 @@ export function createStore(saved: Settings, disk: Disk) {
    * the selection. Not during a scan or another trash.
    */
   async function trash(rows: Row[]) {
-    const chosen = untracked(() => selection());
-    const projects = rows.flatMap(cleanableOf).filter((p) => chosen.has(projectKey(p)));
+    const selected = untracked(() => selection());
+    const projects = rows.flatMap(cleanableOf).filter((p) => selected.has(projectKey(p)));
     if (projects.length === 0 || untracked(() => scope()) !== null || untracked(() => trashing())) return;
     trashRun.set({ state: "running", waiting: new Set(projects.map(projectKey)) });
     note.set(null);
