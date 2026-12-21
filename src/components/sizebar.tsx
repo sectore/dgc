@@ -1,6 +1,7 @@
-import { createAnimatedValue, type Modifiers, signal, token, View } from "nsh";
+import { type Modifiers, signal, View } from "nsh";
 import { BASE, type BarPart, HIGHLIGHT } from "../model";
 import { sumBytes } from "../utils";
+import { Stripes } from "./stripes";
 
 type Percent = `${number}%`;
 
@@ -9,9 +10,6 @@ type BarState = "idle" | "busy" | "done";
 
 // Two grays, light to dark: the base and a highlighted kind. The selected projects are in the highlight color.
 const SELECTED = "bg-highlight";
-
-const STRIPE = 4;
-const REPEAT = 2 * STRIPE * Math.SQRT2;
 
 /** A width: `part` of `whole`, at most 100%; 0% of an empty whole. */
 export const percent = (part: number, whole: number): Percent => `${whole > 0 ? Math.min(part / whole, 1) * 100 : 0}%`;
@@ -22,22 +20,6 @@ export const segments = (parts: BarPart[]) => parts.map((p, index) => ({ ...p, i
 /** Is a segment the middle gray? All are in a `track`, or if no `active` index has a segment. */
 export const isLit = (shown: { index: number }[], index: number, active: number[], track?: boolean) =>
   track === true || active.includes(index) || !shown.some((p) => active.includes(p.index));
-
-/** Stripes (/////) that move to the right. */
-function Stripes() {
-  const x = createAnimatedValue(0);
-  void x.keyframes([-REPEAT, 0], { duration: 600, easing: "linear", iterations: "infinite" });
-  return (
-    <View
-      class="absolute inset-y-0 left-0 opacity-35"
-      style={{
-        right: -REPEAT,
-        backgroundImage: `repeating-linear-gradient(-45deg, ${token("muted-foreground")} 0 ${STRIPE}px, transparent ${STRIPE}px ${2 * STRIPE}px)`,
-        transform: [{ translateX: x }],
-      }}
-    />
-  );
-}
 
 /**
  * A horizontal bar. It fills its parent; `class` replaces that (e.g. `h-1`).
@@ -86,7 +68,7 @@ export function SizeBar(props: {
   return (
     <View class={`overflow-hidden ${bg()} ${props.class ?? "h-full w-full"}`} onMouseLeave={() => hover(null)}>
       <If when={props.state === "busy"}>
-        <Stripes />
+        <Stripes color="muted-foreground" class="opacity-35" />
       </If>
       <If when={props.state === "done"}>
         <View class="h-full flex-row gap-0.5" style={{ width: percent(sum(), props.max ?? sum()) }}>

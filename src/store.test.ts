@@ -1,6 +1,5 @@
 import { expect, test } from "nsh/test";
 import {
-  type CleanResult,
   type FolderFound,
   type FolderScan,
   type FoundProject,
@@ -11,6 +10,7 @@ import {
   type Row,
   type ScanFolder,
   toKindId,
+  type TrashResult,
 } from "./model";
 import { DEFAULT_SETTINGS } from "./settings";
 import {
@@ -27,6 +27,7 @@ import {
   kindTotals,
   lastScanTime,
   listRows,
+  markOf,
   narrowed,
   outermost,
   passesFilters,
@@ -86,7 +87,8 @@ const kinds: Kind[] = [
 ];
 const only = (...ids: string[]) => new Set(ids.map(toKindId));
 const none = only();
-const selection = new Set([projectKey(appRust), projectKey(site)]);
+/** The selected projects in the list. */
+const chosen = [appRust, site];
 
 const strip = ({ folder: _, ...p }: Project): FoundProject => p;
 const foundOf = (list: Project[]) => withProjects(new Map(), list.map(strip));
@@ -238,11 +240,12 @@ test("hide empty drops the empty projects from their rows, and is saved", async 
 
 const DAY = 24 * 60 * 60 * 1000;
 
-test("passesFilters checks a row's last build and size; no date counts as the oldest", () => {
+test("passesFilters checks a project's outputs, last build and size; no date counts as the oldest", () => {
   const now = 100 * DAY;
-  const row = (bytes: number, lastBuild: number | null) => ({ ...toRow("r", "r", "~/r", [], kinds), bytes, lastBuild });
+  const row = (bytes: number, lastBuild: number | null) => ({ ...project("~/r", "~", "rust", bytes), lastBuild });
   const off = { hideEmpty: false, olderThan: null, minMB: null };
   expect(passesFilters(row(0, now), off, now)).toBe(true);
+  expect(passesFilters(row(0, now), { ...off, hideEmpty: true }, now)).toBe(false);
   const old = { ...off, olderThan: 30 };
   expect(passesFilters(row(1, now - 31 * DAY), old, now)).toBe(true);
   expect(passesFilters(row(1, now - 29 * DAY), old, now)).toBe(false);
@@ -318,7 +321,7 @@ test("a compact row with a kind filter shows only the filtered kinds", () => {
     ["~/b/site", 40],
     ["~/a/app", 30],
   ]);
-  const totals = kindTotals(results, roots, kinds, none, selection);
+  const totals = kindTotals(results, roots, kinds, chosen);
   expect(totals.map((t) => t.count)).toEqual([2, 2]);
   expect(grandTotal(results, roots, totals).count).toBe(3);
 });
@@ -349,30 +352,24 @@ test("countProjects counts each outermost folder once", () => {
 });
 
 test("kindTotals sums bytes, projects and selected bytes per kind", () => {
-  const totals = kindTotals(results, roots, kinds, none, selection);
+  const totals = kindTotals(results, roots, kinds, chosen);
   expect(totals.map((t) => [t.kind.id, t.bytes, t.count, t.selected])).toEqual([
     ["rust", 30, 2, 10],
     ["node", 70, 2, 40],
   ]);
 });
 
-test("kindTotals does not count selected projects that the filter hides", () => {
-  const totals = kindTotals(results, roots, kinds, only("rust"), selection);
-  expect(totals.map((t) => t.selected)).toEqual([10, 0]);
-  expect(totals.map((t) => t.bytes)).toEqual([30, 70]);
-});
-
 test("grandTotal counts projects once and sums the kinds", () => {
-  const total = grandTotal(results, roots, kindTotals(results, roots, kinds, none, selection));
+  const total = grandTotal(results, roots, kindTotals(results, roots, kinds, chosen));
   expect(total).toEqual({ bytes: 100, count: 3, selected: 50 });
 });
 
 test("barParts has one part per kind, also for an empty one", () => {
-  expect(barParts(results, "~/a", kinds, selection)).toEqual([
+  expect(barParts(results, "~/a", kinds, chosen)).toEqual([
     { bytes: 30, selected: 10 },
     { bytes: 30, selected: 0 },
   ]);
-  expect(barParts(results, "~/b", kinds, selection)).toEqual([
+  expect(barParts(results, "~/b", kinds, chosen)).toEqual([
     { bytes: 0, selected: 0 },
     { bytes: 40, selected: 40 },
   ]);
@@ -468,13 +465,13 @@ const fakeDisk = ({
   missing = [],
   load = async () => kinds,
   scans = {},
-  clean = async (projects, onResult) => projects.forEach(() => onResult({ state: "removed" })),
+  trash = async (projects, onResult) => projects.forEach(() => onResult({ state: "removed" })),
 }: {
   picked?: string | null;
   missing?: string[];
   load?: () => Promise<Kind[]>;
   scans?: Record<string, FolderFound | Error>;
-  clean?: (projects: FoundProject[], onResult: (result: CleanResult) => void) => Promise<void>;
+  trash?: (projects: FoundProject[], onResult: (result: TrashResult) => void) => Promise<void>;
 } = {}): Disk & { asked: string[][]; scanned: string[] } => {
   const asked: string[][] = [];
   const scanned: string[] = [];
@@ -496,8 +493,7 @@ const fakeDisk = ({
       return folders.filter((f) => missing.includes(f));
     },
     loadKinds: load,
-    cleanProjects: (projects, _, onResult) => clean(projects, onResult),
-    cancelClean: () => {},
+    trashProjects: (projects, _, onResult) => trash(projects, onResult),
     openFolder: async () => {},
     configPath: () => ({ shown: "~/.config/devgc/config.toml", full: "/home/u/.config/devgc/config.toml" }),
   };
@@ -705,95 +701,113 @@ test("withMoved takes the moved outputs and their bytes from a project", () => {
   expect(after.get(projectKey(b))?.bytes).toBe(20);
 });
 
-test("a clean moves only the checked outputs; the unchecked ones stay with the project", async () => {
-  const a = {
-    ...found("~/code/a", "node", 0),
-    outputs: [
-      { path: "~/code/a/x", bytes: 3, root: NOT },
-      { path: "~/code/a/y", bytes: 5, root: NOT },
-    ],
-    bytes: 8,
-  };
-  const sent: string[][] = [];
-  const disk = fakeDisk({
-    scans: { "~/code": { projects: [a], unreadable: [] } },
-    clean: async (projects, onResult) => {
-      sent.push(...projects.map((p) => p.outputs.map((o) => o.path)));
-      onResult({ state: "removed" });
-    },
-  });
-  const s = createStore(settingsWith(folder("~/code", true)), disk);
-  await s.loadKinds();
-  await s.scan();
-  for (const r of s.visible()) s.setSelected(r, true);
-  s.askClean();
-  s.setChecked(["~/code/a/x"], false);
-  await s.runClean();
-  expect(sent).toEqual([["~/code/a/y"]]);
-  const [row] = s.visible();
-  expect(row?.bytes).toBe(3);
-  expect(row && s.isClean(row)).toBe(false);
+test("markOf: partial if some folders moved, failed if none; with the reasons", () => {
+  expect(markOf([{ state: "removed" }])).toBe(null);
+  expect(markOf([{ state: "removed" }, { state: "failed", reason: "x" }])).toEqual({ of: "partial", reasons: ["x"] });
+  expect(markOf([{ state: "partial", outputs: [null, "y"] }])).toEqual({ of: "partial", reasons: ["y"] });
+  expect(markOf([{ state: "partial", outputs: ["y", "z"] }])).toEqual({ of: "failed", reasons: ["y", "z"] });
 });
 
-test("a clean asks first, applies each result as it comes, and stays open until closed", async () => {
+test("a filter narrows a compact row: it shows and trashes only the projects that pass", async () => {
+  const app = found("~/code/app", "rust", 600e6);
+  const env = found("~/code/app/env", "node", 1e6);
+  const sent: string[] = [];
+  const s = createStore(
+    settingsWith(folder("~/code", true)),
+    fakeDisk({
+      scans: { "~/code": { projects: [app, env], unreadable: [] } },
+      trash: async (projects, onResult) => {
+        sent.push(...projects.map((p) => p.path));
+        projects.forEach(() => onResult({ state: "removed" }));
+      },
+    }),
+  );
+  await s.loadKinds();
+  await s.scan();
+  s.setAllSelected(true);
+  s.setFilters({ minMB: 500 });
+  expect(s.visible().map((r) => [r.path, r.kinds, r.bytes])).toEqual([["~/code/app", ["Rust"], 600e6]]);
+  await s.trash(s.visible());
+  expect(sent).toEqual(["~/code/app"]);
+  expect([...s.selection()]).toEqual([projectKey(env)]);
+});
+
+test("the bars count only the selected projects in the list", async () => {
+  const app = found("~/code/app", "rust", 600e6);
+  const web = found("~/code/web", "node", 1e6);
+  const s = createStore(
+    settingsWith(folder("~/code", true)),
+    fakeDisk({ scans: { "~/code": { projects: [app, web], unreadable: [] } } }),
+  );
+  await s.loadKinds();
+  await s.scan();
+  s.setAllSelected(true);
+  s.setFilters({ minMB: 500 });
+  expect(s.totals().map((t) => [t.kind.id, t.selected])).toEqual([
+    ["rust", 600e6],
+    ["node", 0],
+  ]);
+  expect(s.folderParts("~/code").map((p) => p.selected)).toEqual([600e6, 0]);
+  s.pressKind(rust, false);
+  s.clearFilters();
+  expect(s.totals().map((t) => t.selected)).toEqual([600e6, 0]);
+});
+
+test("a trash applies each result as it comes and keeps a failed project selected, with its mark", async () => {
   const a = found("~/code/a", "rust", 10);
   const b = found("~/code/b", "rust", 20);
   let s: Store | undefined;
   const disk = fakeDisk({
     scans: { "~/code": { projects: [a, b], unreadable: [] } },
-    clean: async (_, onResult) => {
+    trash: async (_, onResult) => {
+      const rowOf = (path: string) => s?.visible().find((r) => r.path === path);
+      const first = rowOf("~/code/b");
+      expect(first && s?.isTrashing(first)).toBe(true);
       onResult({ state: "removed" });
-      expect(s?.clean()).toMatchObject({ state: "running", results: [{ state: "removed" }] });
-      expect(s?.visible().find((r) => r.path === "~/code/b")?.bytes).toBe(0);
+      expect(rowOf("~/code/b")?.bytes).toBe(0);
+      const done = rowOf("~/code/b");
+      expect(done && s?.isTrashing(done)).toBe(false);
       onResult({ state: "partial", outputs: ["a link"] });
     },
   });
   s = createStore(settingsWith(folder("~/code", true)), disk);
   await s.loadKinds();
   await s.scan();
-  for (const p of s.visible()) s.setSelected(p, true);
-  s.askClean();
-  expect(s.clean()).toMatchObject({ state: "confirming", rows: [{ path: "~/code/b" }, { path: "~/code/a" }] });
-  s.closeClean();
-  expect(s.clean().state).toBe("idle");
-  s.askClean();
-  await s.runClean();
-  expect(s.clean()).toMatchObject({ state: "done", results: [{ state: "removed" }, { state: "partial" }] });
+  s.setAllSelected(true);
+  await s.trash(s.visible());
+  expect(s.trashing()).toBe(false);
   const [first, second] = s.visible();
   if (!first || !second) throw new Error("two rows");
   expect([first.path, first.bytes, second.path, second.bytes]).toEqual(["~/code/a", 10, "~/code/b", 0]);
-  expect(s.failuresOf(first)).toEqual(["a link"]);
-  expect([s.isClean(first), s.isClean(second)]).toEqual([false, true]);
+  expect(s.rowMark(first)).toEqual({ of: "failed", reasons: ["a link"] });
+  expect([first.empty, second.empty]).toEqual([false, true]);
   expect([...s.selection()]).toEqual([projectKey(a)]);
-  expect(s.note()).toBe(null);
-  s.closeClean();
-  expect(s.clean().state).toBe("idle");
-  s.setSelected(second, true);
-  expect(s.selection().size).toBe(1);
   await s.scan();
-  expect(s.failuresOf(first)).toEqual([]);
+  expect(s.rowMark(first)).toBe(null);
 });
 
-test("a cancel ends the clean after the current project", async () => {
+test("a row's trash takes only that row; no selection change while it runs", async () => {
   const a = found("~/code/a", "rust", 10);
   const b = found("~/code/b", "rust", 20);
+  const sent: string[] = [];
   let s: Store | undefined;
   const disk = fakeDisk({
     scans: { "~/code": { projects: [a, b], unreadable: [] } },
-    clean: async (_, onResult) => {
-      s?.stopClean();
-      expect(s?.clean().state).toBe("stopping");
-      onResult({ state: "removed" });
+    trash: async (projects, onResult) => {
+      sent.push(...projects.map((p) => p.path));
+      s?.setAllSelected(false);
+      projects.forEach(() => onResult({ state: "removed" }));
     },
   });
   s = createStore(settingsWith(folder("~/code", true)), disk);
   await s.loadKinds();
   await s.scan();
-  for (const p of s.visible()) s.setSelected(p, true);
-  s.askClean();
-  await s.runClean();
-  expect(s.clean()).toMatchObject({ state: "done", results: [{ state: "removed" }] });
-  expect(s.selection().size).toBe(1);
+  s.setAllSelected(true);
+  const row = s.visible().find((r) => r.path === "~/code/a");
+  if (!row) throw new Error("a row");
+  await s.trash([row]);
+  expect(sent).toEqual(["~/code/a"]);
+  expect([...s.selection()]).toEqual([projectKey(b)]);
 });
 
 test("setAllSelected selects exactly the rows in the list, or deselects all; allSelected follows the rows", async () => {
@@ -842,5 +856,5 @@ test("a project without outputs is listed and counted, but not selectable", asyn
   expect([...s.selection()]).toEqual([projectKey(a)]);
   const row = s.visible().find((r) => r.path === "~/code/b");
   if (!row) throw new Error("a row");
-  expect(s.isClean(row)).toBe(true);
+  expect(row.empty).toBe(true);
 });

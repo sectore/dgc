@@ -32,28 +32,30 @@ Parent `~/a`, nested `~/a/b`:
 | Skip   | Hidden folders (`.name`), links, other disks, the inside of outputs. A hidden scan folder or output is not skipped. |
 | Config | A change needs a restart.                                                                                           |
 | Size   | Space on disk (as `du`), in decimal units (1 GB = 1000³ B). A file with more links in one output counts once.       |
-| Shared | A file linked from outside (pnpm, bun) counts in full. A clean frees it only when its last link goes.               |
+| Shared | A file linked from outside (pnpm, bun) counts in full. A trash frees it only when its last link goes.               |
 | Nix    | A link is an output only if Nix lists it as a GC root and it points to a store path. Paths compare with the links in their folders resolved, as Nix lists them. Size: the link itself. |
 
 ## Project list
 
 | Term       | Rule                                                                                                                                       |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Empty      | A project without outputs. A clean takes the moved folders and their size from a project: with all moved, it is empty too.   |
+| Empty      | A project without outputs. A trash takes the moved folders and their size from a project: with all moved, it is empty too.   |
 | Tree       | An outermost project and the projects inside it.                                                                                           |
 | Compact    | One row per tree.                                                                                                                          |
 | Split      | One row per project with output. The empty projects of a tree: one row at its outermost folder, without kinds that have a row in the tree. |
 | Hide empty | Removes empty projects from their rows, as the kind filter does. A row without projects is hidden.                                         |
 | Count      | By tree, in both views.                                                                                                                    |
-| Selection  | A filter keeps the selection. A hidden project is not cleaned and not counted. A row with nothing to clean is not selectable.            |
+| Selection  | A filter keeps the selection. A hidden project is not trashed and not counted. A row with nothing to clean is not selectable.            |
+| Totals     | All projects of the selected folders and kinds. Search and filters do not change them; only their selected part follows the list.        |
 | Select all | Selects exactly the rows in the list. Deselect all clears the whole selection, hidden projects too.                                       |
 | Git        | A project is in git with a `.git` (folder or file) in its folder or above. A row is in git if one of its projects is.                     |
 
 | Filter      | Rule                                                                                       |
 | ----------- | ------------------------------------------------------------------------------------------ |
-| Hide empty  | Per project (see above).                                                                   |
-| Last build  | Per row, after hide empty: older than N days or years (1 year = 365 days). A row without a date counts as the oldest. |
-| Cleanable   | Per row, after hide empty: at least N MB or GB (decimal units).                            |
+| All         | Per project. A row keeps only its projects that pass; it shows, sums and trashes only those. A row without any is hidden. |
+| Hide empty  | Projects with outputs only.                                                                |
+| Last build  | Older than N days or years (1 year = 365 days). A project without a date counts as the oldest. |
+| Cleanable   | At least N MB or GB (decimal units).                                                       |
 | Saved       | All filters and their units, on exit. Clear filters keeps the units.                       |
 | Search      | Before the filters: name or path holds the text, case ignored. Not saved.                  |
 | Search keys | Ctrl+F opens. Escape clears, then closes. Closing keeps the text.                          |
@@ -88,14 +90,14 @@ Other trees:
 | Rust 0 B, Python 0 B       | both    | Rust, Python · 0 B           | no row        |
 | Rust 2 GB, Rust member 0 B | Split   | Rust · 2 GB                  | same          |
 
-## Clean
+## Trash
 
 | Step   | Rule                                                                                                                                                                                                       |
 | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Choose | Each folder has a checkbox, all checked at open. The row's box: checked if one of its folders is; a press sets all. Only checked folders move. |
+| Pick   | The selected projects in the list: all of them, or those of one row. No confirmation.                                                                                                                      |
+| Run    | One project after the other. No cancel. While it runs: no scan, no change of the selection.                                                                                                               |
 | Move   | To the trash only. Never a permanent delete.                                                                                                                                                               |
 | Check  | Each output again, right before its move: a folder, or a link that Nix lists as a root to a store path (roots read again), inside a selected scan folder, on the disk of its project, with its marker next to it, no file tracked by Git, no other disk mounted inside. |
 | Fail   | The output stays. The other outputs of its project still move.                                                                                                                                             |
 | Nix    | A link moves itself, never its store path. devgc runs no Nix command. |
-| Cancel | Stops before the next project. Cleaned projects stay in the trash.                                                                                                                                         |
-| Report | Each output: in the trash, failed with its reason, or not moved. A row: done if all its outputs are in the trash; partial if some moved and some failed; failed if one failed and none moved. |
+| Result | A moved folder leaves its project with its size. A project with all folders moved leaves the selection; a failed one stays selected. A row: partial if some folders moved and some failed; failed if none moved. Kept until the next scan. |

@@ -1,9 +1,10 @@
 import { computed, signal, Text, View } from "nsh";
+import type { JSX } from "nsh/jsx-runtime";
 import { DataTable, type DataTableColumn, type DataTableHeaderCell } from "nsh/base";
-import { barShadow, formatBytes, formatTime } from "../utils";
-import type { Row } from "../model";
-import type { Hidden, Store } from "../store";
-import { Button, Checkbox, CopyButton, hint, Icon, type IconName, OpenButton } from "../components";
+import { barShadow, formatBytes, formatTime, freedLabel, linkCount, sumBytes } from "../utils";
+import type { Mark, Row } from "../model";
+import { cleanableOf, type Hidden, type Store } from "../store";
+import { Button, Checkbox, CopyButton, hint, Icon, type IconName, OpenButton, Stripes } from "../components";
 
 type Direction = "ascending" | "descending";
 type ValueKey = (typeof VALUE_KEYS)[number];
@@ -17,8 +18,11 @@ export const DEFAULT_SORT: Sort = { key: "bytes", direction: "descending" };
 /** The columns that sort by a `Row` field. */
 const VALUE_KEYS = ["name", "kind", "git", "lastBuild", "bytes"] as const;
 
-/** Every row has this height: the name and the path in two lines. */
-const ROW_HEIGHT = 48;
+/** A value column without a value. */
+const NONE = "—";
+
+/** Every row has this height: the name and the path in two lines, and room above and below the path's buttons. */
+const ROW_HEIGHT = 52;
 
 /** Column keys are `Row` fields (what `toSort` accepts), except `select`. */
 const COLUMNS: DataTableColumn[] = [
@@ -28,7 +32,7 @@ const COLUMNS: DataTableColumn[] = [
   { key: "kind", title: "Kind", width: 150 },
   { key: "git", title: "Git", width: 56 },
   { key: "lastBuild", title: "Last build", width: 110 },
-  { key: "bytes", title: "Cleanable", width: 110 },
+  { key: "bytes", title: "Cleanable", width: 140 },
 ];
 
 const SORT_ICON = { ascending: "arrow-up", descending: "arrow-down", none: "caret-up-down" } as const;
@@ -80,7 +84,7 @@ function tie(a: Row, b: Row, key: Sort["key"]): number {
   return 0;
 }
 
-const date = (ms: number | null) => (ms === null ? "—" : formatTime(ms));
+const date = (ms: number | null) => (ms === null ? NONE : formatTime(ms));
 
 /**
  * Why the list is empty: a scan runs, no folder to scan, none ran yet, the filters hide all rows (all empty, or
@@ -124,24 +128,44 @@ export function nextSort(
 
 const ICON = "tint-muted-foreground transition-colors group-hover:tint-foreground";
 
-/** Name and path in two lines, cut off with an ellipsis. Why a clean failed after the name; Copy and Open after the path. */
+/** What a row's mark says: why its folders did not all go to the trash. */
+const markText = (mark: Mark) =>
+  `${mark.of === "partial" ? "Not all removed" : "Not removed"}: ${mark.reasons.join("; ")}`;
+
+/** A warning if some of a row's folders went to the trash and some failed, an error if none went. */
+function MarkIcon(props: { mark: Mark }) {
+  return (
+    <View tooltip={hint(markText(props.mark))} accessibilityLabel={markText(props.mark)}>
+      <If when={props.mark.of === "partial"} else={<Icon name="warning-circle-bold" tint="destructive" small />}>
+        <Icon name="warning-bold" tint="warning" small />
+      </If>
+    </View>
+  );
+}
+
+/** A cell's box; stripes while its row is in the running trash. */
+function Cell(props: { busy: boolean; class?: string; children: JSX.Element }) {
+  return (
+    <View class={`relative h-full w-full min-w-0 justify-center overflow-hidden px-2 py-1 ${props.class ?? ""}`}>
+      <If when={props.busy}>
+        <Stripes color="accent" />
+      </If>
+      {props.children}
+    </View>
+  );
+}
+
+/**
+ * Name and path in two lines, cut off with an ellipsis. The mark of a failed trash after the name; Copy and Open after
+ * the path.
+ */
 function NameCell(props: { store: Store; row: Row }) {
   const s = props.store;
-  const failed = () => {
-    const reasons = s.failuresOf(props.row);
-    return reasons.length > 0 ? reasons.join("; ") : null;
-  };
   return (
-    <View class="h-full w-full min-w-0 justify-center">
+    <View class="w-full min-w-0 justify-center">
       <View class="flex-row items-center gap-1">
         <Text class="min-w-0 shrink truncate text-sm font-medium text-foreground">{props.row.name}</Text>
-        <If when={failed()}>
-          {(reason) => (
-            <View tooltip={hint(`Not removed: ${reason()}`)} accessibilityLabel={`Not removed: ${reason()}`}>
-              <Icon name="warning-circle-bold" tint="destructive" small />
-            </View>
-          )}
-        </If>
+        <If when={s.rowMark(props.row)}>{(mark) => <MarkIcon mark={mark()} />}</If>
       </View>
       <View class="flex-row items-center">
         <Text class="min-w-0 shrink truncate text-xs text-muted-foreground">{props.row.path}</Text>
@@ -190,6 +214,23 @@ function HeaderCell(props: { cell: DataTableHeaderCell }) {
   );
 }
 
+/** The Trash button of a selected row, for that row only: all its cleanable projects are selected. */
+function TrashButton(props: { store: Store; row: Row }) {
+  const s = props.store;
+  const chosen = () => cleanableOf(props.row);
+  const label = () => `Trash ${freedLabel(sumBytes(chosen()), linkCount(chosen().flatMap((p) => p.outputs)))}`;
+  return (
+    <View class="items-start">
+      <Button
+        label={label()}
+        accessibilityLabel={`${label()} of ${props.row.name}`}
+        disabled={s.trashing() || s.scope() !== null}
+        onPress={() => void s.trash([props.row])}
+      />
+    </View>
+  );
+}
+
 /**
  * One row per project. The table shows and scrolls; we sort, and the selection is ours
  * (a set of projects), so the table's own selection is off. A press on a row (de)selects it.
@@ -198,6 +239,7 @@ export function ProjectsTable(props: { store: Store }) {
   const s = props.store;
   const sort = signal<Sort | undefined>(undefined);
   const rows = computed(() => sortRows(s.visible(), sort()));
+  const hasButton = (r: Row) => s.isSelected(r);
 
   return (
     <DataTable
@@ -209,7 +251,8 @@ export function ProjectsTable(props: { store: Store }) {
         kind: kindText(r),
         git: r.git ? "yes" : "",
         lastBuild: date(r.lastBuild),
-        bytes: formatBytes(r.bytes),
+        // No outputs is no value; 0 B is one (a Nix root link).
+        bytes: r.empty ? NONE : formatBytes(r.bytes),
       }))}
       classes={{
         // A title is flat: the accent fill on hover, and on the sorted one. `z-10`: the rows come later and would
@@ -217,7 +260,8 @@ export function ProjectsTable(props: { store: Store }) {
         header: "z-10",
         headerCell: "group border-l border-border bg-background px-2 hover:bg-accent",
         headerCellSorted: "bg-accent",
-        cell: "px-2",
+        // The cell's own box (`Cell`) has the padding: the stripes of a running trash fill the whole cell.
+        cell: "p-0",
         // A 1 pt gap between rows, in the app background color.
         row: "border-b border-background",
         // As a filter row on hover (`PressRow`).
@@ -233,7 +277,7 @@ export function ProjectsTable(props: { store: Store }) {
           <View class="h-full w-full flex-row items-center justify-between">
             <Checkbox
               checked={s.allSelected()}
-              disabled={s.selectable().length === 0 ? "box" : undefined}
+              disabled={s.selectable().length === 0 || s.trashing() ? "box" : undefined}
               accessibilityLabel="Select all"
               onChange={(on) => s.setAllSelected(on)}
             />
@@ -250,65 +294,77 @@ export function ProjectsTable(props: { store: Store }) {
       rowSelectable={false}
       columnSelectable={false}
       selectOnModifierPress={false}
-      rowClasses={rows().map((r) => (s.isSelected(r) ? "bg-accent" : ""))}
+      rowClasses={rows().map((r) => (s.isSelected(r) && !s.isTrashing(r) ? "bg-accent" : ""))}
       onRowPress={({ row, column }) => {
-        // The checkbox takes its own press; a press elsewhere on the row toggles it.
+        // The checkbox and the Trash button take their own press; a press elsewhere on the row toggles it.
         const r = rows()[row];
-        if (r && COLUMNS[column ?? -1]?.key !== "select") s.setSelected(r, !s.isSelected(r));
+        const key = COLUMNS[column ?? -1]?.key;
+        if (!r || s.isTrashing(r) || key === "select" || (key === "bytes" && hasButton(r))) return;
+        s.setSelected(r, !s.isSelected(r));
       }}
       renderCell={(cell) => {
         const r = rows()[cell.row];
         if (!r) return <View />;
-        if (cell.key === "select" && s.isClean(r)) {
-          return (
-            <View class="items-start justify-center" accessibilityLabel={`${r.name}: nothing to clean`}>
-              <Icon name="check-bold" tint="muted-foreground" />
-            </View>
-          );
-        }
+        const striped = s.isTrashing(r);
         if (cell.key === "select") {
           return (
-            <View class="items-start justify-center">
-              <Checkbox
-                checked={s.isSelected(r)}
-                accessibilityLabel={`Select ${r.name} (${kindText(r)})`}
-                onChange={(on) => s.setSelected(r, on)}
-              />
-            </View>
+            <Cell busy={striped} class="items-start">
+              <If when={!r.empty}>
+                <Checkbox
+                  checked={s.isSelected(r)}
+                  disabled={s.trashing() ? "box" : undefined}
+                  accessibilityLabel={`Select ${r.name} (${kindText(r)})`}
+                  onChange={(on) => s.setSelected(r, on)}
+                />
+              </If>
+            </Cell>
           );
         }
         if (cell.key === "name") {
-          return <NameCell store={s} row={r} />;
+          return (
+            <Cell busy={striped}>
+              <NameCell store={s} row={r} />
+            </Cell>
+          );
         }
         if (cell.key === "git") {
           return (
-            <View class="h-full w-full justify-center">
+            <Cell busy={striped}>
               <If when={r.git}>
                 <View accessibilityLabel="In git">
                   <Icon name="check" tint="muted-foreground" />
                 </View>
               </If>
-            </View>
+            </Cell>
           );
         }
         if (cell.key === "kind") {
           return (
-            <View class="h-full w-full justify-center">
+            <Cell busy={striped}>
               <Text class="line-clamp-2 text-ellipsis text-sm text-muted-foreground">{kindWrap(r)}</Text>
-            </View>
+            </Cell>
           );
         }
         if (cell.key === "bytes") {
           return (
-            <View class="h-full w-full justify-center">
-              <Text class="text-sm font-medium text-foreground">{cell.text}</Text>
-            </View>
+            <Cell busy={striped}>
+              <If
+                when={hasButton(r)}
+                else={
+                  <Text class={`text-sm ${r.empty ? "text-muted-foreground" : "font-medium text-foreground"}`}>
+                    {cell.text}
+                  </Text>
+                }
+              >
+                <TrashButton store={s} row={r} />
+              </If>
+            </Cell>
           );
         }
         return (
-          <View class="h-full w-full justify-center">
+          <Cell busy={striped}>
             <Text class="truncate text-sm text-muted-foreground">{cell.text}</Text>
-          </View>
+          </Cell>
         );
       }}
       empty={

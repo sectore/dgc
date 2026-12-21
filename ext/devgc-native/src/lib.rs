@@ -5,11 +5,11 @@
 //! Paths cross to TSX in the form the app shows and saves: `~` or `~/…` under
 //! the home folder, else absolute.
 
-mod clean;
 mod config;
 mod nix;
 mod platform;
 mod scan;
+mod trash;
 
 use config::{KindInfo, Rule};
 use nsh_core::file_dialog::OpenDialog;
@@ -18,7 +18,6 @@ use std::fs::{self, File};
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering::Relaxed;
 use std::time::{Duration, UNIX_EPOCH};
 
@@ -84,8 +83,6 @@ pub struct Rules {
     rules: Vec<Rule>,
     /// What the running scan shares; `None` before the first scan.
     running: Option<Arc<scan::Shared>>,
-    /// Set to end the running clean after its current project.
-    stop_clean: Arc<AtomicBool>,
 }
 
 impl Rules {
@@ -93,7 +90,6 @@ impl Rules {
         Rules {
             rules,
             running: None,
-            stop_clean: Arc::default(),
         }
     }
 }
@@ -166,58 +162,47 @@ impl Rules {
 
     /// Moves the outputs of `projects` to the trash, one project after the other, each checked
     /// again on the disk right before. `folders`: the selected scan folders. Calls `onResult` after
-    /// each project, in order. `cancelClean` ends it before the next project: none is half moved.
+    /// each project, in order. No cancel: each move is one rename, so a run is short.
     ///
     /// # Rust
     ///
     /// `sys` is filled in by the call, not passed from TSX.
-    pub async fn clean(
+    pub async fn trash(
         this: Instance<Self>,
-        projects: Vec<CleanItem>,
+        projects: Vec<TrashItem>,
         folders: Vec<String>,
-        #[args(result)] on_result: Callback<CleanResult>,
+        #[args(result)] on_result: Callback<TrashResult>,
         sys: System,
     ) {
         let home = home(&sys);
         let h = home.as_deref();
-        let (rules, stop) = this.with_mut(|r| {
-            r.stop_clean.store(false, Relaxed);
-            (r.rules.clone(), r.stop_clean.clone())
-        });
+        let rules = this.with_mut(|r| r.rules.clone());
         let folders: Vec<_> = folders.iter().map(|f| expanded(f, h)).collect();
         let nix = nix_paths(&sys);
         for item in projects {
-            if stop.load(Relaxed) {
-                return;
-            }
             let result = match rules.iter().find(|r| r.id == item.kind) {
-                None => Err(clean::Failure::Project(format!(
+                None => Err(trash::Failure::Project(format!(
                     "unknown kind `{}`",
                     item.kind
                 ))),
                 Some(rule) => {
-                    let target = clean::Target {
+                    let target = trash::Target {
                         path: expanded(&item.path, h),
                         outputs: item.outputs.iter().map(|o| expanded(o, h)).collect(),
                     };
                     let (folders, home) = (folders.clone(), home.clone());
-                    clean::clean(target, rule.clone(), folders, home, nix.clone()).await
+                    trash::trash(target, rule.clone(), folders, home, nix.clone()).await
                 }
             };
             // The loop awaits on the engine thread, so it posts each result directly.
             on_result.post(result.into());
         }
     }
-
-    /// Ends the running clean after its current project.
-    pub fn cancel_clean(&self) {
-        self.stop_clean.store(true, Relaxed);
-    }
 }
 
-/// A project to clean, as the scan found it.
+/// A project to trash, as the scan found it.
 #[derive(Debug, Clone, PartialEq, JsObject)]
-pub struct CleanItem {
+pub struct TrashItem {
     /// The folder with the marker.
     pub path: String,
     /// The kind's `id`.
@@ -226,11 +211,11 @@ pub struct CleanItem {
     pub outputs: Vec<String>,
 }
 
-/// What a clean did to one project: `{ state: "removed" }`, `{ state: "failed", reason }` or
+/// What a trash did to one project: `{ state: "removed" }`, `{ state: "failed", reason }` or
 /// `{ state: "partial", outputs }`.
 #[derive(Debug, Clone, PartialEq, JsObject)]
 #[prop(tag = "state")]
-pub enum CleanResult {
+pub enum TrashResult {
     /// Its outputs are in the trash.
     Removed,
     /// The project itself failed: no output moved.
@@ -239,12 +224,12 @@ pub enum CleanResult {
     Partial { outputs: Vec<Option<String>> },
 }
 
-impl From<Result<(), clean::Failure>> for CleanResult {
-    fn from(result: Result<(), clean::Failure>) -> Self {
+impl From<Result<(), trash::Failure>> for TrashResult {
+    fn from(result: Result<(), trash::Failure>) -> Self {
         match result {
-            Ok(()) => CleanResult::Removed,
-            Err(clean::Failure::Project(reason)) => CleanResult::Failed { reason },
-            Err(clean::Failure::Outputs(outputs)) => CleanResult::Partial { outputs },
+            Ok(()) => TrashResult::Removed,
+            Err(trash::Failure::Project(reason)) => TrashResult::Failed { reason },
+            Err(trash::Failure::Outputs(outputs)) => TrashResult::Partial { outputs },
         }
     }
 }
@@ -311,7 +296,7 @@ pub struct ProjectInfo {
     pub outputs: Vec<OutputInfo>,
     /// All bytes of the outputs on disk.
     pub bytes: u64,
-    /// The part of `bytes` in files that other paths link to too: a clean frees it only when the
+    /// The part of `bytes` in files that other paths link to too: a trash frees it only when the
     /// last link goes (pnpm, bun).
     pub shared: u64,
     /// The newest change inside the outputs, in ms since 1970.
@@ -331,7 +316,7 @@ pub struct OutputInfo {
 
 /// What an output is to Nix: `{ is: "not" }`, a plain folder; `{ is: "holds" }`, a folder that is a
 /// GC root or holds one (`.direnv`); `{ is: "link", target, targetBytes }`, a root link to the store
-/// path `target`, with the size of that path: a clean does not free it, a GC may.
+/// path `target`, with the size of that path: a trash does not free it, a GC may.
 #[derive(Debug, Clone, PartialEq, JsObject)]
 #[prop(tag = "is")]
 pub enum Root {
