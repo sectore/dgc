@@ -26,6 +26,7 @@ export const trashLabel = (selected: number, bytes: number, links: number) =>
  */
 export function Projects(props: { store: Store }) {
   const s = props.store;
+  const trash = () => trashLabel(s.listed().selected, s.listed().bytes, s.listed().links);
 
   return (
     <Section
@@ -53,8 +54,8 @@ export function Projects(props: { store: Store }) {
           <Filters store={s} />
           <Button
             icon="trash"
-            label={trashLabel(s.listed().selected, s.listed().bytes, s.listed().links)}
-            accessibilityLabel={`Trash ${trashLabel(s.listed().selected, s.listed().bytes, s.listed().links) ?? ""}`.trim()}
+            label={trash()}
+            accessibilityLabel={`Trash ${trash() ?? ""}`.trim()}
             tooltip="Trash"
             variant="primary"
             disabled={s.listed().selected === 0 || s.scope() !== null || s.trashing()}

@@ -10,7 +10,6 @@ import copy from "./icons/copy.svg";
 import folder from "./icons/folder.svg";
 import funnel from "./icons/funnel.svg";
 import githubLogo from "./icons/github-logo.svg";
-import linkSimple from "./icons/link-simple.svg";
 import list from "./icons/list.svg";
 import magnifyingGlass from "./icons/magnifying-glass.svg";
 import nix from "./icons/nix.svg";
@@ -42,7 +41,6 @@ const ICONS = {
   folder,
   funnel,
   "github-logo": githubLogo,
-  "link-simple": linkSimple,
   list,
   "magnifying-glass": magnifyingGlass,
   nix,

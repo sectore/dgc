@@ -1,5 +1,5 @@
-//! Nix GC roots: links that keep store paths alive. Here devgc runs no Nix command and reads no Nix
-//! database. It reads only the folder of automatic roots, one link step per entry. Wrong paths
+//! Nix GC roots: links that keep store paths alive. This module runs no Nix command and reads no
+//! Nix database. It reads only the folder of automatic roots, one link step per entry. Wrong paths
 //! give no roots: then a link is never an output, and a folder that holds roots is a plain one.
 //! Nix lists a root by its physical path (links in its folders resolved), so a path is compared so.
 
