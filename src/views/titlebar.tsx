@@ -114,7 +114,7 @@ export function TitleBar(props: { store: Store; menu: boolean }) {
             flat
             edge
             running={s.scope()?.of === "all"}
-            disabled={s.scope() !== null || s.toScan().length === 0}
+            disabled={s.scope() !== null || s.trashing() || s.toScan().length === 0}
             onPress={() => void s.scan()}
           />
           <If when={props.menu}>

@@ -52,7 +52,7 @@ pub enum Root {
     /// A folder that is a GC root or holds one (`.direnv`).
     Holds,
     /// A link that Nix lists as a GC root, to the store path `target`. `target_bytes`: the size
-    /// of that path alone; a clean does not free it, a GC may.
+    /// of that path alone; a trash does not free it, a GC may.
     Link { target: PathBuf, target_bytes: u64 },
 }
 
@@ -61,7 +61,7 @@ pub enum Root {
 pub struct Size {
     /// All bytes on disk. A file with several links inside one output counts once.
     pub bytes: u64,
-    /// The part in files that other paths link to too (pnpm, bun): a clean frees it only when
+    /// The part in files that other paths link to too (pnpm, bun): a trash frees it only when
     /// the last link goes.
     pub shared: u64,
     /// The newest change inside ("last build").

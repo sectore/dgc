@@ -37,7 +37,7 @@ export const sumBytes = (list: { bytes: number }[]) => list.reduce((n, item) => 
 /** The Nix root links among `outputs`. */
 export const linkCount = (outputs: Output[]) => outputs.filter((o) => o.root.is === "link").length;
 
-/** What a clean frees: its size; at 0 B the links it moves ("1 link"), as a Nix root link takes no space itself. */
+/** What a trash frees: its size; at 0 B the links it moves ("1 link"), as a Nix root link takes no space itself. */
 export function freedLabel(bytes: number, links: number): string {
   if (bytes > 0 || links === 0) return formatBytes(bytes);
   return links === 1 ? "1 link" : `${links} links`;

@@ -15,14 +15,14 @@ const VIEWS = [
 export const projectsTitle = (selected: number, shown: number) =>
   selected > 0 ? `${selected} of ${projectCount(shown)}` : projectCount(shown);
 
-/** "Clean" with nothing selected, else with what the selection frees: "Clean 1.2 GB", or "Clean 1 link" at 0 B. */
-export const cleanLabel = (selected: number, bytes: number, links: number) =>
-  selected > 0 ? `Clean ${freedLabel(bytes, links)}` : "Clean";
+/** "Trash" with nothing selected, else with what the selection frees: "Trash 1.2 GB", or "Trash 1 link" at 0 B. */
+export const trashLabel = (selected: number, bytes: number, links: number) =>
+  selected > 0 ? `Trash ${freedLabel(bytes, links)}` : "Trash";
 
 /**
  * One row per project. The table shows and scrolls; we sort, and the selection is ours
  * (a set of projects), so the table's own selection is off. A press on a row (de)selects it.
- * The title row ends with the search, the view toggle, the filters and Clean: Clean asks first, and needs a selection.
+ * The title row ends with the search, the view toggle, the filters and Trash, for all selected projects in the list.
  */
 export function Projects(props: { store: Store }) {
   const s = props.store;
@@ -52,10 +52,11 @@ export function Projects(props: { store: Store }) {
           </ButtonBar>
           <Filters store={s} />
           <Button
-            label={cleanLabel(s.listed().selected, s.listed().bytes, s.listed().links)}
+            label={trashLabel(s.listed().selected, s.listed().bytes, s.listed().links)}
             variant="primary"
-            disabled={s.listed().selected === 0 || s.scope() !== null || s.clean().state !== "idle"}
-            onPress={s.askClean}
+            disabled={s.listed().selected === 0 || s.scope() !== null || s.trashing()}
+            class={`px-4 ${s.listed().selected === 0 && !s.trashing() ? "min-w-28" : ""}`}
+            onPress={() => void s.trash(s.visible())}
           />
         </View>
       }

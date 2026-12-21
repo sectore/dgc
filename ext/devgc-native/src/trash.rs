@@ -2,7 +2,7 @@
 //!
 //! Right before the outputs of a project go to the trash, [`check`] proves again on the disk that
 //! each one is build output. An output that fails its check stays. Never a permanent delete: every
-//! clean can be undone from the trash. [`clean`] has the only `move_to_trash` call of devgc, and
+//! trash can be undone. [`trash`] has the only `move_to_trash` call of devgc, and
 //! it trashes only the paths that `check` returned. A Nix root link moves itself, never its
 //! target; the store frees its target only on the user's next GC.
 
@@ -19,7 +19,7 @@ use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 use walkdir::WalkDir;
 
-/// A project to clean.
+/// A project to trash.
 #[derive(Debug, Clone)]
 pub struct Target {
     /// The folder with the marker.
@@ -28,7 +28,7 @@ pub struct Target {
     pub outputs: Vec<PathBuf>,
 }
 
-/// Why the clean of a project failed.
+/// Why the trash of a project failed.
 #[derive(Debug, PartialEq)]
 pub enum Failure {
     /// The project itself: no output moved.
@@ -40,7 +40,7 @@ pub enum Failure {
 /// Checks `target` again, then moves each output that passed to the trash, one after the other.
 /// A failed output does not stop the others. `folders`: the selected scan folders. `nix`: where
 /// the GC roots are, read again here.
-pub async fn clean(
+pub async fn trash(
     target: Target,
     rule: Rule,
     folders: Vec<PathBuf>,
@@ -290,11 +290,11 @@ mod tests {
     }
 
     /// `check`, then the stand-in trash: it takes only what `check` gave.
-    fn cleaned(root: &Path, target: &Target, folders: &[PathBuf]) -> Result<(), Failure> {
-        cleaned_as(root, &kind("rust"), target, folders)
+    fn trashed(root: &Path, target: &Target, folders: &[PathBuf]) -> Result<(), Failure> {
+        trashed_as(root, &kind("rust"), target, folders)
     }
 
-    fn cleaned_as(
+    fn trashed_as(
         root: &Path,
         rule: &Rule,
         target: &Target,
@@ -329,7 +329,7 @@ mod tests {
         list
     }
 
-    /// Sets up project `a` in a scan folder, lets `change` break it, then asserts that the clean
+    /// Sets up project `a` in a scan folder, lets `change` break it, then asserts that the trash
     /// fails at its one output and every file stays. Returns the reason.
     fn refused(change: impl FnOnce(&Path, &mut Target, &mut Vec<PathBuf>)) -> String {
         let tmp = tempfile::tempdir().unwrap();
@@ -339,7 +339,7 @@ mod tests {
         let mut folders = vec![root.to_path_buf()];
         change(root, &mut target, &mut folders);
         let before = files(root);
-        let failure = cleaned(root, &target, &folders).unwrap_err();
+        let failure = trashed(root, &target, &folders).unwrap_err();
         assert_eq!(files(root), before);
         match failure {
             Failure::Outputs(errors) => match &errors[..] {
@@ -357,7 +357,7 @@ mod tests {
         let target = project(root);
         // The output is a listed folder too, inside another one.
         let folders = [root.to_path_buf(), root.join("a/target")];
-        cleaned(root, &target, &folders).unwrap();
+        trashed(root, &target, &folders).unwrap();
         assert!(!root.join("a/target").exists());
         assert!(root.join("a/Cargo.toml").exists());
     }
@@ -369,7 +369,7 @@ mod tests {
         let mut target = project(root);
         put(root, "a/src/main.rs");
         target.outputs.insert(0, root.join("a/src"));
-        let failure = cleaned(root, &target, &[root.to_path_buf()]).unwrap_err();
+        let failure = trashed(root, &target, &[root.to_path_buf()]).unwrap_err();
         let errors = vec![Some("not an output of its kind".into()), None];
         assert_eq!(failure, Failure::Outputs(errors));
         assert!(root.join("a/src/main.rs").exists());
@@ -383,7 +383,7 @@ mod tests {
         let target = project(root);
         put(root, "keep/x");
         symlink(root.join("keep"), root.join("a/target/link")).unwrap();
-        cleaned(root, &target, &[root.to_path_buf()]).unwrap();
+        trashed(root, &target, &[root.to_path_buf()]).unwrap();
         assert!(root.join("keep/x").exists());
     }
 
@@ -418,10 +418,10 @@ mod tests {
         }
     }
 
-    /// Cleans the `result` link of `nix_project` as `nix-build`; fails at it, and every file stays.
+    /// Trashes the `result` link of `nix_project` as `nix-build`; fails at it, and every file stays.
     fn nix_refused(root: &Path, target: &Target) {
         let before = files(root);
-        let failure = cleaned_as(root, &kind("nix-build"), target, &[root.to_path_buf()]);
+        let failure = trashed_as(root, &kind("nix-build"), target, &[root.to_path_buf()]);
         assert_eq!(failure, Err(Failure::Outputs(vec![Some("a link".into())])));
         assert_eq!(files(root), before);
     }
@@ -431,7 +431,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let root = &physical(&tmp);
         let target = nix_project(root, true);
-        cleaned_as(
+        trashed_as(
             root,
             &kind("nix-build"),
             &target,

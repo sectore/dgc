@@ -24,7 +24,7 @@ export type Output = { path: string; bytes: number; root: Root };
 
 /**
  * What an output is to Nix: a plain folder; a folder that is a GC root or holds one (`.direnv`); a root link to the
- * store path `target`, with the size of that path (a clean does not free it, `nix-store --gc` may).
+ * store path `target`, with the size of that path (a trash does not free it, `nix-store --gc` may).
  */
 export type Root = { is: "not" } | { is: "holds" } | { is: "link"; target: string; targetBytes: number };
 
@@ -37,7 +37,7 @@ export type Project = {
   bytes: number;
   /** Newest change inside the outputs (ms since 1970); `null` if unknown or none. */
   lastBuild: number | null;
-  /** The output folders: a clean moves these to the trash. Empty: the project is clean. */
+  /** The output folders: a trash moves these. Empty: the project is clean. */
   outputs: Output[];
   /** Whether a `.git` is in its folder or above. */
   git: boolean;
@@ -82,11 +82,14 @@ export type FolderScan =
   | { state: "error"; error: string };
 
 /**
- * What a clean did to one project: all its outputs are in the trash; the project itself failed, no output moved; or
+ * What a trash did to one project: all its outputs are in the trash; the project itself failed, no output moved; or
  * some outputs failed (per output: `null` if it is in the trash, else why not).
  */
-export type CleanResult =
+export type TrashResult =
   { state: "removed" } | { state: "failed"; reason: string } | { state: "partial"; outputs: (string | null)[] };
+
+/** A row's mark after a trash: `partial` some of its folders moved, `failed` none; with why the others did not. */
+export type Mark = { of: "partial" | "failed"; reasons: string[] };
 
 /** Kinds the user selected (`true`) or deselected (`false`), by id; also ids that are not loaded now. A kind not in it is on. */
 export type KindStates = Record<string, boolean>;
@@ -106,13 +109,13 @@ export type AgeUnit = (typeof AGE_UNITS)[number];
 /** The unit of the size filter: it only changes how the size shows. */
 export type SizeUnit = (typeof SIZE_UNITS)[number];
 
-/** The list filters. `null`: that filter is off. */
+/** The list filters, each per project. `null`: that filter is off. */
 export type Filters = {
   /** Without the empty projects. */
   hideEmpty: boolean;
-  /** Only rows whose last build is older than this many days. */
+  /** Only projects whose last build is older than this many days. */
   olderThan: number | null;
-  /** Only rows of at least this many MB. */
+  /** Only projects of at least this many MB. */
   minMB: number | null;
 };
 
@@ -120,7 +123,7 @@ export type Filters = {
 export type KindTotal = {
   kind: Kind;
   bytes: number;
-  /** Bytes of the selected projects in the list ("Clean frees"): 0 if the filter hides the kind. */
+  /** Bytes of the selected projects in the list ("Trash frees"): 0 if the filter hides the kind. */
   selected: number;
   count: number;
 };

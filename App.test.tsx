@@ -92,21 +92,12 @@ test("the kinds of defaults.toml show", async () => {
   for (const name of ["Rust", "Node", "Haskell", "Python"]) expect(app.count(`role:checkbox[${name}]`)).toBe(1);
 });
 
-test("Clean is enabled only with a selection, and then shows its size", async () => {
+test("Trash is enabled only with a selection; a selected row gets its own Trash", async () => {
   const app = await openScanned();
-  expect(app.enabled("role:button[Clean]")).toBe(false);
+  expect(app.enabled("role:button[Trash]")).toBe(false);
   await app.press("label:Select billing (Python)");
-  expect(app.enabled("role:button[/^Clean /]")).toBe(true);
-});
-
-test("Clean asks first with the selected projects; Cancel closes it", async () => {
-  const app = await openScanned();
-  await app.press("label:Select billing (Python)");
-  await app.press("role:button[/^Clean/]");
-  expect(app.texts()).toContain("CLEAN 1 PROJECT");
-  expect(app.count("role:button[/^Trash /]")).toBe(1);
-  await app.press("role:button[Cancel]");
-  await app.waitUntil(() => app.count("role:button[/^Trash /]") === 0);
+  expect(app.enabled("role:button[/^Trash [0-9.]+ [kMG]?B$/]")).toBe(true);
+  expect(app.enabled("role:button[/^Trash .+ of billing$/]")).toBe(true);
 });
 
 test("a press on a bar segment filters the list", async () => {

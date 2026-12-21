@@ -3,7 +3,6 @@ import {
   type Appearance,
   type FoundProject,
   type BarPart,
-  type CleanResult,
   type ConfigPath,
   type FolderFound,
   type FolderScan,
@@ -15,6 +14,7 @@ import {
   type KindTotal,
   type KindsConfig,
   type ListView,
+  type Mark,
   NO_FILTERS,
   type Project,
   projectKey,
@@ -23,6 +23,7 @@ import {
   type ScanProgress,
   type SizeUnit,
   type AgeUnit,
+  type TrashResult,
 } from "./model";
 import type { Settings } from "./settings";
 import { formatBytes, kindName, linkCount, sumBytes } from "./utils";
@@ -38,17 +39,8 @@ export type Note =
   | { of: "removed"; id: number; folder: ScanFolder; index: number; scan: FolderScan; projects: FoundProject[] }
   | { of: "listed"; id: number; path: string };
 
-/**
- * The clean: the confirmation shows `rows` (only their selected projects), then their checked outputs move to the
- * trash. `unchecked`: the output paths the user unchecked. `results`: one per project of `chosenOf`, in order, so far.
- * `stopping`: a cancel waits for the current project. `done` with fewer results: the clean was cancelled.
- */
-export type Clean =
-  | { state: "idle" }
-  | { state: "confirming"; rows: Row[]; unchecked: ReadonlySet<string> }
-  | { state: "running"; rows: Row[]; unchecked: ReadonlySet<string>; results: CleanResult[] }
-  | { state: "stopping"; rows: Row[]; unchecked: ReadonlySet<string>; results: CleanResult[] }
-  | { state: "done"; rows: Row[]; unchecked: ReadonlySet<string>; results: CleanResult[] };
+/** The trash of selected projects. `waiting`: the keys of its projects without a result yet. */
+export type Trash = { state: "idle" } | { state: "running"; waiting: ReadonlySet<string> };
 
 /** The found projects, each once, by `projectKey`. */
 export type Found = ReadonlyMap<string, FoundProject>;
@@ -88,16 +80,14 @@ export type Disk = {
    * Moves the outputs of `projects` to the trash, each project checked again on the disk first. `folders`: the
    * selected scan folders. Calls `onResult` after each project, in order.
    */
-  cleanProjects(projects: FoundProject[], folders: string[], onResult: (result: CleanResult) => void): Promise<void>;
-  /** Ends the running clean after its current project. */
-  cancelClean(): void;
+  trashProjects(projects: FoundProject[], folders: string[], onResult: (result: TrashResult) => void): Promise<void>;
   /** Opens the folder `path` in the file manager. Throws if it can't. */
   openFolder(path: string): Promise<void>;
 };
 
 const IDLE: FolderScan = { state: "idle" };
 
-const NO_CLEAN: Clean = { state: "idle" };
+const NO_TRASH: Trash = { state: "idle" };
 
 const passes = (filter: KindFilter, id: KindId) => filter.size === 0 || filter.has(id);
 
@@ -152,10 +142,6 @@ export function withWalk(
   return next;
 }
 
-/** Whether a clean moves projects now. */
-const isCleaning = (c: Clean): c is Extract<Clean, { state: "running" | "stopping" }> =>
-  c.state === "running" || c.state === "stopping";
-
 /** `found` without the `moved` outputs of the project `key`, and without their bytes. Its row stays. */
 export function withMoved(found: Found, key: string, moved: string[]): Found {
   const p = found.get(key);
@@ -163,15 +149,6 @@ export function withMoved(found: Found, key: string, moved: string[]): Found {
   const outputs = p.outputs.filter((o) => !moved.includes(o.path));
   return new Map(found).set(key, { ...p, outputs, bytes: sumBytes(outputs) });
 }
-
-/** The projects of `rows` with a checked output, each with only those outputs and their bytes: what a clean moves. */
-export const chosenOf = (rows: Row[], unchecked: ReadonlySet<string>): Project[] =>
-  rows.flatMap((r) =>
-    r.projects.flatMap((p) => {
-      const outputs = p.outputs.filter((o) => !unchecked.has(o.path));
-      return outputs.length > 0 ? [{ ...p, outputs, bytes: sumBytes(outputs) }] : [];
-    }),
-  );
 
 /** `found` without the projects inside `folder`. */
 export const withoutInside = (found: Found, folder: string): Found =>
@@ -330,11 +307,12 @@ const DAY = 24 * 60 * 60 * 1000;
 
 const MB = 1000 ** 2;
 
-/** Whether `row` passes the age and size filters at `now` (ms). A row without a date counts as the oldest. */
-export function passesFilters(row: Row, filters: Filters, now: number): boolean {
-  const { olderThan, minMB } = filters;
-  if (olderThan !== null && row.lastBuild !== null && row.lastBuild > now - olderThan * DAY) return false;
-  return minMB === null || row.bytes >= minMB * MB;
+/** Whether `p` passes the filters at `now` (ms). A project without a date counts as the oldest. */
+export function passesFilters(p: Project, filters: Filters, now: number): boolean {
+  const { hideEmpty, olderThan, minMB } = filters;
+  if (hideEmpty && !hasOutputs(p)) return false;
+  if (olderThan !== null && p.lastBuild !== null && p.lastBuild > now - olderThan * DAY) return false;
+  return minMB === null || p.bytes >= minMB * MB;
 }
 
 /** Whether `row`'s name or path holds `text`, case ignored. Blank text matches every row. */
@@ -346,8 +324,18 @@ function matches(row: Row, text: string): boolean {
 /** Whether a filter is set. */
 export const isFiltering = (f: Filters) => f.hideEmpty || f.olderThan !== null || f.minMB !== null;
 
-/** The projects of `row` a clean can take: with outputs left. */
+/** The projects of `row` a trash can take: with outputs left. */
 export const cleanableOf = (row: Row) => row.projects.filter(hasOutputs);
+
+/** The mark of a row from the results of its projects; `null`: no failure. */
+export function markOf(results: TrashResult[]): Mark | null {
+  const reasons = results.flatMap((r) =>
+    r.state === "failed" ? [r.reason] : r.state === "partial" ? r.outputs.filter((o) => o !== null) : [],
+  );
+  if (reasons.length === 0) return null;
+  const moved = results.some((r) => r.state === "removed" || (r.state === "partial" && r.outputs.includes(null)));
+  return { of: moved ? "partial" : "failed", reasons };
+}
 
 /** One total per kind, in the order of `kinds`. `count`: the projects with a part of the kind. */
 export function kindTotals(
@@ -479,9 +467,9 @@ export function createStore(saved: Settings, disk: Disk) {
   const scope = signal<ScanScope | null>(null);
   /** Set by `cancel`: also between two folders, where Rust has no scan to end. */
   let cancelled = false;
-  const clean = signal<Clean>(NO_CLEAN);
-  /** The result of each cleaned project, by key, until the next scan. */
-  const cleaned = signal<ReadonlyMap<string, CleanResult>>(new Map());
+  const trashRun = signal<Trash>(NO_TRASH);
+  /** The result of each trashed project, by key, until the next scan. */
+  const trashed = signal<ReadonlyMap<string, TrashResult>>(new Map());
 
   const activeKinds = computed(() => kindList().filter((k) => kinds().has(k.id)));
 
@@ -512,12 +500,11 @@ export function createStore(saved: Settings, disk: Disk) {
   /** The rows of the filtered kinds that match the search. */
   const matched = computed(() => filtered().filter((r) => matches(r, search())));
 
-  /** The project list: hide empty drops the empty projects from their rows, then the rows must pass the filters. */
+  /** The project list: each row with only its projects that pass the filters; a row without any is hidden. */
   const visible = computed(() => {
     const f = filters();
-    const list = f.hideEmpty ? matched().flatMap((r) => narrowed(r, hasOutputs, kindList())) : matched();
     const now = Date.now();
-    return list.filter((r) => passesFilters(r, f, now));
+    return matched().flatMap((r) => narrowed(r, (p) => passesFilters(p, f, now), kindList()));
   });
 
   /** Whether a filter is set. */
@@ -535,6 +522,9 @@ export function createStore(saved: Settings, disk: Disk) {
   const totals = computed(() => kindTotals(results(), roots(), activeKinds(), filter(), selection()));
 
   const all = computed(() => grandTotal(results(), roots(), totals()));
+
+  /** Whether a trash runs. */
+  const trashing = computed(() => trashRun().state !== "idle");
 
   /** Whether all of a row's cleanable projects are selected; a row with none is not. */
   const isSelected = (r: Row) => {
@@ -556,7 +546,7 @@ export function createStore(saved: Settings, disk: Disk) {
     return {
       count: countProjects(shown(), roots()),
       selected: countProjects(chosen, roots()),
-      /** What a clean of the selection moves: its bytes and its Nix root links. */
+      /** What a trash of the selection moves: its bytes and its Nix root links. */
       bytes: sumBytes(chosen),
       links: linkCount(chosen.flatMap((p) => p.outputs)),
     };
@@ -596,11 +586,11 @@ export function createStore(saved: Settings, disk: Disk) {
   async function scan(only?: string) {
     const selected = untracked(() => toScan());
     const paths = only === undefined ? topFolders(selected) : selected.filter((p) => p === only);
-    if (untracked(() => scope()) !== null || isCleaning(untracked(() => clean())) || paths.length === 0) return;
+    if (untracked(() => scope()) !== null || untracked(() => trashing()) || paths.length === 0) return;
     // Not awaited: a folder gone since the last check shows "not found" while the scan runs.
     void checkFolders();
     note.set(null);
-    cleaned.set(new Map());
+    trashed.set(new Map());
     // The list now: a folder added during the scan is covered too.
     const walk = (map: ReadonlyMap<string, FolderScan>, path: string, scan: FolderScan) =>
       withWalk(
@@ -643,31 +633,33 @@ export function createStore(saved: Settings, disk: Disk) {
   const checkFolders = () => check(untracked(() => folders()).map((f) => f.path));
 
   /**
-   * Moves the checked outputs of the confirmed projects to the trash, and applies each result as it comes: moved
-   * outputs leave their project, with their bytes; a failure keeps its reason. Their rows stay. The dialog stays open
-   * until the user closes it.
+   * Moves the outputs of the selected projects of `rows` to the trash, and applies each result as it comes: moved
+   * outputs leave their project, with their bytes; a removed project is deselected; a failure keeps its reason and
+   * the selection. Not during a scan or another trash.
    */
-  async function runClean() {
-    const c = untracked(() => clean());
-    if (c.state !== "confirming") return;
-    clean.set({ state: "running", rows: c.rows, unchecked: c.unchecked, results: [] });
+  async function trash(rows: Row[]) {
+    const chosen = untracked(() => selection());
+    const projects = rows.flatMap(cleanableOf).filter((p) => chosen.has(projectKey(p)));
+    if (projects.length === 0 || untracked(() => scope()) !== null || untracked(() => trashing())) return;
+    trashRun.set({ state: "running", waiting: new Set(projects.map(projectKey)) });
     note.set(null);
-    const projects = chosenOf(c.rows, c.unchecked);
     let count = 0;
-    const apply = (result: CleanResult) => {
+    const apply = (result: TrashResult) => {
       const p = projects[count++];
       if (p === undefined) return;
       const key = projectKey(p);
-      cleaned.update((map) => new Map(map).set(key, result));
+      trashed.update((map) => new Map(map).set(key, result));
       const moved = p.outputs
         .filter((_, i) => (result.state === "partial" ? result.outputs[i] === null : result.state === "removed"))
         .map((o) => o.path);
       found.update((map) => withMoved(map, key, moved));
       if (result.state === "removed") selection.update((set) => withMember(set, key, false));
-      clean.update((now) => (isCleaning(now) ? { ...now, results: [...now.results, result] } : now));
+      trashRun.update((t) =>
+        t.state === "idle" ? t : { state: "running", waiting: withMember(t.waiting, key, false) },
+      );
     };
     try {
-      await disk.cleanProjects(
+      await disk.trashProjects(
         projects,
         untracked(() => toScan()),
         apply,
@@ -675,7 +667,7 @@ export function createStore(saved: Settings, disk: Disk) {
     } catch (error) {
       while (count < projects.length) apply({ state: "failed", reason: message(error) });
     }
-    clean.update((now) => (isCleaning(now) ? { ...now, state: "done" } : now));
+    trashRun.set(NO_TRASH);
     await checkFolders();
   }
 
@@ -869,73 +861,37 @@ export function createStore(saved: Settings, disk: Disk) {
     },
     loadKinds,
     isSelected,
-    /** Selects or deselects the cleanable projects of a row. A row with none (clean) shows a check mark. */
+    /**
+     * Selects or deselects the cleanable projects of a row. A row with none (clean) shows a check mark. Not during a
+     * trash.
+     */
     setSelected(r: Row, on: boolean) {
+      if (untracked(() => trashing())) return;
       const list = cleanableOf(r);
       selection.update((set) => list.reduce((next, p) => withMember(next, projectKey(p), on), set));
     },
     selectable,
     allSelected,
-    /** Selects exactly the selectable rows in the list, or deselects all projects, hidden ones too. */
+    /**
+     * Selects exactly the selectable rows in the list, or deselects all projects, hidden ones too. Not during a
+     * trash.
+     */
     setAllSelected(on: boolean) {
+      if (untracked(() => trashing())) return;
       const list = on ? untracked(() => selectable().flatMap(cleanableOf)) : [];
       selection.set(new Set(list.map(projectKey)));
     },
-    clean,
-    /** The projects that `list` is part of. */
-    countOf: (list: Project[]) => countProjects(list, roots()),
+    trashing,
+    trash,
+    /** Whether a row has a project that the running trash has not done yet. */
+    isTrashing(r: Row) {
+      const t = trashRun();
+      return t.state !== "idle" && r.projects.some((p) => t.waiting.has(projectKey(p)));
+    },
     /** Whether a row has nothing to clean: no outputs, or all moved to the trash. */
     isClean: (r: Row) => cleanableOf(r).length === 0,
-    /** Why the last clean did not remove a row's projects, until the next scan. */
-    failuresOf: (r: Row) =>
-      r.projects.flatMap((p) => {
-        const result = cleaned().get(projectKey(p));
-        switch (result?.state) {
-          case "failed":
-            return [result.reason];
-          case "partial":
-            return result.outputs.filter((o) => o !== null);
-          default:
-            return [];
-        }
-      }),
-    /** Opens the confirmation for the selected projects in the list. Not during a scan or a clean. */
-    askClean() {
-      const chosen = untracked(() => selection());
-      const rows = untracked(() => visible()).flatMap((r) =>
-        narrowed(
-          r,
-          (p) => chosen.has(projectKey(p)),
-          untracked(() => kindList()),
-        ),
-      );
-      if (rows.length === 0 || untracked(() => scope()) !== null || untracked(() => clean()).state !== "idle") return;
-      clean.set({ state: "confirming", rows, unchecked: new Set() });
-    },
-    /** Checks or unchecks output folders in the confirmation. */
-    setChecked(paths: string[], on: boolean) {
-      const c = untracked(() => clean());
-      if (c.state !== "confirming") return;
-      const unchecked = new Set(c.unchecked);
-      for (const path of paths) {
-        if (on) unchecked.delete(path);
-        else unchecked.add(path);
-      }
-      clean.set({ ...c, unchecked });
-    },
-    /** Closes the dialog: before or after a clean, not while it runs. */
-    closeClean() {
-      const c = untracked(() => clean());
-      if (c.state === "confirming" || c.state === "done") clean.set(NO_CLEAN);
-    },
-    runClean,
-    /** Ends the running clean after its current project. */
-    stopClean() {
-      const c = untracked(() => clean());
-      if (c.state !== "running") return;
-      clean.set({ ...c, state: "stopping" });
-      disk.cancelClean();
-    },
+    /** Why a trash did not remove all of a row, until the next scan; `null`: no failure. */
+    rowMark: (r: Row) => markOf(r.projects.flatMap((p) => trashed().get(projectKey(p)) ?? [])),
     /** Opens a project or scan folder in the file manager. */
     openFolder(path: string) {
       disk.openFolder(path).catch((error: unknown) => console.warn("open folder:", error));

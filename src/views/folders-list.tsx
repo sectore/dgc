@@ -132,7 +132,7 @@ export function FolderList(props: { store: Store }) {
                     action={`Scan ${folder().path}`}
                     tooltip="Scan"
                     running={scanning(folder().path)}
-                    disabled={s.scope() !== null || !folder().selected}
+                    disabled={s.scope() !== null || s.trashing() || !folder().selected}
                     flat
                     class="-my-1.5 mr-1"
                     onPress={() => void s.scan(folder().path)}

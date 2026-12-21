@@ -1,19 +1,18 @@
 import {
-  type CleanResult as NativeCleanResult,
   Folders,
   Kinds,
   type ProjectInfo,
   type Root as NativeRoot,
   type Rules,
+  type TrashResult as NativeTrashResult,
 } from "devgc-native";
 import { effect, setColorScheme, View } from "nsh";
 import { Application, Menu } from "nsh/desktop";
 import { applicationMenu, menuPlace } from "./menu";
-import { type CleanResult, type FoundProject, type Root, toKindId } from "./model";
+import { type FoundProject, type Root, toKindId, type TrashResult } from "./model";
 import { loadSettings, saveSettings } from "./settings";
 import { createStore, type Disk, type Note } from "./store";
 import { type Notice, Resizable, ResizablePanel, Toaster } from "./components";
-import { CleanDialog } from "./views/clean-dialog";
 import { Footer } from "./views/footer";
 import { Projects } from "./views/projects";
 import { Totals } from "./views/total";
@@ -52,7 +51,7 @@ const toFoundProject = (p: ProjectInfo): FoundProject => ({
   git: p.git,
 });
 
-function toCleanResult(r: NativeCleanResult): CleanResult {
+function toTrashResult(r: NativeTrashResult): TrashResult {
   switch (r.state) {
     case "removed":
       return { state: "removed" };
@@ -85,12 +84,11 @@ const disk: Disk = {
     return { projects: found.projects.map(toFoundProject), unreadable: found.unreadable };
   },
   cancelScan: () => rules?.cancel(),
-  cleanProjects: async (projects, folders, onResult) => {
+  trashProjects: async (projects, folders, onResult) => {
     if (rules === null) throw new Error("No kinds loaded");
     const items = projects.map((p) => ({ path: p.path, kind: p.kind, outputs: p.outputs.map((o) => o.path) }));
-    await rules.clean(items, folders, (r) => onResult(toCleanResult(r)));
+    await rules.trash(items, folders, (r) => onResult(toTrashResult(r)));
   },
-  cancelClean: () => rules?.cancelClean(),
   openFolder: (path) => Folders.open(path),
 };
 
@@ -135,7 +133,6 @@ export function App() {
         </Resizable>
       </View>
       <Footer store={store} />
-      <CleanDialog store={store} />
       <Toaster notice={toNotice(store.note())} onAction={store.undoRemove} onClose={store.forgetNote} />
     </View>
   );
