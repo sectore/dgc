@@ -14,9 +14,13 @@ export type Notice = {
   /** What it happened to, e.g. a path: the second line, truncated at the end. */
   detail: string;
   action: string;
+  /** The action keeps the toast open: its text changes in place. */
+  keep: boolean;
+  /** A secondary button before the action, e.g. "Skip": it closes the toast, as the time out does. */
+  skip: string | null;
   /** It closes by itself after `DURATION`. */
   timed: boolean;
-  /** Show the time left below the action. */
+  /** Show the time left below `skip` if set, else below the action. */
   countdown: boolean;
   /** Something runs: a moving bar at the top. */
   busy: boolean;
@@ -25,9 +29,9 @@ export type Notice = {
 };
 
 /**
- * Shows `notice` at the top center, `timed` for `DURATION`; with `countdown`, the time left shows below the action. It slides out from behind
+ * Shows `notice` at the top center, `timed` for `DURATION`; with `countdown`, the time left shows below a button. It slides out from behind
  * the title bar and back: the overlay starts below the bar and clips it.
- * `onAction`: the user pressed the action. `onClose`: the notice went away by itself (time out,
+ * `onAction`: the user pressed the action. `onClose`: the notice went away by itself or by `skip` (time out,
  * Escape, swipe).
  */
 type ToasterProps = {
@@ -160,16 +164,30 @@ export function Toaster(props: ToasterProps) {
                         </View>
                       </If>
                     </View>
+                    <If when={notices().get(entry().id)?.skip}>
+                      {(skip) => (
+                        <BaseButton
+                          accessibilityLabel={skip()}
+                          onPress={() => dismiss(entry().id)}
+                          class="w-20 items-center justify-center gap-0.5 bg-muted py-2.5 text-foreground transition-colors hover:bg-accent active:bg-accent/80 focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <Text class="text-sm font-bold uppercase">{skip()}</Text>
+                          <If when={notices().get(entry().id)?.countdown}>
+                            <Text class="text-xs">{`${Math.ceil(left() / 1000)} sec`}</Text>
+                          </If>
+                        </BaseButton>
+                      )}
+                    </If>
                     <BaseButton
                       accessibilityLabel={notices().get(entry().id)?.action ?? ""}
                       onPress={() => {
-                        dismiss(entry().id);
+                        if (!notices().get(entry().id)?.keep) dismiss(entry().id);
                         props.onAction();
                       }}
                       class="w-20 items-center justify-center gap-0.5 bg-primary py-2.5 text-primary-foreground transition-colors hover:bg-primary/90 active:bg-primary/80 focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <Text class="text-sm font-bold uppercase">{notices().get(entry().id)?.action ?? ""}</Text>
-                      <If when={notices().get(entry().id)?.countdown}>
+                      <If when={notices().get(entry().id)?.countdown && !notices().get(entry().id)?.skip}>
                         <Text class="text-xs">{`${Math.ceil(left() / 1000)} sec`}</Text>
                       </If>
                     </BaseButton>

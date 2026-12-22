@@ -43,8 +43,12 @@ export type Note =
 /** The trash of selected projects. `waiting`: the keys of its projects without a result yet. */
 export type Trash = { state: "idle" } | { state: "running"; waiting: ReadonlySet<string> };
 
-/** The Nix GC: not run yet, running with its newest output line, or ended with Nix's last line. */
-export type Gc = { state: "idle" } | { state: "running"; line: string } | { state: "ended"; ok: boolean; line: string };
+/** The Nix GC: not run yet, asked for after a trash, running with its newest output line, or ended with Nix's last line. */
+export type Gc =
+  | { state: "idle" }
+  | { state: "ask" }
+  | { state: "running"; line: string }
+  | { state: "ended"; ok: boolean; line: string };
 
 /** The found projects, each once, by `projectKey`. */
 export type Found = ReadonlyMap<string, FoundProject>;
@@ -87,7 +91,7 @@ export type Disk = {
   trashProjects(projects: FoundProject[], folders: string[], onResult: (result: TrashResult) => void): Promise<void>;
   /** Opens the folder `path` in the file manager. Throws if it can't. */
   openFolder(path: string): Promise<void>;
-  /** Whether `nix-store` is found: the GC can run. */
+  /** Whether `nix-store` is found. */
   hasNix(): boolean;
   /**
    * Runs `nix-store --gc` to its end. Calls `onLine` with its newest output line. Returns Nix's last line; throws
@@ -99,6 +103,8 @@ export type Disk = {
 const IDLE: FolderScan = { state: "idle" };
 
 const NO_TRASH: Trash = { state: "idle" };
+
+const NO_GC: Gc = { state: "idle" };
 
 const passes = (filter: KindFilter, id: KindId) => filter.size === 0 || filter.has(id);
 
@@ -463,6 +469,10 @@ export function createStore(saved: Settings, disk: Disk) {
   const kindsHeight = signal(saved.kindsHeight);
   const totalsHeight = signal(saved.totalsHeight);
   const scanAtStart = signal(saved.scanAtStart);
+  /** The user's choice; `null`: none yet, then it is on if `nix-store` is found at start. */
+  const askChoice = signal(saved.askGc);
+  const askDefault = saved.askGc ?? disk.hasNix();
+  const askGc = computed(() => askChoice() ?? askDefault);
   const view = signal(saved.view);
   const filters = signal(saved.filters);
   /** The search text: not saved. */
@@ -480,9 +490,7 @@ export function createStore(saved: Settings, disk: Disk) {
   const trashRun = signal<Trash>(NO_TRASH);
   /** The result of each trashed project, by key, until the next scan. */
   const trashed = signal<ReadonlyMap<string, TrashResult>>(new Map());
-  /** How many Nix outputs the trash moved since the last GC: a GC frees their store paths. */
-  const gcWaiting = signal(0);
-  const gc = signal<Gc>({ state: "idle" });
+  const gc = signal<Gc>(NO_GC);
 
   const activeKinds = computed(() => kindList().filter((k) => kinds().has(k.id)));
 
@@ -657,6 +665,8 @@ export function createStore(saved: Settings, disk: Disk) {
     trashRun.set({ state: "running", waiting: new Set(projects.map(projectKey)) });
     endNote();
     let count = 0;
+    /** Whether a Nix output moved: a GC frees its store paths. */
+    let nixMoved = false;
     const apply = (result: TrashResult) => {
       const p = projects[count++];
       if (p === undefined) return;
@@ -666,7 +676,7 @@ export function createStore(saved: Settings, disk: Disk) {
         .filter((_, i) => (result.state === "partial" ? result.outputs[i] === null : result.state === "removed"))
         .map((o) => o.path);
       found.update((map) => withMoved(map, key, moved));
-      gcWaiting.update((n) => n + p.outputs.filter((o) => o.root.is !== "not" && moved.includes(o.path)).length);
+      nixMoved ||= p.outputs.some((o) => o.root.is !== "not" && moved.includes(o.path));
       if (result.state === "removed") selection.update((set) => withMember(set, key, false));
       trashRun.update((t) =>
         t.state === "idle" ? t : { state: "running", waiting: withMember(t.waiting, key, false) },
@@ -682,12 +692,34 @@ export function createStore(saved: Settings, disk: Disk) {
       while (count < projects.length) apply({ state: "failed", reason: message(error) });
     }
     trashRun.set(NO_TRASH);
+    if (nixMoved && untracked(() => askGc()) && untracked(() => gc()).state !== "running") {
+      gc.set({ state: "ask" });
+      note.set({ of: "gc", id: ++notes });
+    }
     await checkFolders();
   }
 
-  /** Ends an Undo or "already listed" toast. The GC toast stays: it shows a run that goes on. */
+  /** Puts the last removed folder back, with its scan and projects. */
+  function undoRemove() {
+    const last = untracked(() => note());
+    if (last?.of !== "removed") return;
+    const back = !untracked(() => folders()).some((f) => f.path === last.folder.path);
+    folders.update((list) => withFolderAt(list, last.folder, last.index));
+    if (back && last.scan.state !== "idle") scans.update((map) => withScan(map, last.folder.path, last.scan));
+    if (back) found.update((map) => withProjects(map, last.projects));
+    note.set(null);
+  }
+
+  /** Ends a toast, also one that asks for the GC. A toast of a GC run stays: it shows a run that goes on. */
   function endNote() {
-    note.update((n) => (n?.of === "gc" ? n : null));
+    if (untracked(() => note())?.of === "gc" && untracked(() => gc()).state !== "ask") return;
+    forgetNote();
+  }
+
+  /** The toast went away. A GC it asked for does not run. */
+  function forgetNote() {
+    note.set(null);
+    gc.update((g) => (g.state === "ask" ? NO_GC : g));
   }
 
   /** Shows the GC toast; a shown one stays, so it does not slide in again. */
@@ -695,18 +727,13 @@ export function createStore(saved: Settings, disk: Disk) {
     note.update((n) => (n?.of === "gc" ? n : { of: "gc", id: ++notes }));
   }
 
-  /**
-   * Runs the Nix GC, with its toast. An end without an error clears the outputs that waited when it started: a
-   * trash during the run waits on. The end shows the toast again, also when hidden. One GC at a time.
-   */
+  /** Runs the Nix GC, with its toast. The end shows the toast again, also when hidden. One GC at a time. */
   async function runGc() {
     if (untracked(() => gc()).state === "running") return;
-    const started = untracked(() => gcWaiting());
     gc.set({ state: "running", line: "" });
     showGc();
     try {
       const line = await disk.runGc((l) => gc.set({ state: "running", line: l }));
-      gcWaiting.update((n) => n - started);
       gc.set({ state: "ended", ok: true, line });
     } catch (error) {
       gc.set({ state: "ended", ok: false, line: message(error) });
@@ -791,6 +818,10 @@ export function createStore(saved: Settings, disk: Disk) {
     setScanAtStart(on: boolean) {
       scanAtStart.set(on);
     },
+    askGc,
+    setAskGc(on: boolean) {
+      askChoice.set(on);
+    },
     setView(v: ListView) {
       view.set(v);
     },
@@ -825,6 +856,7 @@ export function createStore(saved: Settings, disk: Disk) {
         kinds: kindStates(kindList(), kinds(), kindStateMap()),
         folders: folders(),
         scanAtStart: scanAtStart(),
+        askGc: askChoice(),
         view: view(),
         filters: filters(),
         ageUnit: ageUnit(),
@@ -858,22 +890,17 @@ export function createStore(saved: Settings, disk: Disk) {
       scans.update((map) => withoutScan(map, path));
       const gone = new Set(dropped.map(projectKey));
       found.update((map) => new Map([...map].filter(([key]) => !gone.has(key))));
+      forgetNote();
       note.set({ of: "removed", id: ++notes, folder, index, scan, projects: dropped });
     },
-    /** Puts the last removed folder back, with its scan and projects. */
-    undoRemove() {
-      const last = untracked(() => note());
-      if (last?.of !== "removed") return;
-      const back = !untracked(() => folders()).some((f) => f.path === last.folder.path);
-      folders.update((list) => withFolderAt(list, last.folder, last.index));
-      if (back && last.scan.state !== "idle") scans.update((map) => withScan(map, last.folder.path, last.scan));
-      if (back) found.update((map) => withProjects(map, last.projects));
-      note.set(null);
+    undoRemove,
+    /** The toast's action: Undo a remove, or run the GC it asks for. */
+    noteAction() {
+      const n = untracked(() => note());
+      if (n?.of === "removed") undoRemove();
+      else if (n?.of === "gc" && untracked(() => gc()).state === "ask") void runGc();
     },
-    /** The toast went away. */
-    forgetNote() {
-      note.set(null);
-    },
+    forgetNote,
     /**
      * Asks for a folder and adds it. A folder inside a listed one gets that one's scan: its walk found the projects.
      * A listed folder is not added again: a toast says so.
@@ -931,11 +958,7 @@ export function createStore(saved: Settings, disk: Disk) {
       const t = trashRun();
       return t.state !== "idle" && r.projects.some((p) => t.waiting.has(projectKey(p)));
     },
-    /** Whether `nix-store` is found, at start: without it, no GC. */
-    hasNix: disk.hasNix(),
     gc,
-    /** Whether Nix outputs wait in the trash for a GC. */
-    gcWaits: computed(() => gcWaiting() > 0),
     runGc,
     /** Why a trash did not remove all of a row, until the next scan; `null`: no failure. */
     rowMark: (r: Row) => markOf(r.projects.flatMap((p) => trashed().get(projectKey(p)) ?? [])),

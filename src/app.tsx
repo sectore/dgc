@@ -20,9 +20,35 @@ import { Totals } from "./views/total";
 import { Sidebar } from "./views/sidebar";
 import { TitleBar } from "./views/titlebar";
 
+/** The GC toast of `gc`; `null` while no GC is asked for or ran. */
+function gcNotice(id: string, gc: Gc): Notice | null {
+  const base = { id, keep: false, skip: null, timed: false, countdown: false, busy: false, copy: false };
+  switch (gc.state) {
+    case "idle":
+      return null;
+    case "ask":
+      return {
+        ...base,
+        title: "Free Nix store?",
+        detail: "Run nix-store --gc",
+        action: "Run",
+        keep: true,
+        skip: "Skip",
+        timed: true,
+        countdown: true,
+      };
+    case "running":
+      return { ...base, title: "Running nix-store --gc", detail: gc.line, action: "Hide", busy: true };
+    case "ended":
+      return gc.ok
+        ? { ...base, title: "Nix store freed", detail: gc.line, action: "OK", timed: true, countdown: true, copy: true }
+        : { ...base, title: "nix-store --gc failed", detail: gc.line, action: "OK", copy: true };
+  }
+}
+
 /**
  * The toast of a note: a removal with Undo; a folder already in the list, with OK (it only closes the toast); the
- * Nix GC in one line, with Hide: it stays while the GC runs and after an error.
+ * Nix GC: asked for after a trash (Skip or Run), then running with Hide, then its end: it stays after an error.
  */
 function toNotice(note: Note | null, gc: Gc): Notice | null {
   if (note === null) return null;
@@ -34,6 +60,8 @@ function toNotice(note: Note | null, gc: Gc): Notice | null {
         title: "Removed from list",
         detail: note.folder.path,
         action: "Undo",
+        keep: false,
+        skip: null,
         timed: true,
         countdown: true,
         busy: false,
@@ -45,26 +73,15 @@ function toNotice(note: Note | null, gc: Gc): Notice | null {
         title: "Already in the list",
         detail: note.path,
         action: "OK",
+        keep: false,
+        skip: null,
         timed: true,
         countdown: false,
         busy: false,
         copy: false,
       };
-    case "gc": {
-      const done = gc.state === "ended" && gc.ok;
-      const detail = gc.state === "idle" ? "" : gc.line || "nix-store --gc";
-      const busy = gc.state === "running";
-      return {
-        id,
-        title: null,
-        detail,
-        action: "Hide",
-        timed: done,
-        countdown: done,
-        busy,
-        copy: gc.state === "ended",
-      };
-    }
+    case "gc":
+      return gcNotice(id, gc);
   }
 }
 
@@ -172,7 +189,7 @@ export function App() {
         </Resizable>
       </View>
       <Footer store={store} />
-      <Toaster notice={toNotice(store.note(), store.gc())} onAction={store.undoRemove} onClose={store.forgetNote} />
+      <Toaster notice={toNotice(store.note(), store.gc())} onAction={store.noteAction} onClose={store.forgetNote} />
     </View>
   );
 }

@@ -107,8 +107,8 @@ Other trees:
 | Topic   | Rule |
 | ------- | ---- |
 | Command | `nix-store --gc`, no flags, only on a press. The only Nix command devgc runs. Found in `PATH`, then in `/run/current-system/sw/bin`, `/nix/var/nix/profiles/default/bin`, `~/.nix-profile/bin`. Not found: an error. |
-| Undo    | None: the GC deletes store paths for good. Nix builds them again from the project. No confirmation. |
-| Found   | Looked for at start. Not found: no GC. |
-| Run     | One GC at a time, any time. A trash or a scan may run during it. |
-| Waiting | A Nix output (a root link, or a folder that holds roots, as the scan found them; never by kind) that the trash moved waits for a GC. A GC without an error clears those that waited at its start, without a check on disk. A trash during the GC waits for the next one. A failed GC or a scan changes nothing. |
+| Undo    | None: the GC deletes store paths for good. Nix builds them again from the project. |
+| Ask     | After a trash that moved a Nix output (a root link, or a folder that holds roots), with the ask setting on: a toast asks to run the GC. Skip, a time out or another toast: no GC. Not while a GC runs. |
+| Setting | The ask setting, not chosen yet: on if `nix-store` is found at start. A choice is saved; then no check at start. |
+| Run     | From the ask toast or the menu, the menu with no confirmation. One GC at a time. A trash or a scan may run during it. No cancel. |
 | Size    | No store path is sized. Sizes, sorts, filters and totals count only what the trash moves. |

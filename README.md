@@ -41,9 +41,9 @@ outputs = [{ path = ".venv", contains = "pyvenv.cfg" }]   # folders next to it t
 - To get the defaults of a newer devgc version, delete the file and restart devgc.
 - Hidden folders (name starts with `.`) are not scanned. Add one to the scan folders to scan it.
 - **Nix roots:** an output may be a link only if Nix lists it as a GC root and it points to a store path in
-  `/nix/store` (`result` of `nix build`). A clean moves the link, never the store path. Then **Free** in the title bar
-  runs `nix-store --gc` to free the store: the only Nix command devgc runs. Any kind gets this, e.g. your own devenv
-  kind.
+  `/nix/store` (`result` of `nix build`). A clean moves the link, never the store path. Then devgc asks to run
+  `nix-store --gc` to free the store (also in the main menu, under **Nix Store**): the only Nix command devgc runs.
+  Any kind gets this, e.g. your own devenv kind.
 
 **For AI agents:** to add a kind, append a `[[kind]]` entry as above, with all four fields. Keep the other entries.
 
@@ -79,8 +79,3 @@ just           # lists the commands
 
 CI (`.github/workflows/ci.yml`) runs `fmt-check`, `lint`, `test` and `build` in the same Nix
 dev shell, and caches the Rust builds (saved on `main`, restored on pull requests).
-
-## Credits
-
-The Nix icon is the snowflake of the [NixOS logo](https://github.com/NixOS/nixos-artwork/tree/master/logo) by Simon
-Frankau, revised by Tim Cuthbertson, [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/). devgc uses it without the text, in one color.
