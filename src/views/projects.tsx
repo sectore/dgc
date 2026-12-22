@@ -59,7 +59,6 @@ export function Projects(props: { store: Store }) {
             tooltip="Trash"
             variant="primary"
             disabled={s.listed().selected === 0 || s.scope() !== null || s.trashing()}
-            class="px-3"
             onPress={() => void s.trash(s.visible())}
           />
         </View>
