@@ -4,14 +4,9 @@ import type { KindFilter, KindId, KindTotal } from "../model";
 import type { Store } from "../store";
 import { PressRow, Section, SizeBar } from "../components";
 
-/** The headline: the filtered kinds, else Total. */
-export function headline(totals: KindTotal[], filter: KindFilter) {
-  if (filter.size === 0) return { bytes: sumBytes(totals), label: "Total" };
-  const shown = totals.filter((t) => filter.has(t.kind.id));
-  const [first] = shown;
-  const label = shown.length === 1 && first ? first.kind.name : `${shown.length} kinds`;
-  return { bytes: sumBytes(shown), label };
-}
+/** The headline size: the filtered kinds, else all. */
+export const headline = (totals: KindTotal[], filter: KindFilter) =>
+  sumBytes(filter.size === 0 ? totals : totals.filter((t) => filter.has(t.kind.id)));
 
 /** Does a press add to the selection? With Cmd on macOS, else with Ctrl. */
 export const isToggle = (modifiers: Modifiers, os: string) => (os === "macos" ? modifiers.platform : modifiers.control);
@@ -27,12 +22,12 @@ function TotalRow(props: { name: string; count: number; bytes: number }) {
 }
 
 /**
- * The headline (size and what it is of), the bar, then one filter row per selected kind (these scroll).
+ * The headline (the size and "Space to free"), the bar, then one filter row per selected kind (these scroll).
  * Ctrl+press (Cmd on macOS) on a row or a segment filters to several kinds.
  */
 export function Totals(props: { store: Store }) {
   const s = props.store;
-  const title = () => headline(s.totals(), s.filter());
+  const bytes = () => headline(s.totals(), s.filter());
   const press = (id: KindId, modifiers: Modifiers) => s.pressKind(id, isToggle(modifiers, platform.os));
   /** The index of the bar segment under the mouse: its row is highlighted too. */
   const hovered = signal<number | null>(null);
@@ -41,8 +36,8 @@ export function Totals(props: { store: Store }) {
       {/* One space (16 pt) above the title (the box's padding), below it and below the bar. */}
       <View class="gap-4 px-2">
         <View class="flex-row items-baseline gap-2">
-          <Text class="text-2xl font-semibold uppercase text-foreground">{formatBytes(title().bytes)}</Text>
-          <Text class="text-sm font-bold uppercase text-muted-foreground">{title().label}</Text>
+          <Text class="text-2xl font-semibold uppercase text-card-foreground">{formatBytes(bytes())}</Text>
+          <Text class="text-sm font-bold uppercase text-muted-foreground">Space to free</Text>
         </View>
         <SizeBar
           state={s.all().count > 0 ? "done" : s.progress() !== null ? "busy" : "idle"}

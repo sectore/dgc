@@ -115,7 +115,6 @@ test("Ctrl+press adds a kind to the filter", async () => {
   await app.keyboard.up("ctrl");
   expect(app.texts()).toContain("chat-server");
   expect(app.texts()).toContain("docs-site");
-  expect(app.texts()).toContain("2 KINDS");
 });
 
 test("the menu switches the appearance, Scan at Startup and Ask to Run After Trash, and checks the choices", async () => {
