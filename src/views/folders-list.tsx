@@ -130,7 +130,7 @@ export function FolderList(props: { store: Store }) {
                 <If when={!s.missing().has(folder().path)}>
                   <ScanButton
                     action={`Scan ${folder().path}`}
-                    tooltip="Scan"
+                    tooltip="Scan folder"
                     running={scanning(folder().path)}
                     disabled={s.scope() !== null || s.trashing() || !folder().selected}
                     flat
@@ -144,7 +144,7 @@ export function FolderList(props: { store: Store }) {
                     <IconButton
                       icon="x"
                       label={`Remove ${folder().path} from list`}
-                      tooltip="Remove from list"
+                      tooltip="Remove folder from list"
                       disabled={s.progress() !== null}
                       flat
                       class="-my-1.5 -mr-1"

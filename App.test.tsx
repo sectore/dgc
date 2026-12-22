@@ -37,10 +37,10 @@ test("before the first scan: Scan, folders not scanned, no projects", async () =
   expect(app.texts()).toContain("NOT SCANNED YET");
 });
 
-test("with no folders: Add folder in the box, Scan disabled, no scan at start", async () => {
+test("with no folders: Add folder in the box, no Scan, no scan at start", async () => {
   const app = await openApp({ folders: [], scanAtStart: true });
   expect(app.texts()).toContain("ADD FOLDER");
-  expect(app.enabled("role:button[Scan]")).toBe(false);
+  expect(app.count("role:button[Scan]")).toBe(0);
   expect(app.texts()).toContain("NO FOLDERS TO SCAN");
 });
 

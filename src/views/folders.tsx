@@ -1,5 +1,5 @@
 import { View } from "nsh";
-import { Button, IconButton, Section } from "../components";
+import { Button, IconButton, ScanButton, Section, TextButton } from "../components";
 import type { Store } from "../store";
 import { FolderList } from "./folders-list";
 
@@ -10,8 +10,23 @@ export function Folders(props: { store: Store }) {
     <Section
       title="Folders to scan"
       icon="folder"
-      busy={s.progress() !== null}
-      action={<IconButton icon="plus" label="Add folder" onPress={() => void s.addFolder()} />}
+      action={
+        <View class="flex-row items-center gap-2">
+          <If when={!empty()}>
+            <If when={s.scope()?.of === "all"}>
+              <TextButton label="Cancel" action="Cancel scan" onPress={s.cancel} />
+            </If>
+            <ScanButton
+              action="Scan"
+              tooltip="Scan selected folders"
+              running={s.scope()?.of === "all"}
+              disabled={s.scope() !== null || s.trashing() || s.toScan().length === 0}
+              onPress={() => void s.scan()}
+            />
+          </If>
+          <IconButton icon="plus" label="Add folder" onPress={() => void s.addFolder()} />
+        </View>
+      }
       class="flex-1"
       scroll={!empty()}
     >
