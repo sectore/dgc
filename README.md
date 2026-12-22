@@ -42,7 +42,7 @@ outputs = [{ path = ".venv", contains = "pyvenv.cfg" }]   # folders next to it t
 - Hidden folders (name starts with `.`) are not scanned. Add one to the scan folders to scan it.
 - **Nix roots:** an output may be a link only if Nix lists it as a GC root and it points to a store path in
   `/nix/store` (`result` of `nix build`). A clean moves the link, never the store path. Then devgc asks to run
-  `nix-store --gc` to free the store (also in the main menu, under **Nix Store**): the only Nix command devgc runs.
+  `nix-store --gc` to free the store (also in the main menu): the only Nix command devgc runs.
   Any kind gets this, e.g. your own devenv kind.
 
 **For AI agents:** to add a kind, append a `[[kind]]` entry as above, with all four fields. Keep the other entries.

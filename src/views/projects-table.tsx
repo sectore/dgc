@@ -13,6 +13,7 @@ import {
   IconButton,
   type IconName,
   OpenButton,
+  ROW_HOVER_ONLY,
   Stripes,
 } from "../components";
 
@@ -179,7 +180,7 @@ function NameCell(props: { store: Store; row: Row }) {
       </View>
       <View class="flex-row items-center">
         <Text class="min-w-0 shrink truncate text-xs text-muted-foreground">{props.row.path}</Text>
-        <View class="ml-1 flex-row">
+        <View class={`ml-1 flex-row ${ROW_HOVER_ONLY}`}>
           <CopyButton text={s.fullPath(props.row.path)} label="Copy path" iconClass={ICON} />
           <OpenButton label="Open" onPress={() => s.openFolder(props.row.path)} iconClass={ICON} />
         </View>
@@ -346,7 +347,7 @@ export function ProjectsTable(props: { store: Store }) {
         }
         if (cell.key === "name") {
           return (
-            <Cell busy={striped}>
+            <Cell busy={striped} class="group">
               <NameCell store={s} row={r} />
             </Cell>
           );

@@ -1,5 +1,5 @@
 import { expect, test } from "nsh/test";
-import { lastScanText, progressText } from "./footer";
+import { lastScanText, progressText } from "./folders";
 
 test("progressText says finding, then sizing", () => {
   expect(progressText({ marked: 12, sized: null })).toBe("Finding projects… 12");

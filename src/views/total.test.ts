@@ -11,10 +11,10 @@ const totals = KINDS.map((kind) => ({ kind, bytes: kind.id.length, selected: 0, 
 const only = (...ids: string[]) => new Set(ids.map(toKindId));
 
 // Bytes: rust 4, node 4, nix-roots 9.
-test("headline shows Total, one kind or several", () => {
-  expect(headline(totals, only())).toEqual({ bytes: 17, label: "Total" });
-  expect(headline(totals, only("rust"))).toEqual({ bytes: 4, label: "Rust" });
-  expect(headline(totals, only("rust", "nix-roots"))).toEqual({ bytes: 13, label: "2 kinds" });
+test("headline sums all kinds, one kind or several", () => {
+  expect(headline(totals, only())).toBe(17);
+  expect(headline(totals, only("rust"))).toBe(4);
+  expect(headline(totals, only("rust", "nix-roots"))).toBe(13);
 });
 
 test("isToggle takes Cmd on macOS, else Ctrl", () => {

@@ -9,6 +9,7 @@ import {
   IconButton,
   ListRow,
   OpenButton,
+  ROW_HOVER_ONLY,
   ScanButton,
   SizeBar,
   TextButton,
@@ -104,33 +105,34 @@ export function FolderList(props: { store: Store }) {
           <ListRow first={index() === 0} onPress={() => toggle(folder().path, folder().selected)}>
             <View class="min-w-0 flex-1 gap-1">
               <View class="w-full flex-row items-center">
-                <View class="min-w-0 shrink">
-                  <Checkbox
-                    checked={folder().selected && !s.missing().has(folder().path)}
-                    disabled={s.missing().has(folder().path) ? "all" : s.progress() !== null ? "box" : undefined}
-                    label={folder().path}
-                    onChange={(on) => s.setFolderSelected(folder().path, on)}
-                  />
-                </View>
-                <View class="ml-1 flex-row">
-                  <CopyButton
-                    text={s.fullPath(folder().path)}
-                    label="Copy path"
-                    iconClass="tint-muted-foreground transition-colors group-hover:tint-foreground"
-                  />
-                  <If when={!s.missing().has(folder().path)}>
-                    <OpenButton
-                      label="Open"
-                      onPress={() => s.openFolder(folder().path)}
+                <View class="group min-w-0 flex-1 flex-row items-center">
+                  <View class="min-w-0 shrink">
+                    <Checkbox
+                      checked={folder().selected && !s.missing().has(folder().path)}
+                      disabled={s.missing().has(folder().path) ? "all" : s.progress() !== null ? "box" : undefined}
+                      label={folder().path}
+                      onChange={(on) => s.setFolderSelected(folder().path, on)}
+                    />
+                  </View>
+                  <View class={`ml-1 flex-row ${ROW_HOVER_ONLY}`}>
+                    <CopyButton
+                      text={s.fullPath(folder().path)}
+                      label="Copy path"
                       iconClass="tint-muted-foreground transition-colors group-hover:tint-foreground"
                     />
-                  </If>
+                    <If when={!s.missing().has(folder().path)}>
+                      <OpenButton
+                        label="Open"
+                        onPress={() => s.openFolder(folder().path)}
+                        iconClass="tint-muted-foreground transition-colors group-hover:tint-foreground"
+                      />
+                    </If>
+                  </View>
                 </View>
-                <View class="flex-1" />
                 <If when={!s.missing().has(folder().path)}>
                   <ScanButton
                     action={`Scan ${folder().path}`}
-                    tooltip="Scan"
+                    tooltip="Scan folder"
                     running={scanning(folder().path)}
                     disabled={s.scope() !== null || s.trashing() || !folder().selected}
                     flat
@@ -144,7 +146,7 @@ export function FolderList(props: { store: Store }) {
                     <IconButton
                       icon="x"
                       label={`Remove ${folder().path} from list`}
-                      tooltip="Remove from list"
+                      tooltip="Remove folder from list"
                       disabled={s.progress() !== null}
                       flat
                       class="-my-1.5 -mr-1"

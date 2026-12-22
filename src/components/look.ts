@@ -9,6 +9,9 @@ export const CONTROL_HEIGHT = "h-6";
 /** Every text button: 28 pt high. */
 export const TEXT_HEIGHT = "h-7";
 
+/** Shows its content only while the pointer is on the `group` around it: the path buttons of a row. */
+export const ROW_HOVER_ONLY = "opacity-0 transition-opacity group-hover:opacity-100";
+
 const SHADOW_LIGHT = "[inset_0_1px_0_rgba(255,255,255,0.2),0_1px_4px_rgba(0,0,0,0.3),0_0_0_1px_rgba(0,0,0,0.12)]";
 const SHADOW_DARK = "[inset_0_1px_0_rgba(255,255,255,0.1),0_1px_4px_rgba(0,0,0,0.5),0_0_0_1px_rgba(0,0,0,0.4)]";
 
