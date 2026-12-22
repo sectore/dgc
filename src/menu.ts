@@ -1,4 +1,4 @@
-import { platform } from "nsh";
+import { appInfo, openUrl, platform } from "nsh";
 import { isAvailable, type MenuItem } from "nsh/desktop";
 import { APPEARANCES, type Appearance } from "./model";
 import type { Store } from "./store";
@@ -29,13 +29,21 @@ const scanAtStartItem = (s: Store): MenuItem => ({
 
 /** The Nix GC: ask for it after a trash, or run it now (not while it runs). */
 const nixItems = (s: Store): MenuItem[] => [
-  { label: "Ask After Trash", checked: s.askGc(), onSelect: () => s.setAskGc(!s.askGc()) },
-  { label: "Run nix-store --gc", disabled: s.gc().state === "running", onSelect: () => void s.runGc() },
+  { label: "Ask to Run After Trash", checked: s.askGc(), onSelect: () => s.setAskGc(!s.askGc()) },
+  { label: "Run Now", disabled: s.gc().state === "running", onSelect: () => void s.runGc() },
+];
+
+const REPOSITORY = "https://github.com/sectore/devgc";
+
+/** The version (`version` of nsh.json; later: a link to its release page) and the link to the repository. */
+const aboutItems = (): MenuItem[] => [
+  { label: `Version ${appInfo().version}`, disabled: true },
+  { label: "View Source on GitHub", onSelect: () => void openUrl(REPOSITORY) },
 ];
 
 /**
  * The `☰` menu: Scan at Startup, then sections with a title that is not an item, as the NSH design guide shows. Nix
- * last: an add-on.
+ * after them: an add-on. The version and the link last.
  */
 export function popupMenu(s: Store): MenuItem[] {
   return [
@@ -44,19 +52,23 @@ export function popupMenu(s: Store): MenuItem[] {
     { label: "Appearance", disabled: true },
     ...appearanceItems(s.appearance(), s.setAppearance),
     { type: "separator" },
-    { label: "Nix Store", disabled: true },
+    { label: "nix-store --gc", disabled: true },
     ...nixItems(s),
+    { type: "separator" },
+    ...aboutItems(),
   ];
 }
 
-/** macOS's menu bar: the app menu with Scan at Startup and Nix Store, then View with Appearance as a submenu. */
+/** macOS's menu bar: the app menu with Scan at Startup, nix-store --gc and the version and link, then View with Appearance as a submenu. */
 export function applicationMenu(s: Store): MenuItem[] {
   return [
     {
       label: "devgc",
       submenu: [
         scanAtStartItem(s),
-        { label: "Nix Store", submenu: nixItems(s) },
+        { label: "nix-store --gc", submenu: nixItems(s) },
+        { type: "separator" },
+        ...aboutItems(),
         { type: "separator" },
         { role: "quit" },
       ],

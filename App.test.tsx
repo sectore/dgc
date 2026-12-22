@@ -118,7 +118,7 @@ test("Ctrl+press adds a kind to the filter", async () => {
   expect(app.texts()).toContain("2 KINDS");
 });
 
-test("the menu switches the appearance, Scan at Startup and Ask After Trash, and checks the choices", async () => {
+test("the menu switches the appearance, Scan at Startup and Ask to Run After Trash, and checks the choices", async () => {
   const app = await openApp();
   await app.press("label:Main Menu");
   const checked = () =>
@@ -126,16 +126,19 @@ test("the menu switches the appearance, Scan at Startup and Ask After Trash, and
       .menu()
       ?.filter((e) => e.checked)
       .map((e) => e.label);
-  expect(app.menu()?.map((e) => e.label)).toEqual([
+  const labels = app.menu()?.map((e) => e.label) ?? [];
+  expect(labels.slice(0, 8)).toEqual([
     "Scan at Startup",
     "Appearance",
     "System",
     "Light",
     "Dark",
-    "Nix Store",
-    "Ask After Trash",
-    "Run nix-store --gc",
+    "nix-store --gc",
+    "Ask to Run After Trash",
+    "Run Now",
   ]);
+  expect(labels[8]).toMatch(/^Version \d/);
+  expect(labels[9]).toBe("View Source on GitHub");
   expect(app.menu()?.[1]?.disabled).toBe(true);
   expect(app.menu()?.[5]?.disabled).toBe(true);
   expect(checked()).toEqual(["System"]);
@@ -143,9 +146,9 @@ test("the menu switches the appearance, Scan at Startup and Ask After Trash, and
   await app.press("label:Main Menu");
   await app.chooseMenuItem("Scan at Startup");
   await app.press("label:Main Menu");
-  await app.chooseMenuItem("Ask After Trash");
+  await app.chooseMenuItem("Ask to Run After Trash");
   await app.press("label:Main Menu");
-  expect(checked()).toEqual(["Scan at Startup", "Dark", "Ask After Trash"]);
+  expect(checked()).toEqual(["Scan at Startup", "Dark", "Ask to Run After Trash"]);
 });
 
 test("the saved appearance is checked at start", async () => {

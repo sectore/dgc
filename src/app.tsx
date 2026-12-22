@@ -14,7 +14,6 @@ import { type FoundProject, type Root, toKindId, type TrashResult } from "./mode
 import { loadSettings, saveSettings } from "./settings";
 import { createStore, type Disk, type Gc, type Note } from "./store";
 import { type Notice, Resizable, ResizablePanel, Toaster } from "./components";
-import { Footer } from "./views/footer";
 import { Projects } from "./views/projects";
 import { Totals } from "./views/total";
 import { Sidebar } from "./views/sidebar";
@@ -188,7 +187,6 @@ export function App() {
           </ResizablePanel>
         </Resizable>
       </View>
-      <Footer />
       <Toaster notice={toNotice(store.note(), store.gc())} onAction={store.noteAction} onClose={store.forgetNote} />
     </View>
   );
