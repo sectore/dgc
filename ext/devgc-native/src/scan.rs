@@ -9,7 +9,7 @@
 //! shares its progress and each sized project ([`Shared`]), and ends early on a cancel.
 
 use crate::config::{Output, Rule};
-use crate::nix::Roots;
+use crate::nix::roots::Roots;
 use crate::platform::{self, NixPaths};
 use globset::{Glob, GlobSet, GlobSetBuilder};
 use std::collections::{BTreeSet, HashMap, HashSet};

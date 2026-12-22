@@ -7,7 +7,7 @@
 //! target; the store frees its target only on the user's next GC.
 
 use crate::config::Rule;
-use crate::nix::Roots;
+use crate::nix::roots::Roots;
 use crate::platform::NixPaths;
 use crate::{platform, scan};
 use globset::GlobSet;

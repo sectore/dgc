@@ -6,7 +6,6 @@
 //! the home folder, else absolute.
 
 mod config;
-mod gc;
 mod nix;
 mod platform;
 mod scan;
@@ -448,7 +447,7 @@ impl Nix {
         let latest = Arc::new(Mutex::new(String::new()));
         let work = {
             let latest = latest.clone();
-            blocking(move || gc::run(gc::command(&program), &latest))
+            blocking(move || nix::gc::run(nix::gc::command(&program), &latest))
         };
         // A `Callback` posts only on the engine thread, so this task copies the line over.
         let mut last = String::new();
@@ -467,7 +466,7 @@ impl Nix {
 /// Where `nix-store` is; `None` in headless tests (no app data folder), so they never run it.
 fn nix_store(sys: &System) -> Option<PathBuf> {
     sys.data_dir.as_ref()?;
-    gc::find(std::env::var_os("PATH").as_deref(), home(sys).as_deref())
+    nix::gc::find(std::env::var_os("PATH").as_deref(), home(sys).as_deref())
 }
 
 fn home(sys: &System) -> Option<PathBuf> {
