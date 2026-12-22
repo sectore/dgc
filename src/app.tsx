@@ -188,7 +188,7 @@ export function App() {
           </ResizablePanel>
         </Resizable>
       </View>
-      <Footer store={store} />
+      <Footer />
       <Toaster notice={toNotice(store.note(), store.gc())} onAction={store.noteAction} onClose={store.forgetNote} />
     </View>
   );

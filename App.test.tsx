@@ -22,7 +22,7 @@ const openApp = (saved = {}, options = {}) => {
 async function openScanned(kinds = {}, projects = 3) {
   const app = await openApp({ kinds });
   await app.press("role:button[Scan]");
-  // Until the footer shows the last scan: a failed check below then shows what the app has (an error, a missing
+  // Until the folders box shows the last scan: a failed check below then shows what the app has (an error, a missing
   // folder).
   await app.waitUntil(() => app.texts().some((t) => t.startsWith("LAST SCAN")));
   expect(app.texts()).toContain(`${projects} PROJECTS`);
