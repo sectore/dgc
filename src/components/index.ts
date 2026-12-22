@@ -7,7 +7,7 @@ export { Icon, type IconName, type Tint } from "./icon";
 export { IconToggle, TextToggle } from "./icon-toggle";
 export { Link, TextButton } from "./link";
 export { ListRow, PressRow } from "./list-row";
-export { ICON_SIZE, CONTROL_HEIGHT, FIELD, FIELD_TEXT, TEXT_HEIGHT } from "./look";
+export { ICON_SIZE, CONTROL_HEIGHT, FIELD, FIELD_TEXT, ROW_HOVER_ONLY, TEXT_HEIGHT } from "./look";
 export { OpenButton } from "./open-button";
 export { OpenToggle, PopoverToggle } from "./popover-toggle";
 export { Resizable, ResizablePanel } from "./resizable";
