@@ -26,6 +26,8 @@ export type Settings = {
   kinds: KindStates;
   folders: ScanFolder[];
   scanAtStart: boolean;
+  /** Ask for the Nix GC after a trash. `null`: not chosen yet. */
+  askGc: boolean | null;
   view: ListView;
   filters: Filters;
   ageUnit: AgeUnit;
@@ -40,6 +42,7 @@ export const DEFAULT_SETTINGS: Settings = {
   kinds: {},
   folders: [],
   scanAtStart: true,
+  askGc: null,
   view: "compact",
   filters: NO_FILTERS,
   ageUnit: "days",
@@ -76,6 +79,7 @@ export function parseSettings(json: string | null): Settings {
     kinds: parseKinds(saved.kinds),
     folders: parseFolders(saved.folders),
     scanAtStart: typeof saved.scanAtStart === "boolean" ? saved.scanAtStart : DEFAULT_SETTINGS.scanAtStart,
+    askGc: typeof saved.askGc === "boolean" ? saved.askGc : DEFAULT_SETTINGS.askGc,
     view: LIST_VIEWS.find((v) => v === saved.view) ?? DEFAULT_SETTINGS.view,
     filters: parseFilters(saved.filters),
     ageUnit: AGE_UNITS.find((u) => u === saved.ageUnit) ?? DEFAULT_SETTINGS.ageUnit,

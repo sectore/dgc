@@ -10,8 +10,9 @@ export type ButtonVariant = keyof typeof VARIANTS;
 type Variant = { class: string; fade: string; tint: Tint; off?: string };
 
 /**
- * A button with a label, an icon or both. An icon-only button is `size="icon"` and needs `accessibilityLabel`; else
- * the label names it (as written, not as drawn in upper case). `class` is for layout only (width, flex, margin);
+ * A button with a label, an icon or both. An icon-only button is `size="icon"` and needs `accessibilityLabel`; a
+ * text-size button may drop its label for a while (e.g. "1.2 GB", then none), then it too needs `accessibilityLabel`.
+ * Else the label names it (as written, not as drawn in upper case). `class` is for layout only (width, flex, margin);
  * `iconClass` is for the icon's box (e.g. `animate-spin`). `flat` raises it only on hover and press (for rows), `edge`
  * adds a hairline edge at rest to a flat one. `open` keeps it pressed while a menu or popup it opened shows.
  */
@@ -28,6 +29,7 @@ type ButtonProps = {
 } & (
   | { size: "icon"; icon: IconName; accessibilityLabel: string; label?: never }
   | { size?: "default"; label: string; icon?: IconName; accessibilityLabel?: string }
+  | { size?: "default"; label?: string; icon: IconName; accessibilityLabel: string }
 );
 
 const BASE =

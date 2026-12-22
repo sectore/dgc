@@ -1,6 +1,7 @@
 import {
   Folders,
   Kinds,
+  Nix,
   type ProjectInfo,
   type Root as NativeRoot,
   type Rules,
@@ -11,7 +12,7 @@ import { Application, Menu } from "nsh/desktop";
 import { applicationMenu, menuPlace } from "./menu";
 import { type FoundProject, type Root, toKindId, type TrashResult } from "./model";
 import { loadSettings, saveSettings } from "./settings";
-import { createStore, type Disk, type Note } from "./store";
+import { createStore, type Disk, type Gc, type Note } from "./store";
 import { type Notice, Resizable, ResizablePanel, Toaster } from "./components";
 import { Footer } from "./views/footer";
 import { Projects } from "./views/projects";
@@ -19,15 +20,68 @@ import { Totals } from "./views/total";
 import { Sidebar } from "./views/sidebar";
 import { TitleBar } from "./views/titlebar";
 
-/** The toast of a note: a removal with Undo; a folder already in the list, with OK (it only closes the toast). */
-function toNotice(note: Note | null): Notice | null {
+/** The GC toast of `gc`; `null` while no GC is asked for or ran. */
+function gcNotice(id: string, gc: Gc): Notice | null {
+  const base = { id, keep: false, skip: null, timed: false, countdown: false, busy: false, copy: false };
+  switch (gc.state) {
+    case "idle":
+      return null;
+    case "ask":
+      return {
+        ...base,
+        title: "Free Nix store?",
+        detail: "Run nix-store --gc",
+        action: "Run",
+        keep: true,
+        skip: "Skip",
+        timed: true,
+        countdown: true,
+      };
+    case "running":
+      return { ...base, title: "Running nix-store --gc", detail: gc.line, action: "Hide", busy: true };
+    case "ended":
+      return gc.ok
+        ? { ...base, title: "Nix store freed", detail: gc.line, action: "OK", timed: true, countdown: true, copy: true }
+        : { ...base, title: "nix-store --gc failed", detail: gc.line, action: "OK", copy: true };
+  }
+}
+
+/**
+ * The toast of a note: a removal with Undo; a folder already in the list, with OK (it only closes the toast); the
+ * Nix GC: asked for after a trash (Skip or Run), then running with Hide, then its end: it stays after an error.
+ */
+function toNotice(note: Note | null, gc: Gc): Notice | null {
   if (note === null) return null;
   const id = `${note.of}-${note.id}`;
   switch (note.of) {
     case "removed":
-      return { id, title: "Removed from list", detail: note.folder.path, action: "Undo", countdown: true };
+      return {
+        id,
+        title: "Removed from list",
+        detail: note.folder.path,
+        action: "Undo",
+        keep: false,
+        skip: null,
+        timed: true,
+        countdown: true,
+        busy: false,
+        copy: false,
+      };
     case "listed":
-      return { id, title: "Already in the list", detail: note.path, action: "OK", countdown: false };
+      return {
+        id,
+        title: "Already in the list",
+        detail: note.path,
+        action: "OK",
+        keep: false,
+        skip: null,
+        timed: true,
+        countdown: false,
+        busy: false,
+        copy: false,
+      };
+    case "gc":
+      return gcNotice(id, gc);
   }
 }
 
@@ -38,7 +92,7 @@ function toRoot(r: NativeRoot): Root {
     case "holds":
       return { is: "holds" };
     case "link":
-      return { is: "link", target: r.target, targetBytes: r.targetBytes };
+      return { is: "link" };
   }
 }
 
@@ -90,6 +144,8 @@ const disk: Disk = {
     await rules.trash(items, folders, (r) => onResult(toTrashResult(r)));
   },
   openFolder: (path) => Folders.open(path),
+  hasNix: () => Nix.found(),
+  runGc: (onLine) => Nix.gc(onLine),
 };
 
 // `mount` waits for these `await`s: the first frame has the saved appearance, the kinds and the missing folders.
@@ -133,7 +189,7 @@ export function App() {
         </Resizable>
       </View>
       <Footer store={store} />
-      <Toaster notice={toNotice(store.note())} onAction={store.undoRemove} onClose={store.forgetNote} />
+      <Toaster notice={toNotice(store.note(), store.gc())} onAction={store.noteAction} onClose={store.forgetNote} />
     </View>
   );
 }

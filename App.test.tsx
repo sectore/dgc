@@ -22,8 +22,9 @@ const openApp = (saved = {}, options = {}) => {
 async function openScanned(kinds = {}, projects = 3) {
   const app = await openApp({ kinds });
   await app.press("role:button[Scan]");
-  // Until the footer shows no progress: a failed check below then shows what the app has (an error, a missing folder).
-  await app.waitUntil(() => app.count("role:button[Cancel scan]") === 0);
+  // Until the footer shows the last scan: a failed check below then shows what the app has (an error, a missing
+  // folder).
+  await app.waitUntil(() => app.texts().some((t) => t.startsWith("LAST SCAN")));
   expect(app.texts()).toContain(`${projects} PROJECTS`);
   return app;
 }
@@ -117,7 +118,7 @@ test("Ctrl+press adds a kind to the filter", async () => {
   expect(app.texts()).toContain("2 KINDS");
 });
 
-test("the menu switches the appearance and Scan at Startup, and checks the choices", async () => {
+test("the menu switches the appearance, Scan at Startup and Ask After Trash, and checks the choices", async () => {
   const app = await openApp();
   await app.press("label:Main Menu");
   const checked = () =>
@@ -125,14 +126,26 @@ test("the menu switches the appearance and Scan at Startup, and checks the choic
       .menu()
       ?.filter((e) => e.checked)
       .map((e) => e.label);
-  expect(app.menu()?.map((e) => e.label)).toEqual(["Scan at Startup", "Appearance", "System", "Light", "Dark"]);
+  expect(app.menu()?.map((e) => e.label)).toEqual([
+    "Scan at Startup",
+    "Appearance",
+    "System",
+    "Light",
+    "Dark",
+    "Nix Store",
+    "Ask After Trash",
+    "Run nix-store --gc",
+  ]);
   expect(app.menu()?.[1]?.disabled).toBe(true);
+  expect(app.menu()?.[5]?.disabled).toBe(true);
   expect(checked()).toEqual(["System"]);
   await app.chooseMenuItem("Dark");
   await app.press("label:Main Menu");
   await app.chooseMenuItem("Scan at Startup");
   await app.press("label:Main Menu");
-  expect(checked()).toEqual(["Scan at Startup", "Dark"]);
+  await app.chooseMenuItem("Ask After Trash");
+  await app.press("label:Main Menu");
+  expect(checked()).toEqual(["Scan at Startup", "Dark", "Ask After Trash"]);
 });
 
 test("the saved appearance is checked at start", async () => {

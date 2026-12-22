@@ -23,7 +23,7 @@ Desktop app to find and clean build output: Rust `target/`, Node `node_modules/`
 
 - Idiomatic TSX for NSH (Native Shell).
 - Use `type`, not `interface`.
-- `src/components/` holds general components that any part uses. `src/views/` holds view-specific UI that uses the store.
+- `src/components/` holds general components that any part uses. They take plain props, never the store. `src/views/` holds view-specific UI that uses the store.
 - Keep a helper in the file that uses it. If two or more files use it, put it in `src/utils.ts`. Do the same for types or a constant, in `src/model.ts`.
 - Put a test next to its code: `{name}.test.ts` for `{name}.tsx`, `src/utils.test.ts` for `src/utils.ts`.
 - Keep the type of a component's props with that component.

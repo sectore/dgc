@@ -99,5 +99,16 @@ Other trees:
 | Move   | To the trash only. Never a permanent delete.                                                                                                                                                               |
 | Check  | Each output again, right before its move: a folder, or a link that Nix lists as a root to a store path (roots read again), inside a selected scan folder, on the disk of its project, with its marker next to it, no file tracked by Git, no other disk mounted inside. |
 | Fail   | The output stays. The other outputs of its project still move.                                                                                                                                             |
-| Nix    | A link moves itself, never its store path. devgc runs no Nix command. |
+| Nix    | A link moves itself, never its store path. The trash runs no Nix command. |
 | Result | A moved folder leaves its project with its size. A project with all folders moved leaves the selection; a failed one stays selected. A row: partial if some folders moved and some failed; failed if none moved. Kept until the next scan. |
+
+## Nix GC
+
+| Topic   | Rule |
+| ------- | ---- |
+| Command | `nix-store --gc`, no flags, only on a press. The only Nix command devgc runs. Found in `PATH`, then in `/run/current-system/sw/bin`, `/nix/var/nix/profiles/default/bin`, `~/.nix-profile/bin`. Not found: an error. |
+| Undo    | None: the GC deletes store paths for good. Nix builds them again from the project. |
+| Ask     | After a trash that moved a Nix output (a root link, or a folder that holds roots), with the ask setting on: a toast asks to run the GC. Skip, a time out or another toast: no GC. Not while a GC runs. |
+| Setting | The ask setting, not chosen yet: on if `nix-store` is found at start. A choice is saved; then no check at start. |
+| Run     | From the ask toast or the menu, the menu with no confirmation. One GC at a time. A trash or a scan may run during it. No cancel. |
+| Size    | No store path is sized. Sizes, sorts, filters and totals count only what the trash moves. |

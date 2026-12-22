@@ -9,7 +9,7 @@
 //! shares its progress and each sized project ([`Shared`]), and ends early on a cancel.
 
 use crate::config::{Output, Rule};
-use crate::nix::Roots;
+use crate::nix::roots::Roots;
 use crate::platform::{self, NixPaths};
 use globset::{Glob, GlobSet, GlobSetBuilder};
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -51,9 +51,9 @@ pub enum Root {
     Not,
     /// A folder that is a GC root or holds one (`.direnv`).
     Holds,
-    /// A link that Nix lists as a GC root, to the store path `target`. `target_bytes`: the size
-    /// of that path alone; a trash does not free it, a GC may.
-    Link { target: PathBuf, target_bytes: u64 },
+    /// A link that Nix lists as a GC root, to a store path. The store path is not sized: no
+    /// number of it is close to what a GC frees.
+    Link,
 }
 
 /// What outputs take on disk.
@@ -172,14 +172,7 @@ pub fn scan(root: &Path, rules: &[Rule], nix: &NixPaths, shared: &Shared) -> io:
                     continue;
                 }
                 let (measured, root) = if link {
-                    let target = fs::read_link(&path).unwrap_or_default();
-                    // The store is no scan folder: what it can't read is not reported.
-                    let target_bytes = measure(&target, &mut Vec::new(), &shared.cancel).bytes;
-                    let root = Root::Link {
-                        target,
-                        target_bytes,
-                    };
-                    (link_size(&path), root)
+                    (link_size(&path), Root::Link)
                 } else {
                     let root = if roots.within(&path) {
                         Root::Holds
@@ -461,7 +454,7 @@ mod tests {
     }
 
     #[test]
-    fn a_nix_root_link_is_an_output_with_its_target_size() {
+    fn a_nix_root_link_is_an_output_sized_as_a_file() {
         let tmp = tempfile::tempdir().unwrap();
         // Physical, as Nix lists roots.
         let root = fs::canonicalize(tmp.path()).unwrap();
@@ -487,15 +480,7 @@ mod tests {
         };
         assert_eq!(result.path, at("p/result"));
         assert!(result.bytes < 8192, "{result:?}");
-        let Root::Link {
-            target,
-            target_bytes,
-        } = &result.root
-        else {
-            panic!("{result:?}")
-        };
-        assert_eq!(target, &at(".store/abc-pkg"));
-        assert!(*target_bytes >= 8192, "{result:?}");
+        assert_eq!(result.root, Root::Link);
         let [direnv] = &outputs("direnv")[..] else {
             panic!("{:?}", outputs("direnv"))
         };

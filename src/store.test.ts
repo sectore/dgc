@@ -466,12 +466,16 @@ const fakeDisk = ({
   load = async () => kinds,
   scans = {},
   trash = async (projects, onResult) => projects.forEach(() => onResult({ state: "removed" })),
+  gc = async () => "0 store paths deleted, 0.00 MiB freed",
+  nix = true,
 }: {
   picked?: string | null;
   missing?: string[];
   load?: () => Promise<Kind[]>;
   scans?: Record<string, FolderFound | Error>;
   trash?: (projects: FoundProject[], onResult: (result: TrashResult) => void) => Promise<void>;
+  gc?: (onLine: (line: string) => void) => Promise<string>;
+  nix?: boolean;
 } = {}): Disk & { asked: string[][]; scanned: string[] } => {
   const asked: string[][] = [];
   const scanned: string[] = [];
@@ -495,6 +499,8 @@ const fakeDisk = ({
     loadKinds: load,
     trashProjects: (projects, _, onResult) => trash(projects, onResult),
     openFolder: async () => {},
+    hasNix: () => nix,
+    runGc: (onLine) => gc(onLine),
     configPath: () => ({ shown: "~/.config/devgc/config.toml", full: "/home/u/.config/devgc/config.toml" }),
   };
 };
@@ -857,4 +863,93 @@ test("a project without outputs is listed and counted, but not selectable", asyn
   const row = s.visible().find((r) => r.path === "~/code/b");
   if (!row) throw new Error("a row");
   expect(row.empty).toBe(true);
+});
+
+/** A project with one Nix output: a root link, or a folder that holds roots. */
+const nixProject = (path: string, root: Root): FoundProject => ({
+  ...found(path, "rust", 0),
+  outputs: [{ path: `${path}/${root.is === "link" ? "result" : ".direnv"}`, bytes: 0, root }],
+});
+
+/** Selects the row at `path` and trashes it. */
+async function trashRow(s: Store, path: string) {
+  const row = s.visible().find((r) => r.path === path);
+  if (!row) throw new Error(`a row at ${path}`);
+  s.setSelected(row, true);
+  await s.trash([row]);
+}
+
+/** A scanned store with a Nix project `~/code/n` and a plain one `~/code/p`. */
+async function nixStore(askGc: boolean | null, disk: Parameters<typeof fakeDisk>[0] = {}) {
+  const scans = {
+    "~/code": {
+      projects: [
+        nixProject("~/code/n", { is: "link" }),
+        nixProject("~/code/d", { is: "holds" }),
+        found("~/code/p", "rust", 10),
+      ],
+      unreadable: [],
+    },
+  };
+  const s = createStore({ ...settingsWith(folder("~/code", true)), askGc }, fakeDisk({ scans, ...disk }));
+  await s.loadKinds();
+  await s.scan();
+  return s;
+}
+
+test("a trash that moves Nix outputs asks for the GC; without a choice, only if Nix is found", async () => {
+  for (const [askGc, nix, asks] of [
+    [null, true, true],
+    [null, false, false],
+    [true, false, true],
+    [false, true, false],
+  ] as const) {
+    const s = await nixStore(askGc, { nix });
+    await trashRow(s, "~/code/p");
+    expect(s.gc().state).toBe("idle");
+    await trashRow(s, "~/code/n");
+    expect(s.gc().state).toBe(asks ? "ask" : "idle");
+    expect(s.note()?.of).toBe(asks ? "gc" : undefined);
+    expect(s.toSettings().askGc).toBe(askGc);
+  }
+});
+
+test("Skip runs no GC", async () => {
+  let runs = 0;
+  const s = await nixStore(true, { gc: async () => `${++runs} store paths deleted` });
+  await trashRow(s, "~/code/n");
+  s.forgetNote();
+  expect(s.gc().state).toBe("idle");
+  expect(s.note()).toBe(null);
+  expect(runs).toBe(0);
+});
+
+test("Run keeps the toast and runs the GC; a trash during it does not ask", async () => {
+  const s = await nixStore(true, {
+    gc: async (onLine) => {
+      onLine("deleting '/nix/store/abc-x'");
+      expect(s.gc()).toEqual({ state: "running", line: "deleting '/nix/store/abc-x'" });
+      await trashRow(s, "~/code/d");
+      expect(s.gc().state).toBe("running");
+      return "1 store paths deleted, 6.00 MiB freed";
+    },
+  });
+  await trashRow(s, "~/code/n");
+  const id = s.note()?.id;
+  s.noteAction();
+  expect(s.note()?.id).toBe(id);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(s.gc()).toEqual({ state: "ended", ok: true, line: "1 store paths deleted, 6.00 MiB freed" });
+  expect(s.note()?.id).toBe(id);
+});
+
+test("a failed GC shows its error", async () => {
+  const s = await nixStore(false, {
+    gc: async () => {
+      throw new Error("error: no access");
+    },
+  });
+  await s.runGc();
+  expect(s.gc()).toEqual({ state: "ended", ok: false, line: "error: no access" });
+  expect(s.note()?.of).toBe("gc");
 });
