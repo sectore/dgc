@@ -4,82 +4,137 @@
   DEV GARBAGE COLLECTOR
 </p>
 
-A desktop app ([Native Shell](https://nsh.dev/), Linux first) that finds build output in your dev folders,
-shows how much space it takes, and cleans the parts you pick:
+A native desktop app, built with [NSH](https://nsh.dev/), that frees disk space in your dev projects.
 
-- **Rust**: `target/` folders
-- **Node**: local `node_modules/` folders (npm, pnpm, bun, yarn)
-- **Nix roots**: `result` links and direnv devShell roots, which keep builds alive in `/nix/store`
+You always decide: folders to scan, which kinds of projects, what goes to the trash.
 
-devgc never deletes a file permanently. You can restore everything that it removes from the trash. Only the Nix GC
-(`nix-store --gc`, on your press) deletes store paths permanently; Nix builds them again from the project.
+`nix-store --gc` support is built in.
 
-## Platforms
+**Safety first:** DGC never permanently deletes anything from a project. You can restore it all from the trash.
 
-devgc runs on **Linux** only for now. NSH also targets macOS and Windows, and ports are welcome as
-contributions. All code that depends on the operating system is in one file,
-[`ext/devgc-native/src/platform.rs`](ext/devgc-native/src/platform.rs): its first lines list what a port adds.
-On another OS, the build stops with a message that points there.
+The one exception: `nix-store --gc` permanently deletes all unused store paths. Nix can build or download them
+again when needed, but the command never runs without your agreement.
 
-## Kinds
+# Table of Contents
 
-devgc finds the kinds in `~/.config/devgc/config.toml` (or in `$XDG_CONFIG_HOME`). Only the kinds of that file
-exist. On the first start, devgc writes its defaults there: **Rust**, **Node**, **Haskell**, **Python**, **direnv**
-and **Nix build**.
-devgc never writes over a file that is there. Restart devgc after an edit.
+- [Kinds](#kinds)
+- [Settings](#settings)
+- [Platforms](#platforms)
+- [Development](#development)
+- [License](#license)
+
+# Kinds
+
+A kind says how to recognize a project (`markers`) and what a clean removes from it (`outputs`).
+
+Kinds live in `~/.config/devgc/config.toml` (or in `$XDG_CONFIG_HOME`). DGC writes its defaults there on the
+first start and never overwrites the file. Add or change kinds as you like, then restart DGC.
+
+## Format
 
 ```toml
 [[kind]]
-id      = "python"                                        # a-z, 0-9 and -
-name    = "Python"                                        # the label in the app
-markers = ["pyproject.toml"]                              # a folder with one of these files is a project
-outputs = [{ path = ".venv", contains = "pyvenv.cfg" }]   # folders next to it that a clean moves to the trash
+id      = "rust"                                             # a-z, 0-9 and -
+name    = "Rust"                                             # label in the app
+markers = ["Cargo.toml"]                                     # a folder with one of these is a project
+outputs = [{ path = "target", contains = "CACHEDIR.TAG" }]   # what a clean moves to the trash
+
+[[kind]]
+id      = "direnv"
+name    = "direnv"
+markers = [".envrc"]
+outputs = [{ path = ".direnv" }]
 ```
 
-- `markers`: file names or globs (`*.cabal`).
-- `outputs`: `path` is a name or glob (`result-*`) next to the marker. `contains` (optional) is a file the build tool writes
-  into that folder, e.g. `CACHEDIR.TAG`, `pyvenv.cfg`, `CMakeCache.txt`. Use it for a common name such as `build`
-  or `env`, so a folder of your own is never cleaned.
-- An error in the file (TOML, a missing or unknown field, a bad kind, no kind) gives no kinds. The kinds box shows
-  the error with its line.
-- To get the defaults of a newer devgc version, delete the file and restart devgc.
-- Hidden folders (name starts with `.`) are not scanned. Add one to the scan folders to scan it.
-- **Nix roots:** an output may be a link only if Nix lists it as a GC root and it points to a store path in
-  `/nix/store` (`result` of `nix build`). A clean moves the link, never the store path. Then devgc asks to run
-  `nix-store --gc` to free the store (also in the main menu): the only Nix command devgc runs.
-  Any kind gets this, e.g. your own devenv kind.
+- All four fields are required.
+- `markers`, `path`: names or globs (`*.cabal`, `result-*`). `path` is next to the marker.
+- `contains` (optional): a file the build tool writes into the output, e.g. `CACHEDIR.TAG`. Use it for common
+  names (`build`, `env`), so your own folders stay.
+- Invalid file: no kinds. The app shows the error and its line.
+- Newer defaults: delete the file and restart.
+- Hidden folders are not scanned. To scan one, add it as a scan folder.
+- Nix roots: a link output counts only if Nix lists it as a GC root into `/nix/store`. A clean moves the link,
+  never the store path.
 
-**For AI agents:** to add a kind, append a `[[kind]]` entry as above, with all four fields. Keep the other entries.
+**AI agents:** to add a kind, append a `[[kind]]` entry. Keep the other entries.
 
-## Settings
+# Settings
 
-devgc saves its settings (appearance, box sizes) when you close it, and the window size while you use it.
-All are in one file:
+DGC saves its settings in one file:
 
-`~/.local/share/io.github.sectore.devgc/storage.json` (or in `$XDG_DATA_HOME`)
+| Platform | Settings file |
+|---|---|
+| Linux | `~/.local/share/io.github.sectore.devgc/storage.json` (or in `$XDG_DATA_HOME`) |
+| macOS | see [Platforms](#platforms) |
+| Windows | see [Platforms](#platforms) |
 
-To reset all settings, close devgc and delete this file.
+To reset all settings, close DGC and delete this file.
 
-## Development
+# Platforms
 
-Tools come from the Nix flake (`nsh`, Rust, `just`). The C compiler, GTK, WebKitGTK and clang come from
-the system's package manager (e.g. `build-essential clang libclang-dev libgtk-4-dev libwebkitgtk-6.0-dev`
-with apt; libclang builds QuickJS's bindings). The flake expects an FHS distribution, not NixOS. Developed and tested on Ubuntu.
+**Linux** only for now. 
+
+**macOS** and **Windows** support might come later. Any contribution for this is *very* welcome!
+
+Note for macOS/Windows devs: NSH builds once, to run native everywhere. DGC's OS-specific code is all in one file,
+[`platform.rs`](ext/devgc-native/src/platform.rs): its first lines list what each system needs. Until a system
+is added, the build stops there with a message that points to it.
+
+NSH's requirements: [macOS](https://nsh.dev/docs/macos/#requirements),
+[Windows](https://nsh.dev/docs/windows/#requirements).
+
+# Development
+
+macOS / Windows users: see [Platforms](#platforms) first.
+
+## System packages
+
+Linux (Ubuntu):
 
 ```sh
-direnv allow   # once per folder: loads the devShell
-just           # lists the commands
+sudo apt install build-essential clang libclang-dev libgtk-4-dev libwebkitgtk-6.0-dev
 ```
 
-| Command | Alias | Group | What it does |
-|---|---|---|---|
-| `just run` | `just r` | dev | run in a GTK window (TSX hot reloads, Rust edits rebuild) |
-| `just test` | `just t` | dev | TSX tests and the crate's tests |
-| `just lint` | `just l` | dev | clippy and TSX type check |
-| `just fmt` | `just f` | dev | format Rust and Nix |
-| `just fmt-check` | | dev | check formatting (used by CI) |
-| `just build` | `just b` | release | bundle and compile the app (`.nsh/out`) |
-| `just package` | `just p` | release | package for Linux (`.nsh/out/<Name>`, `.tar.gz`) |
+## With Nix
 
-CI (`.github/workflows/ci.yml`) runs `fmt-check`, `lint`, `test` and `build` in the same Nix
-dev shell, and caches the Rust builds (saved on `main`, restored on pull requests).
+The flake provides `nsh`, Rust and `just`.
+
+```sh
+direnv allow   # or: nix develop
+just run
+```
+
+## Without Nix
+
+Install these too:
+
+- [NSH 0.10.1](https://github.com/longbridge/nsh/releases/tag/v0.10.1)
+- [Rust](https://www.rust-lang.org/tools/install): `rustup` picks the version from `rust-toolchain.toml`
+- [just](https://just.systems/)
+- [Prettier](https://prettier.io/) and [Alejandra](https://github.com/kamadorueda/alejandra), only for `just fmt`
+
+## Commands
+
+```sh
+just 
+``` 
+
+```hs
+Available recipes:
+    default
+
+    [dev]
+    fmt       # Format Rust, TS and Nix [alias: f]
+    fmt-check # Check formatting of Rust, TS and Nix (CI)
+    lint      # Lint Rust (clippy) and type check TSX [alias: l]
+    run       # Run in a GTK window (TSX hot reloads, Rust edits rebuild) [alias: r]
+    test      # Run the TSX tests and the crate's tests (no path: `nsh test App.tsx` only opens the app) [alias: t]
+
+    [release]
+    build     # Bundle and compile the app (.nsh/out) [alias: b]
+    package   # Package for Linux (.nsh/out/<Name>, .tar.gz) [alias: p]
+```
+
+# License
+
+[MIT](./LICENSE)

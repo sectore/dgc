@@ -1,6 +1,6 @@
 //! Everything that differs per operating system. devgc runs on Linux only for now.
 //!
-//! To port devgc to another OS, add its version of each item here, behind `#[cfg(...)]`:
+//! To add support for another OS, add its version of each item here, behind `#[cfg(...)]`:
 //!
 //! - `config_path`: where `config.toml` is (Windows: `%APPDATA%`; macOS can keep `~/.config`).
 //! - `is_hidden`: a folder the scan leaves out (macOS: also `~/Library`; Windows: the hidden
@@ -14,7 +14,7 @@
 
 #[cfg(not(target_os = "linux"))]
 compile_error!(
-    "devgc runs on Linux only for now: to port it, see ext/devgc-native/src/platform.rs"
+    "devgc runs on Linux only for now: to add your OS, see ext/devgc-native/src/platform.rs"
 );
 
 use std::ffi::OsStr;
