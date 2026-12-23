@@ -2,7 +2,7 @@
 export { Button, type ButtonVariant, IconButton } from "./button";
 export { ButtonBar } from "./button-bar";
 export { Checkbox, CheckRow } from "./checkbox";
-export { CopyButton } from "./copy-button";
+export { CopyButton, createCopy } from "./copy-button";
 export { Icon, type IconName, type Tint } from "./icon";
 export { IconToggle, TextToggle } from "./icon-toggle";
 export { TextButton } from "./link";
@@ -15,5 +15,6 @@ export { ScanButton } from "./scan-button";
 export { Section } from "./section";
 export { SizeBar } from "./sizebar";
 export { Stripes } from "./stripes";
+export { TextAction } from "./text-action";
 export { type Notice, Toaster } from "./toaster";
 export { hint } from "./tooltip";

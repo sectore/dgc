@@ -1,10 +1,11 @@
-import { cleanup, signal, Text, View, type ViewRef } from "nsh";
+import { cleanup, Image, signal, Text, View, type ViewRef } from "nsh";
 // The one feature on `nsh/base` directly: the bar is used once, a `ui/` wrapper would add nothing.
 import { TitleBar as BaseTitleBar } from "nsh/base";
 import { Menu } from "nsh/desktop";
 import { popupMenu } from "../menu";
 import type { Store } from "../store";
 import { IconButton } from "../components";
+import logo from "../components/icons/logo.svg";
 import { barShadow } from "../utils";
 
 type Cell = { index: number; ch: string; bold: boolean };
@@ -77,7 +78,7 @@ function Name() {
 }
 
 /**
- * Our own title bar (with `titleBar: { style: "hidden" }`): the app name and, with `menu`, the `☰` button for the
+ * Our own title bar (with `titleBar: { style: "hidden" }`): the logo, the app name and, with `menu`, the `☰` button for the
  * main menu. The base bar moves the window, does what the system's title bar does on a double click, and sets its
  * own left and right padding to keep clear of the window buttons. So our padding goes on an inner row: padding on
  * the bar itself replaces those insets. No right padding next to the `☰` button: its own padding is the gap, about
@@ -101,6 +102,7 @@ export function TitleBar(props: { store: Store; menu: boolean }) {
   return (
     <BaseTitleBar class="z-10 shrink-0 bg-background" style={{ boxShadow: barShadow("down") }}>
       <View class="min-h-10 flex-1 flex-row items-center justify-between pl-4">
+        <Image src={logo} class="mr-2" style={{ width: 16, height: 16, pointerEvents: "none" }} />
         <Name />
         <If when={props.menu}>
           <View ref={anchor}>

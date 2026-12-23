@@ -491,6 +491,7 @@ export function createStore(saved: Settings, disk: Disk) {
   /** The result of each trashed project, by key, until the next scan. */
   const trashed = signal<ReadonlyMap<string, TrashResult>>(new Map());
   const gc = signal<Gc>(NO_GC);
+  const aboutOpen = signal(false);
 
   const activeKinds = computed(() => kindList().filter((k) => kinds().has(k.id)));
 
@@ -817,6 +818,10 @@ export function createStore(saved: Settings, disk: Disk) {
     },
     setScanAtStart(on: boolean) {
       scanAtStart.set(on);
+    },
+    aboutOpen,
+    setAboutOpen(open: boolean) {
+      aboutOpen.set(open);
     },
     askGc,
     setAskGc(on: boolean) {

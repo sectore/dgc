@@ -1,4 +1,4 @@
-import { appInfo, openUrl, platform } from "nsh";
+import { platform } from "nsh";
 import { isAvailable, type MenuItem } from "nsh/desktop";
 import { APPEARANCES, type Appearance } from "./model";
 import type { Store } from "./store";
@@ -33,17 +33,11 @@ const nixItems = (s: Store): MenuItem[] => [
   { label: "Run Now", disabled: s.gc().state === "running", onSelect: () => void s.runGc() },
 ];
 
-const REPOSITORY = "https://github.com/sectore/devgc";
-
-/** The version (`version` of nsh.json; later: a link to its release page) and the link to the repository. */
-const aboutItems = (): MenuItem[] => [
-  { label: `Version ${appInfo().version}`, disabled: true },
-  { label: "View Source on GitHub", onSelect: () => void openUrl(REPOSITORY) },
-];
+const aboutItem = (s: Store): MenuItem => ({ label: "About DGC", onSelect: () => s.setAboutOpen(true) });
 
 /**
  * The `☰` menu: Scan at Startup, then sections with a title that is not an item, as the NSH design guide shows. Nix
- * after them: an add-on. The version and the link last.
+ * after them: an add-on. About last.
  */
 export function popupMenu(s: Store): MenuItem[] {
   return [
@@ -55,11 +49,11 @@ export function popupMenu(s: Store): MenuItem[] {
     { label: "nix-store --gc", disabled: true },
     ...nixItems(s),
     { type: "separator" },
-    ...aboutItems(),
+    aboutItem(s),
   ];
 }
 
-/** macOS's menu bar: the app menu with Scan at Startup, nix-store --gc and the version and link, then View with Appearance as a submenu. */
+/** macOS's menu bar: the app menu with Scan at Startup, nix-store --gc and About, then View with Appearance as a submenu. */
 export function applicationMenu(s: Store): MenuItem[] {
   return [
     {
@@ -68,7 +62,7 @@ export function applicationMenu(s: Store): MenuItem[] {
         scanAtStartItem(s),
         { label: "nix-store --gc", submenu: nixItems(s) },
         { type: "separator" },
-        ...aboutItems(),
+        aboutItem(s),
         { type: "separator" },
         { role: "quit" },
       ],

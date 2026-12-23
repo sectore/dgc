@@ -18,6 +18,7 @@ import { Projects } from "./views/projects";
 import { Totals } from "./views/total";
 import { Sidebar } from "./views/sidebar";
 import { TitleBar } from "./views/titlebar";
+import { About } from "./views/about";
 
 /** The GC toast of `gc`; `null` while no GC is asked for or ran. */
 function gcNotice(id: string, gc: Gc): Notice | null {
@@ -187,6 +188,7 @@ export function App() {
           </ResizablePanel>
         </Resizable>
       </View>
+      <About store={store} />
       <Toaster notice={toNotice(store.note(), store.gc())} onAction={store.noteAction} onClose={store.forgetNote} />
     </View>
   );
