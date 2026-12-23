@@ -1,4 +1,8 @@
-# devgc — dev garbage collector
+<p align="center">
+  <img src="src/components/icons/logo.svg" width="96" alt="dgc logo"><br><br>
+  <strong>DGC</strong><br>
+  DEV GARBAGE COLLECTOR
+</p>
 
 A desktop app ([Native Shell](https://nsh.dev/), Linux first) that finds build output in your dev folders,
 shows how much space it takes, and cleans the parts you pick:
