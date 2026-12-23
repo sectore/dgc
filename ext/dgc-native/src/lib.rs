@@ -12,7 +12,6 @@ mod scan;
 mod trash;
 
 use config::{KindInfo, Rule};
-use nsh_core::file_dialog::OpenDialog;
 use nsh_core::prelude::*;
 use std::fs::{self, File};
 use std::io::{self, ErrorKind, Write};
@@ -374,13 +373,12 @@ impl Folders {
     /// `sys` is filled in by the call, not passed from TSX.
     pub async fn pick(sys: System) -> Result<Option<String>, String> {
         let home = home(&sys);
-        let dialog = OpenDialog::folders()
+        let picked = file_dialog()
             .title("Add folder")
-            .button_label("Add");
-        let picked = pick_paths(dialog).await?;
-        Ok(picked
-            .and_then(|paths| paths.into_iter().next())
-            .map(|path| shown(&path, home.as_deref())))
+            .button_label("Add")
+            .open_folder()
+            .await?;
+        Ok(picked.map(|path| shown(&path, home.as_deref())))
     }
 
     /// The paths of `folders` that are not a folder now (e.g. an unmounted drive).

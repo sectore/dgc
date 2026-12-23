@@ -108,7 +108,7 @@ just run
 
 Install these too:
 
-- [NSH 0.10.1](https://github.com/longbridge/nsh/releases/tag/v0.10.1)
+- [NSH 0.11.0](https://github.com/longbridge/nsh/releases/tag/v0.11.0)
 - [Rust](https://www.rust-lang.org/tools/install): `rustup` picks the version from `rust-toolchain.toml`
 - [just](https://just.systems/)
 - [Prettier](https://prettier.io/) and [Alejandra](https://github.com/kamadorueda/alejandra), only for `just fmt`
