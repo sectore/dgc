@@ -136,8 +136,7 @@ test("the menu switches the appearance, Scan at Startup and Ask to Run After Tra
     "Ask to Run After Trash",
     "Run Now",
   ]);
-  expect(labels[8]).toMatch(/^Version \d/);
-  expect(labels[9]).toBe("View Source on GitHub");
+  expect(labels[8]).toBe("About DGC");
   expect(app.menu()?.[1]?.disabled).toBe(true);
   expect(app.menu()?.[5]?.disabled).toBe(true);
   expect(checked()).toEqual(["System"]);

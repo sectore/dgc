@@ -12,6 +12,23 @@ export const ICON_BUTTON =
 /** How long the check shows after a copy (ms). */
 const COPIED_FOR = 2000;
 
+/** Copies `text` to the clipboard; `copied` is then true for 2 s. Call it in a component. */
+export function createCopy(text: () => string) {
+  const copied = signal(false);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  cleanup(() => clearTimeout(timer));
+
+  async function copy() {
+    // Linux answers "requested": it does not say if the copy worked.
+    if ((await Clipboard.writeText(text())) === "failed") return;
+    copied.set(true);
+    clearTimeout(timer);
+    timer = setTimeout(() => copied.set(false), COPIED_FOR);
+  }
+
+  return { copied, copy };
+}
+
 /**
  * An icon button that copies `text` to the clipboard, then shows a check for 2 s. `icon`: the icon at rest (default:
  * copy). `class` is for layout only; `iconClass` takes `tint-*` classes for the icon (see `Icon`), e.g. `group-hover:`
@@ -24,17 +41,7 @@ export function CopyButton(props: {
   class?: string;
   iconClass?: string;
 }) {
-  const copied = signal(false);
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  cleanup(() => clearTimeout(timer));
-
-  async function copy() {
-    // Linux answers "requested": it does not say if the copy worked.
-    if ((await Clipboard.writeText(props.text)) === "failed") return;
-    copied.set(true);
-    clearTimeout(timer);
-    timer = setTimeout(() => copied.set(false), COPIED_FOR);
-  }
+  const { copied, copy } = createCopy(() => props.text);
 
   return (
     <BaseButton
