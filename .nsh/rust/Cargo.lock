@@ -852,7 +852,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "devgc-native"
+name = "dgc-native"
 version = "0.1.0"
 dependencies = [
  "globset",
@@ -2576,33 +2576,33 @@ dependencies = [
 ]
 
 [[package]]
-name = "nsh-app-devgc-native-android"
+name = "nsh-app-dgc-native-android"
 version = "0.0.0"
 dependencies = [
- "devgc-native",
+ "dgc-native",
  "nsh-base",
  "nsh-core",
  "nsh-platform-android",
 ]
 
 [[package]]
-name = "nsh-app-devgc-native-describe"
+name = "nsh-app-dgc-native-describe"
 version = "0.0.0"
 dependencies = [
- "devgc-native",
- "nsh-app-devgc-native-hack",
+ "dgc-native",
+ "nsh-app-dgc-native-hack",
  "nsh-core",
 ]
 
 [[package]]
-name = "nsh-app-devgc-native-hack"
+name = "nsh-app-dgc-native-hack"
 version = "0.0.0"
 
 [[package]]
-name = "nsh-app-devgc-native-ios-app"
+name = "nsh-app-dgc-native-ios-app"
 version = "0.0.0"
 dependencies = [
- "devgc-native",
+ "dgc-native",
  "nsh-base",
  "nsh-core",
  "nsh-ios-app",
@@ -2610,11 +2610,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "nsh-app-devgc-native-ios-host"
+name = "nsh-app-dgc-native-ios-host"
 version = "0.0.0"
 dependencies = [
- "devgc-native",
- "nsh-app-devgc-native-hack",
+ "dgc-native",
+ "nsh-app-dgc-native-hack",
  "nsh-base",
  "nsh-core",
  "nsh-ios-host",
@@ -2622,10 +2622,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "nsh-app-devgc-native-linux-app"
+name = "nsh-app-dgc-native-linux-app"
 version = "0.0.0"
 dependencies = [
- "devgc-native",
+ "dgc-native",
  "nsh-base",
  "nsh-core",
  "nsh-linux-app",
@@ -2633,11 +2633,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "nsh-app-devgc-native-linux-host"
+name = "nsh-app-dgc-native-linux-host"
 version = "0.0.0"
 dependencies = [
- "devgc-native",
- "nsh-app-devgc-native-hack",
+ "dgc-native",
+ "nsh-app-dgc-native-hack",
  "nsh-base",
  "nsh-core",
  "nsh-linux-host",
@@ -2645,10 +2645,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "nsh-app-devgc-native-macos-app"
+name = "nsh-app-dgc-native-macos-app"
 version = "0.0.0"
 dependencies = [
- "devgc-native",
+ "dgc-native",
  "nsh-base",
  "nsh-core",
  "nsh-macos-app",
@@ -2656,11 +2656,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "nsh-app-devgc-native-macos-host"
+name = "nsh-app-dgc-native-macos-host"
 version = "0.0.0"
 dependencies = [
- "devgc-native",
- "nsh-app-devgc-native-hack",
+ "dgc-native",
+ "nsh-app-dgc-native-hack",
  "nsh-base",
  "nsh-core",
  "nsh-macos-host",
@@ -2668,31 +2668,31 @@ dependencies = [
 ]
 
 [[package]]
-name = "nsh-app-devgc-native-test"
+name = "nsh-app-dgc-native-test"
 version = "0.0.0"
 dependencies = [
- "devgc-native",
- "nsh-app-devgc-native-hack",
+ "dgc-native",
+ "nsh-app-dgc-native-hack",
  "nsh-base",
  "nsh-core",
  "nsh-testing",
 ]
 
 [[package]]
-name = "nsh-app-devgc-native-web"
+name = "nsh-app-dgc-native-web"
 version = "0.0.0"
 dependencies = [
- "devgc-native",
+ "dgc-native",
  "nsh-base",
  "nsh-core",
  "nsh-platform-web",
 ]
 
 [[package]]
-name = "nsh-app-devgc-native-windows-app"
+name = "nsh-app-dgc-native-windows-app"
 version = "0.0.0"
 dependencies = [
- "devgc-native",
+ "dgc-native",
  "nsh-base",
  "nsh-core",
  "nsh-platform-windows",
@@ -2700,11 +2700,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "nsh-app-devgc-native-windows-host"
+name = "nsh-app-dgc-native-windows-host"
 version = "0.0.0"
 dependencies = [
- "devgc-native",
- "nsh-app-devgc-native-hack",
+ "dgc-native",
+ "nsh-app-dgc-native-hack",
  "nsh-base",
  "nsh-core",
  "nsh-platform-windows",

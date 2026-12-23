@@ -1,5 +1,5 @@
 {
-  description = "devgc (NSH app) devShell";
+  description = "DGC (NSH app) devShell";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";

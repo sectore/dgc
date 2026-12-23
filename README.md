@@ -27,7 +27,7 @@ again when needed, but the command never runs without your agreement.
 
 A kind says how to recognize a project (`markers`) and what a clean removes from it (`outputs`).
 
-Kinds live in `~/.config/devgc/config.toml` (or in `$XDG_CONFIG_HOME`). DGC writes its defaults there on the
+Kinds live in `~/.config/dgc/config.toml` (or in `$XDG_CONFIG_HOME`). DGC writes its defaults there on the
 first start and never overwrites the file. Add or change kinds as you like, then restart DGC.
 
 ## Format
@@ -64,7 +64,7 @@ DGC saves its settings in one file:
 
 | Platform | Settings file |
 |---|---|
-| Linux | `~/.local/share/io.github.sectore.devgc/storage.json` (or in `$XDG_DATA_HOME`) |
+| Linux | `~/.local/share/io.github.sectore.dgc/storage.json` (or in `$XDG_DATA_HOME`) |
 | macOS | see [Platforms](#platforms) |
 | Windows | see [Platforms](#platforms) |
 
@@ -77,7 +77,7 @@ To reset all settings, close DGC and delete this file.
 **macOS** and **Windows** support might come later. Any contribution for this is *very* welcome!
 
 Note for macOS/Windows devs: NSH builds once, to run native everywhere. DGC's OS-specific code is all in one file,
-[`platform.rs`](ext/devgc-native/src/platform.rs): its first lines list what each system needs. Until a system
+[`platform.rs`](ext/dgc-native/src/platform.rs): its first lines list what each system needs. Until a system
 is added, the build stops there with a message that points to it.
 
 NSH's requirements: [macOS](https://nsh.dev/docs/macos/#requirements),

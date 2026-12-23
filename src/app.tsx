@@ -6,7 +6,7 @@ import {
   type Root as NativeRoot,
   type Rules,
   type TrashResult as NativeTrashResult,
-} from "devgc-native";
+} from "dgc-native";
 import { effect, setColorScheme, View } from "nsh";
 import { Application, Menu } from "nsh/desktop";
 import { applicationMenu, menuPlace } from "./menu";

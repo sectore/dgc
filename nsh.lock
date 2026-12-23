@@ -2,10 +2,10 @@
   "version": 2,
   "packages": [
     {
-      "name": "devgc-native",
+      "name": "dgc-native",
       "version": "0.1.0",
-      "path": "ext/devgc-native",
-      "module": "devgc-native"
+      "path": "ext/dgc-native",
+      "module": "dgc-native"
     }
   ]
 }

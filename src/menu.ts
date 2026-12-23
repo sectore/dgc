@@ -57,7 +57,7 @@ export function popupMenu(s: Store): MenuItem[] {
 export function applicationMenu(s: Store): MenuItem[] {
   return [
     {
-      label: "devgc",
+      label: "DGC",
       submenu: [
         scanAtStartItem(s),
         { label: "nix-store --gc", submenu: nixItems(s) },
