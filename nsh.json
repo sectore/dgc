@@ -1,19 +1,19 @@
 {
-  "name": "devgc",
-  "id": "io.github.sectore.devgc",
+  "name": "DGC",
+  "id": "io.github.sectore.dgc",
   "version": "0.1.0",
   "build": 1,
   "theme": "theme.json",
   "window": {
-    "title": "devgc",
+    "title": "DGC",
     "defaultSize": { "width": 1100, "height": 760 },
     "minSize": { "width": 820, "height": 520 },
     "restoreBounds": true,
     "titleBar": { "style": "hidden", "height": 40 }
   },
   "dependencies": {
-    "devgc-native": {
-      "path": "ext/devgc-native"
+    "dgc-native": {
+      "path": "ext/dgc-native"
     }
   }
 }

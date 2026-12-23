@@ -106,7 +106,7 @@ Other trees:
 
 | Topic   | Rule |
 | ------- | ---- |
-| Command | `nix-store --gc`, no flags, only on a press. The only Nix command devgc runs. Found in `PATH`, then in `/run/current-system/sw/bin`, `/nix/var/nix/profiles/default/bin`, `~/.nix-profile/bin`. Not found: an error. |
+| Command | `nix-store --gc`, no flags, only on a press. The only Nix command DGC runs. Found in `PATH`, then in `/run/current-system/sw/bin`, `/nix/var/nix/profiles/default/bin`, `~/.nix-profile/bin`. Not found: an error. |
 | Undo    | None: the GC deletes store paths for good. Nix builds them again from the project. |
 | Ask     | After a trash that moved a Nix output (a root link, or a folder that holds roots), with the ask setting on: a toast asks to run the GC. Skip, a time out or another toast: no GC. Not while a GC runs. |
 | Setting | The ask setting, not chosen yet: on if `nix-store` is found at start. A choice is saved; then no check at start. |

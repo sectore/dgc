@@ -56,7 +56,7 @@ jobs:
           # state, not with our dependencies.
           key: ${{ hashFiles('**/Cargo.lock', 'flake.lock', '!**/target/**', '!**/node_modules/**') }}
           # nsh's generated workspace: it has all dependencies, also those of
-          # ext/devgc-native. List only this one: rust-cache cleans the target
+          # ext/dgc-native. List only this one: rust-cache cleans the target
           # dir once per workspace and removes what that workspace does not have.
           # Its manifest exists only after nsh ran.
           workspaces: .nsh/rust -> ../../target

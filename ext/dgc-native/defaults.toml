@@ -1,5 +1,5 @@
-# devgc: the kinds of build output to find. Format: https://github.com/sectore/devgc#kinds
-# Delete this file to get the current defaults of a new devgc version.
+# DGC: the kinds of build output to find. Format: https://github.com/sectore/dgc#kinds
+# Delete this file to get the current defaults of a new DGC version.
 
 [[kind]]
 id      = "rust"

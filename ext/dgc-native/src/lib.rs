@@ -1,6 +1,6 @@
 //! The app's Rust, an nshm of its own (`nsh.json` `"dependencies"`): what
-//! `App.tsx` imports from `devgc-native`. Their TypeScript declarations are
-//! generated from these types into `.nsh/types/devgc-native.d.ts`.
+//! `App.tsx` imports from `dgc-native`. Their TypeScript declarations are
+//! generated from these types into `.nsh/types/dgc-native.d.ts`.
 //!
 //! Paths cross to TSX in the form the app shows and saves: `~` or `~/…` under
 //! the home folder, else absolute.
@@ -21,8 +21,8 @@ use std::sync::atomic::Ordering::Relaxed;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, UNIX_EPOCH};
 
-/// What the nshm exports to TSX, imported from `devgc-native`.
-#[native_module("devgc-native")]
+/// What the nshm exports to TSX, imported from `dgc-native`.
+#[native_module("dgc-native")]
 fn native(registry: &mut Registry) {
     registry.module::<Folders>();
     registry.module::<Kinds>();
@@ -36,7 +36,7 @@ pub struct Kinds;
 
 #[module]
 impl Kinds {
-    /// The rules of `~/.config/devgc/config.toml`. Without that file, writes the defaults there
+    /// The rules of `~/.config/dgc/config.toml`. Without that file, writes the defaults there
     /// first. Errors: the file can't be read or written, or has a problem (with its line).
     /// Headless tests (no app data folder) get the defaults and touch no file.
     ///
@@ -545,7 +545,7 @@ mod tests {
     #[test]
     fn read_or_create_writes_the_defaults_once() {
         let tmp = tempfile::tempdir().unwrap();
-        let path = tmp.path().join("devgc/config.toml");
+        let path = tmp.path().join("dgc/config.toml");
         assert_eq!(read_or_create(&path).unwrap(), config::DEFAULTS);
         fs::write(&path, "own").unwrap();
         assert_eq!(read_or_create(&path).unwrap(), "own");

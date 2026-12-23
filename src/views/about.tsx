@@ -5,7 +5,7 @@ import { createCopy, IconButton, TextAction } from "../components";
 import logo from "../components/icons/logo.svg";
 import type { Store } from "../store";
 
-const REPOSITORY = "https://github.com/sectore/devgc";
+const REPOSITORY = "https://github.com/sectore/dgc";
 
 /** The About box: logo, name, version and the link to the repository. */
 export function About(props: { store: Store }) {

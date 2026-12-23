@@ -501,7 +501,7 @@ const fakeDisk = ({
     openFolder: async () => {},
     hasNix: () => nix,
     runGc: (onLine) => gc(onLine),
-    configPath: () => ({ shown: "~/.config/devgc/config.toml", full: "/home/u/.config/devgc/config.toml" }),
+    configPath: () => ({ shown: "~/.config/dgc/config.toml", full: "/home/u/.config/dgc/config.toml" }),
   };
 };
 

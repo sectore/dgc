@@ -2,7 +2,7 @@
 //!
 //! Right before the outputs of a project go to the trash, [`check`] proves again on the disk that
 //! each one is build output. An output that fails its check stays. Never a permanent delete: every
-//! trash can be undone. [`trash`] has the only `move_to_trash` call of devgc, and
+//! trash can be undone. [`trash`] has the only `move_to_trash` call of DGC, and
 //! it trashes only the paths that `check` returned. A Nix root link moves itself, never its
 //! target; the store frees its target only on the user's next GC.
 

@@ -1,4 +1,4 @@
-//! Everything that differs per operating system. devgc runs on Linux only for now.
+//! Everything that differs per operating system. DGC runs on Linux only for now.
 //!
 //! To add support for another OS, add its version of each item here, behind `#[cfg(...)]`:
 //!
@@ -14,7 +14,7 @@
 
 #[cfg(not(target_os = "linux"))]
 compile_error!(
-    "devgc runs on Linux only for now: to add your OS, see ext/devgc-native/src/platform.rs"
+    "DGC runs on Linux only for now: to add your OS, see ext/dgc-native/src/platform.rs"
 );
 
 use std::ffi::OsStr;
@@ -22,13 +22,13 @@ use std::fs::Metadata;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
-/// `$XDG_CONFIG_HOME/devgc/config.toml`, else `~/.config/devgc/config.toml`.
+/// `$XDG_CONFIG_HOME/dgc/config.toml`, else `~/.config/dgc/config.toml`.
 pub fn config_path(home: Option<&Path>) -> Option<PathBuf> {
     let base = std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
         .or_else(|| home.map(|h| h.join(".config")))?;
-    Some(base.join("devgc").join("config.toml"))
+    Some(base.join("dgc").join("config.toml"))
 }
 
 /// Whether the scan leaves out a folder of this name: it starts with `.`.

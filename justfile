@@ -1,6 +1,6 @@
-# devgc: TSX UI (App.tsx) with Rust scanning/cleaning (ext/devgc-native)
+# DGC: TSX UI (App.tsx) with Rust scanning/cleaning (ext/dgc-native)
 
-crate := "ext/devgc-native"
+crate := "ext/dgc-native"
 
 # Verbose nsh in every recipe (also in CI, which runs these recipes): all log lines, Cargo's
 # full output and the hosts' own, as they come. Same as `nsh -v`.

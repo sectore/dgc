@@ -1,4 +1,4 @@
-//! The Nix GC, `nix-store --gc`: the one Nix command devgc runs, on the user's press. Plain, no
+//! The Nix GC, `nix-store --gc`: the one Nix command DGC runs, on the user's press. Plain, no
 //! flags: Nix's own roots, temp roots and lock apply. Its output is plain lines, no input.
 
 use std::ffi::OsStr;
