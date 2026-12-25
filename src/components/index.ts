@@ -9,7 +9,7 @@ export { TextButton } from "./link";
 export { ListRow, PressRow } from "./list-row";
 export { ICON_SIZE, CONTROL_HEIGHT, FIELD, FIELD_TEXT, ROW_HOVER_ONLY, TEXT_HEIGHT } from "./look";
 export { OpenButton } from "./open-button";
-export { OpenToggle, PopoverToggle } from "./popover-toggle";
+export { PopoverToggle } from "./popover-toggle";
 export { Resizable, ResizablePanel } from "./resizable";
 export { ScanButton } from "./scan-button";
 export { Section } from "./section";

@@ -58,7 +58,7 @@ Parent `~/a`, nested `~/a/b`:
 | Cleanable   | At least N MB or GB (decimal units).                                                       |
 | Saved       | All filters and their units, on exit. Clear filters keeps the units.                       |
 | Search      | Before the filters: name or path holds the text, case ignored. Not saved.                  |
-| Search keys | Ctrl+F opens. Escape clears, then closes. Closing keeps the text.                          |
+| Search keys | Ctrl+F focuses. Escape clears.                                                             |
 
 | Sort           | Rule                                                                                                       |
 | -------------- | ---------------------------------------------------------------------------------------------------------- |
