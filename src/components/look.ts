@@ -9,6 +9,9 @@ export const CONTROL_HEIGHT = "h-6";
 /** Every text button: 28 pt high. */
 export const TEXT_HEIGHT = "h-7";
 
+/** A row button's `iconClass`: muted, `foreground` while the pointer is on the button. */
+export const MUTED_ICON = "tint-muted-foreground transition-colors group-hover:tint-foreground";
+
 /** Shows its content only while the pointer is on the `group` around it: the path buttons of a row. */
 export const ROW_HOVER_ONLY = "opacity-0 transition-opacity group-hover:opacity-100";
 

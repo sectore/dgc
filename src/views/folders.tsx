@@ -1,8 +1,8 @@
 import { createMotion, type MotionSpec, Text, View } from "nsh";
-import { Button, Icon, IconButton, ScanButton, Section, TextButton } from "../components";
+import { Button, Icon, IconButton, ScanButton, Section, SectionFooter, TextButton } from "../components";
 import type { ScanProgress } from "../model";
 import type { Store } from "../store";
-import { barShadow, formatTime } from "../utils";
+import { formatTime } from "../utils";
 import { FolderList } from "./folders-list";
 
 /** The sand is high, then low (the same icon upside down), then the glass turns clockwise. */
@@ -68,10 +68,7 @@ export function Folders(props: { store: Store }) {
       footer={
         <If when={status()}>
           {(t) => (
-            <View
-              class="-mx-4 -mb-4 -mt-2 flex-row items-center gap-1 bg-card px-4 py-2"
-              style={{ boxShadow: barShadow("up") }}
-            >
+            <SectionFooter>
               <If
                 when={s.progress() !== null}
                 else={
@@ -83,7 +80,7 @@ export function Folders(props: { store: Store }) {
                 <Hourglass />
               </If>
               <Text class="text-xs uppercase text-muted-foreground">{t()}</Text>
-            </View>
+            </SectionFooter>
           )}
         </If>
       }
