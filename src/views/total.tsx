@@ -8,13 +8,20 @@ import { PressRow, Section, SizeBar } from "../components";
 export const headline = (totals: KindTotal[], filter: KindFilter) =>
   sumBytes(filter.size === 0 ? totals : totals.filter((t) => filter.has(t.kind.id)));
 
+/** What the headline size is of: the filtered kind, their number, or all. */
+export function headlineKinds(totals: KindTotal[], filter: KindFilter) {
+  if (filter.size === 0) return "all kinds";
+  const [first, ...rest] = totals.filter((t) => filter.has(t.kind.id));
+  return first && rest.length === 0 ? first.kind.name : `${filter.size} kinds`;
+}
+
 /** Does a press add to the selection? With Cmd on macOS, else with Ctrl. */
 export const isToggle = (modifiers: Modifiers, os: string) => (os === "macos" ? modifiers.platform : modifiers.control);
 
-function TotalRow(props: { name: string; count: number; bytes: number }) {
+function TotalRow(props: { name: string; upper?: boolean; count: number; bytes: number }) {
   return (
     <View class="flex-1 flex-row items-center gap-3">
-      <Text class="flex-1 text-sm text-foreground">{props.name}</Text>
+      <Text class={`flex-1 text-sm text-foreground ${props.upper ? "uppercase" : ""}`}>{props.name}</Text>
       <Text class="w-24 text-right text-sm text-muted-foreground">{projectCount(props.count)}</Text>
       <Text class="w-20 text-right text-sm font-medium text-foreground">{formatBytes(props.bytes)}</Text>
     </View>
@@ -22,8 +29,8 @@ function TotalRow(props: { name: string; count: number; bytes: number }) {
 }
 
 /**
- * The headline (the size and "Space to free"), the bar, then one filter row per selected kind (these scroll).
- * Ctrl+press (Cmd on macOS) on a row or a segment filters to several kinds.
+ * The headline (the size, "Space to free" and of which kinds), the bar, then one filter row per selected kind (these
+ * scroll). Ctrl+press (Cmd on macOS) on a row or a segment filters to several kinds.
  */
 export function Totals(props: { store: Store }) {
   const s = props.store;
@@ -38,6 +45,8 @@ export function Totals(props: { store: Store }) {
         <View class="flex-row items-baseline gap-2">
           <Text class="text-2xl font-semibold uppercase text-card-foreground">{formatBytes(bytes())}</Text>
           <Text class="text-sm font-bold uppercase text-muted-foreground">Space to free</Text>
+          <Text class="text-sm font-bold text-muted-foreground">•</Text>
+          <Text class="text-sm font-bold uppercase text-muted-foreground">{headlineKinds(s.totals(), s.filter())}</Text>
         </View>
         <SizeBar
           state={s.all().count > 0 ? "done" : s.progress() !== null ? "busy" : "idle"}
@@ -54,7 +63,7 @@ export function Totals(props: { store: Store }) {
       </View>
       <Scroll class="mx-2 mt-2 flex-1">
         <PressRow selected={s.filter().size === 0} onPress={() => s.pressKind(null, false)}>
-          <TotalRow name="Total" count={s.all().count} bytes={s.all().bytes} />
+          <TotalRow name="All kinds" upper count={s.all().count} bytes={s.all().bytes} />
         </PressRow>
         <Each of={s.totals()} key={(t) => t.kind.id}>
           {(t, index) => (

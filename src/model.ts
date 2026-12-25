@@ -97,7 +97,7 @@ export type ConfigPath = { shown: string; full: string };
 /** The kinds of `config.toml`, or why there are none. */
 export type KindsConfig = { state: "valid"; kinds: Kind[] } | { state: "invalid"; error: string };
 
-/** The kinds the list is filtered to; empty: no filter (Total). */
+/** The kinds the list is filtered to; empty: no filter (all kinds). */
 export type KindFilter = ReadonlySet<KindId>;
 
 /** The unit of the age filter: it only changes how the age shows. */
