@@ -264,7 +264,6 @@ export function ProjectsTable(props: { store: Store }) {
   const s = props.store;
   const sort = signal<Sort | undefined>(undefined);
   const rows = computed(() => sortRows(s.visible(), sort()));
-  const hasButton = (r: Row) => s.isSelected(r);
 
   return (
     <DataTable
@@ -321,10 +320,10 @@ export function ProjectsTable(props: { store: Store }) {
       selectOnModifierPress={false}
       rowClasses={rows().map((r) => (s.isSelected(r) && !s.isTrashing(r) ? "bg-accent" : ""))}
       onRowPress={({ row, column }) => {
-        // The checkbox and the Trash button take their own press; a press elsewhere on the row toggles it.
+        // A button in a cell takes its own press. The selection column is the checkbox's.
         const r = rows()[row];
         const key = COLUMNS[column ?? -1]?.key;
-        if (!r || s.isTrashing(r) || key === "select" || (key === "bytes" && hasButton(r))) return;
+        if (!r || s.isTrashing(r) || key === "select") return;
         s.setSelected(r, !s.isSelected(r));
       }}
       renderCell={(cell) => {
@@ -373,7 +372,7 @@ export function ProjectsTable(props: { store: Store }) {
         if (cell.key === "bytes") {
           return (
             <Cell busy={striped}>
-              <CleanableCell store={s} row={r} text={cell.text} trash={hasButton(r)} />
+              <CleanableCell store={s} row={r} text={cell.text} trash={s.isSelected(r)} />
             </Cell>
           );
         }
