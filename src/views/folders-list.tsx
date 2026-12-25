@@ -8,6 +8,7 @@ import {
   Icon,
   IconButton,
   ListRow,
+  MUTED_ICON,
   OpenButton,
   ROW_HOVER_ONLY,
   ScanButton,
@@ -115,17 +116,9 @@ export function FolderList(props: { store: Store }) {
                     />
                   </View>
                   <View class={`ml-1 flex-row ${ROW_HOVER_ONLY}`}>
-                    <CopyButton
-                      text={s.fullPath(folder().path)}
-                      label="Copy path"
-                      iconClass="tint-muted-foreground transition-colors group-hover:tint-foreground"
-                    />
+                    <CopyButton text={s.fullPath(folder().path)} label="Copy path" iconClass={MUTED_ICON} />
                     <If when={!s.missing().has(folder().path)}>
-                      <OpenButton
-                        label="Open"
-                        onPress={() => s.openFolder(folder().path)}
-                        iconClass="tint-muted-foreground transition-colors group-hover:tint-foreground"
-                      />
+                      <OpenButton label="Open" onPress={() => s.openFolder(folder().path)} iconClass={MUTED_ICON} />
                     </If>
                   </View>
                 </View>

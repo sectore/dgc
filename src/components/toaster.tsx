@@ -1,6 +1,7 @@
 import { cleanup, effect, Overlay, signal, Text, untracked, View } from "nsh";
 import { Button as BaseButton, Toast, type ToastEntry, ToastManager, ToastStack } from "nsh/base";
 import { CopyButton } from "./copy-button";
+import { MUTED_ICON } from "./look";
 import { Stripes } from "./stripes";
 
 /**
@@ -153,7 +154,7 @@ export function Toaster(props: ToasterProps) {
                           <CopyButton
                             text={notices().get(entry().id)?.detail ?? ""}
                             label="Copy"
-                            iconClass="tint-muted-foreground transition-colors group-hover:tint-foreground"
+                            iconClass={MUTED_ICON}
                           />
                         </If>
                       </View>

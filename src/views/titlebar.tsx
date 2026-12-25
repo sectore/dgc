@@ -1,4 +1,4 @@
-import { cleanup, Image, signal, Text, View, type ViewRef } from "nsh";
+import { cleanup, Image, signal, Text, token, View, type ViewRef } from "nsh";
 // The one feature on `nsh/base` directly: the bar is used once, a `ui/` wrapper would add nothing.
 import { TitleBar as BaseTitleBar } from "nsh/base";
 import { Menu } from "nsh/desktop";
@@ -102,7 +102,11 @@ export function TitleBar(props: { store: Store; menu: boolean }) {
   return (
     <BaseTitleBar class="z-10 shrink-0 bg-background" style={{ boxShadow: barShadow("down") }}>
       <View class="min-h-10 flex-1 flex-row items-center justify-between pl-4">
-        <Image src={logo} class="mr-2" style={{ width: 16, height: 16, pointerEvents: "none" }} />
+        <Image
+          src={logo}
+          class="mr-2"
+          style={{ width: 16, height: 16, tintColor: token("foreground"), pointerEvents: "none" }}
+        />
         <Name />
         <If when={props.menu}>
           <View ref={anchor}>

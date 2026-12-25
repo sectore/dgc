@@ -391,13 +391,13 @@ test("scaleName names the total, one kind or their number", () => {
   expect(scaleName(only("rust", "node"), kinds)).toBe("in 2 kinds");
 });
 
-test("filterOnPress selects one kind, or Total", () => {
+test("filterOnPress selects one kind, or all", () => {
   expect([...filterOnPress(only("rust", "node"), node, false)]).toEqual(["node"]);
   expect([...filterOnPress(only("rust"), null, false)]).toEqual([]);
   expect([...filterOnPress(only("rust"), null, true)]).toEqual([]);
 });
 
-test("filterOnPress with toggle adds and removes kinds, down to Total", () => {
+test("filterOnPress with toggle adds and removes kinds, down to all", () => {
   expect([...filterOnPress(only("rust"), node, true)]).toEqual(["rust", "node"]);
   expect([...filterOnPress(only("rust", "node"), rust, true)]).toEqual(["node"]);
   expect([...filterOnPress(only("rust"), rust, true)]).toEqual([]);

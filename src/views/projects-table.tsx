@@ -12,6 +12,7 @@ import {
   Icon,
   IconButton,
   type IconName,
+  MUTED_ICON,
   OpenButton,
   ROW_HOVER_ONLY,
   Stripes,
@@ -137,8 +138,6 @@ export function nextSort(
   return current.direction === "ascending" ? toSort(key, "descending", picked) : undefined;
 }
 
-const ICON = "tint-muted-foreground transition-colors group-hover:tint-foreground";
-
 /** What a row's mark says: why its folders did not all go to the trash. */
 const markText = (mark: Mark) =>
   `${mark.of === "partial" ? "Not all removed" : "Not removed"}: ${mark.reasons.join("; ")}`;
@@ -181,8 +180,8 @@ function NameCell(props: { store: Store; row: Row }) {
       <View class="flex-row items-center">
         <Text class="min-w-0 shrink truncate text-xs text-muted-foreground">{props.row.path}</Text>
         <View class={`ml-1 flex-row ${ROW_HOVER_ONLY}`}>
-          <CopyButton text={s.fullPath(props.row.path)} label="Copy path" iconClass={ICON} />
-          <OpenButton label="Open" onPress={() => s.openFolder(props.row.path)} iconClass={ICON} />
+          <CopyButton text={s.fullPath(props.row.path)} label="Copy path" iconClass={MUTED_ICON} />
+          <OpenButton label="Open" onPress={() => s.openFolder(props.row.path)} iconClass={MUTED_ICON} />
         </View>
       </View>
     </View>
@@ -264,7 +263,6 @@ export function ProjectsTable(props: { store: Store }) {
   const s = props.store;
   const sort = signal<Sort | undefined>(undefined);
   const rows = computed(() => sortRows(s.visible(), sort()));
-  const hasButton = (r: Row) => s.isSelected(r);
 
   return (
     <DataTable
@@ -321,10 +319,10 @@ export function ProjectsTable(props: { store: Store }) {
       selectOnModifierPress={false}
       rowClasses={rows().map((r) => (s.isSelected(r) && !s.isTrashing(r) ? "bg-accent" : ""))}
       onRowPress={({ row, column }) => {
-        // The checkbox and the Trash button take their own press; a press elsewhere on the row toggles it.
+        // A button in a cell takes its own press. The selection column is the checkbox's.
         const r = rows()[row];
         const key = COLUMNS[column ?? -1]?.key;
-        if (!r || s.isTrashing(r) || key === "select" || (key === "bytes" && hasButton(r))) return;
+        if (!r || s.isTrashing(r) || key === "select") return;
         s.setSelected(r, !s.isSelected(r));
       }}
       renderCell={(cell) => {
@@ -373,7 +371,7 @@ export function ProjectsTable(props: { store: Store }) {
         if (cell.key === "bytes") {
           return (
             <Cell busy={striped}>
-              <CleanableCell store={s} row={r} text={cell.text} trash={hasButton(r)} />
+              <CleanableCell store={s} row={r} text={cell.text} trash={s.isSelected(r)} />
             </Cell>
           );
         }

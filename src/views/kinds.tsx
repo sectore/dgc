@@ -1,5 +1,5 @@
 import { Text, View } from "nsh";
-import { CopyButton, Section } from "../components";
+import { CopyButton, Icon, MUTED_ICON, OpenButton, ROW_HOVER_ONLY, Section, SectionFooter } from "../components";
 import type { Store } from "../store";
 import { KindList } from "./kinds-list";
 
@@ -14,15 +14,16 @@ export function Kinds(props: { store: Store }) {
       footer={
         <If when={s.configPath}>
           {(path) => (
-            <View class="flex-row items-center">
-              <Text class="min-w-0 shrink truncate text-xs text-muted-foreground">{path().shown}</Text>
-              <CopyButton
-                text={path().full}
-                label="Copy path"
-                class="-my-1.5 ml-1"
-                iconClass="tint-muted-foreground transition-colors group-hover:tint-foreground"
-              />
-            </View>
+            <SectionFooter>
+              <View class="group min-w-0 flex-1 flex-row items-center">
+                <Icon name="file-code" tint="muted-foreground" />
+                <Text class="ml-1 min-w-0 shrink truncate text-xs text-muted-foreground">{path().shown}</Text>
+                <View class={`-my-1 ml-1 flex-row ${ROW_HOVER_ONLY}`}>
+                  <CopyButton text={path().full} label="Copy path" iconClass={MUTED_ICON} />
+                  <OpenButton label="Open" onPress={() => s.openFolder(path().full)} iconClass={MUTED_ICON} />
+                </View>
+              </View>
+            </SectionFooter>
           )}
         </If>
       }

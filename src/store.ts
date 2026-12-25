@@ -375,7 +375,7 @@ export function kindTotals(
   });
 }
 
-/** The Total row. `count` is of projects: it can be less than the sum of the kind counts. */
+/** The "All kinds" row. `count` is of projects: it can be less than the sum of the kind counts. */
 export function grandTotal(results: Project[], roots: ReadonlyMap<string, string>, totals: KindTotal[]) {
   return {
     bytes: totals.reduce((n, t) => n + t.bytes, 0),
@@ -403,7 +403,7 @@ export function scaleName(filter: KindFilter, kinds: Kind[]): string {
   return filter.size === 1 ? kindName(kinds, first) : `in ${filter.size} kinds`;
 }
 
-/** The filter after a press on a kind (`null`: Total). A plain press selects only that kind; `toggle` adds or removes it. */
+/** The filter after a press on a kind (`null`: all kinds). A plain press selects only that kind; `toggle` adds or removes it. */
 export function filterOnPress(filter: KindFilter, id: KindId | null, toggle: boolean): KindFilter {
   if (id === null) return new Set();
   return toggle ? withMember(filter, id, !filter.has(id)) : new Set([id]);

@@ -1,6 +1,6 @@
 import { expect, test } from "nsh/test";
 import { type Kind, toKindId } from "../model";
-import { headline, isToggle } from "./total";
+import { headline, headlineKinds, isToggle } from "./total";
 
 const KINDS: Kind[] = [
   { id: toKindId("rust"), name: "Rust" },
@@ -15,6 +15,12 @@ test("headline sums all kinds, one kind or several", () => {
   expect(headline(totals, only())).toBe(17);
   expect(headline(totals, only("rust"))).toBe(4);
   expect(headline(totals, only("rust", "nix-roots"))).toBe(13);
+});
+
+test("headlineKinds names all kinds, one kind or their number", () => {
+  expect(headlineKinds(totals, only())).toBe("all kinds");
+  expect(headlineKinds(totals, only("rust"))).toBe("Rust");
+  expect(headlineKinds(totals, only("rust", "nix-roots"))).toBe("2 kinds");
 });
 
 test("isToggle takes Cmd on macOS, else Ctrl", () => {

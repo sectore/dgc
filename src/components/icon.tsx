@@ -7,9 +7,11 @@ import caretUpDown from "./icons/caret-up-down.svg";
 import check from "./icons/check.svg";
 import checkBold from "./icons/check-bold.svg";
 import copy from "./icons/copy.svg";
+import fileCode from "./icons/file-code.svg";
 import folder from "./icons/folder.svg";
 import funnel from "./icons/funnel.svg";
 import githubLogo from "./icons/github-logo.svg";
+import hourglassSimpleHigh from "./icons/hourglass-simple-high.svg";
 import list from "./icons/list.svg";
 import magnifyingGlass from "./icons/magnifying-glass.svg";
 import plus from "./icons/plus.svg";
@@ -36,9 +38,11 @@ const ICONS = {
   check,
   "check-bold": checkBold,
   copy,
+  "file-code": fileCode,
   folder,
   funnel,
   "github-logo": githubLogo,
+  "hourglass-simple-high": hourglassSimpleHigh,
   list,
   "magnifying-glass": magnifyingGlass,
   plus,
