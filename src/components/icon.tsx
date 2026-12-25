@@ -10,6 +10,7 @@ import copy from "./icons/copy.svg";
 import folder from "./icons/folder.svg";
 import funnel from "./icons/funnel.svg";
 import githubLogo from "./icons/github-logo.svg";
+import hourglassSimpleHigh from "./icons/hourglass-simple-high.svg";
 import list from "./icons/list.svg";
 import magnifyingGlass from "./icons/magnifying-glass.svg";
 import plus from "./icons/plus.svg";
@@ -39,6 +40,7 @@ const ICONS = {
   folder,
   funnel,
   "github-logo": githubLogo,
+  "hourglass-simple-high": hourglassSimpleHigh,
   list,
   "magnifying-glass": magnifyingGlass,
   plus,

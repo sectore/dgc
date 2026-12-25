@@ -1,14 +1,37 @@
-import { Text, View } from "nsh";
-import { Button, IconButton, ScanButton, Section, TextButton } from "../components";
+import { createMotion, type MotionSpec, Text, View } from "nsh";
+import { Button, Icon, IconButton, ScanButton, Section, TextButton } from "../components";
 import type { ScanProgress } from "../model";
 import type { Store } from "../store";
-import { formatTime } from "../utils";
+import { barShadow, formatTime } from "../utils";
 import { FolderList } from "./folders-list";
+
+/** The sand is high, then low (the same icon upside down), then the glass turns clockwise. */
+const TURN: MotionSpec = {
+  duration: 600,
+  easing: "linear",
+  iterations: "infinite",
+  keyframes: [
+    { rotate: 0, offset: 0 },
+    { rotate: 0, offset: 1 / 3 },
+    { rotate: 180, offset: 1 / 3 },
+    { rotate: 180, offset: 2 / 3, easing: "easeInOut" },
+    { rotate: 360, offset: 1 },
+  ],
+};
 
 export const progressText = (p: ScanProgress) =>
   p.sized === null ? `Finding projects… ${p.marked}` : `Sizing ${p.sized} of ${p.marked}`;
 
 export const lastScanText = (time: number) => `Last scan: ${formatTime(time, true)}`;
+
+function Hourglass() {
+  const motion = createMotion({ enter: TURN });
+  return (
+    <View style={motion.style}>
+      <Icon name="hourglass-simple-high" small tint="muted-foreground" />
+    </View>
+  );
+}
 
 /** The scan state at the bottom of the box: the progress, else the last scan (nothing before the first scan). */
 export function Folders(props: { store: Store }) {
@@ -42,7 +65,28 @@ export function Folders(props: { store: Store }) {
       }
       class="flex-1"
       scroll={!empty()}
-      footer={<If when={status()}>{(t) => <Text class="text-xs uppercase text-muted-foreground">{t()}</Text>}</If>}
+      footer={
+        <If when={status()}>
+          {(t) => (
+            <View
+              class="-mx-4 -mb-4 -mt-2 flex-row items-center gap-1 bg-card px-4 py-2"
+              style={{ boxShadow: barShadow("up") }}
+            >
+              <If
+                when={s.progress() !== null}
+                else={
+                  <View class="rotate-180">
+                    <Icon name="hourglass-simple-high" small tint="muted-foreground" />
+                  </View>
+                }
+              >
+                <Hourglass />
+              </If>
+              <Text class="text-xs uppercase text-muted-foreground">{t()}</Text>
+            </View>
+          )}
+        </If>
+      }
     >
       <If
         when={!empty()}
