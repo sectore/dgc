@@ -21,11 +21,11 @@ alias b := build
 build:
     nsh build App.tsx
 
-alias p := package
-# Package for Linux (.nsh/out/<Name>, .tar.gz)
+alias pl := package-linux
+# Package for Linux (.nsh/out/<Name>, .tar.gz, .deb)
 [group('release')]
-package:
-    nsh package App.tsx --target linux
+package-linux:
+    nsh package App.tsx --target linux --format deb
 
 alias t := test
 # Run the TSX tests and the crate's tests (no path: `nsh test App.tsx` only opens the app)
