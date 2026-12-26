@@ -1,6 +1,6 @@
 # DGC
 
-Desktop app to find and clean build output: Rust `target/`, Node `node_modules/` and Nix roots.
+Desktop app to find and clean build output and dependencies: Rust `target/`, Node `node_modules/` and Nix roots.
 
 ## General
 

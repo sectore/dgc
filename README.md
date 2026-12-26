@@ -51,7 +51,8 @@ Want Windows support? Jump in at [#44](https://github.com/sectore/dgc/issues/44)
 
 # Kinds
 
-A kind says how to recognize a project (`markers`) and what a clean removes from it (`outputs`).
+A kind says how to recognize a project (`markers`) and what a clean removes from it (`outputs`), e.g. build output or
+dependencies.
 
 Kinds live in `~/.config/dgc/config.toml` (or in `$XDG_CONFIG_HOME`). If the file does not exist, DGC
 creates it with [these defaults](ext/dgc-native/defaults.toml). They are only a start: change, remove or add kinds as

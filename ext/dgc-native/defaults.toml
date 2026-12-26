@@ -1,4 +1,4 @@
-# DGC: the kinds of build output to find. Format: https://github.com/sectore/dgc#kinds
+# DGC: the kinds of projects to find and what to clean in them. Format: https://github.com/sectore/dgc#kinds
 # Delete this file to get the current defaults of a new DGC version.
 
 [[kind]]
