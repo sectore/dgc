@@ -853,7 +853,7 @@ dependencies = [
 
 [[package]]
 name = "dgc-native"
-version = "0.1.0"
+version = "0.0.0"
 dependencies = [
  "globset",
  "nsh-core",

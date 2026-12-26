@@ -17,11 +17,39 @@ again when needed, but the command never runs without your agreement.
 
 # Table of Contents
 
+- [Platforms](#platforms)
+  - [Installation](#installation)
 - [Kinds](#kinds)
 - [Settings](#settings)
-- [Platforms](#platforms)
 - [Development](#development)
 - [License](#license)
+
+# Platforms
+
+## Linux
+
+### Installation
+
+x86_64 with GTK 4.14 and glibc 2.39 or newer, e.g. Ubuntu 24.04. Downloads are on
+[Releases](https://github.com/sectore/dgc/releases).
+
+Ubuntu, Debian:
+
+```sh
+sudo apt install ./dgc_*_amd64.deb
+```
+
+Remove it with `sudo apt remove dgc`.
+
+Other distributions: install GTK 4 and WebKitGTK 6.0, unpack `dgc-<version>-linux-x86_64.tar.gz` and run `dgc/dgc`.
+
+## macOS
+
+Want macOS support? Jump in at [#43](https://github.com/sectore/dgc/issues/43).
+
+## Windows
+
+Want Windows support? Jump in at [#44](https://github.com/sectore/dgc/issues/44).
 
 # Kinds
 
@@ -70,22 +98,9 @@ DGC saves its settings in one file:
 
 To reset all settings, close DGC and delete this file.
 
-# Platforms
-
-**Linux** only for now. 
-
-**macOS** and **Windows** support might come later. Any contribution for this is *very* welcome!
-
-Note for macOS/Windows devs: NSH builds once, to run native everywhere. DGC's OS-specific code is all in one file,
-[`platform.rs`](ext/dgc-native/src/platform.rs): its first lines list what each system needs. Until a system
-is added, the build stops there with a message that points to it.
-
-NSH's requirements: [macOS](https://nsh.dev/docs/macos/#requirements),
-[Windows](https://nsh.dev/docs/windows/#requirements).
-
 # Development
 
-macOS / Windows users: see [Platforms](#platforms) first.
+macOS and Windows: see [Platforms](#platforms) first.
 
 ## System packages
 
@@ -124,15 +139,15 @@ Available recipes:
     default
 
     [dev]
-    fmt       # Format Rust, TS and Nix [alias: f]
-    fmt-check # Check formatting of Rust, TS and Nix (CI)
-    lint      # Lint Rust (clippy) and type check TSX [alias: l]
-    run       # Run in a GTK window (TSX hot reloads, Rust edits rebuild) [alias: r]
-    test      # Run the TSX tests and the crate's tests (no path: `nsh test App.tsx` only opens the app) [alias: t]
+    fmt           # Format Rust, TS and Nix [alias: f]
+    fmt-check     # Check formatting of Rust, TS and Nix (CI)
+    lint          # Lint Rust (clippy) and type check TSX [alias: l]
+    run           # Run in a GTK window (TSX hot reloads, Rust edits rebuild) [alias: r]
+    test          # Run the TSX tests and the crate's tests (no path: `nsh test App.tsx` only opens the app) [alias: t]
 
     [release]
-    build     # Bundle and compile the app (.nsh/out) [alias: b]
-    package   # Package for Linux (.nsh/out/<Name>, .tar.gz) [alias: p]
+    build         # Bundle and compile the app (.nsh/out) [alias: b]
+    package-linux # Package for Linux (.nsh/out/<Name>, .tar.gz, .deb) [alias: pl]
 ```
 
 # License

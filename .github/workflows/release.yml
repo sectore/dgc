@@ -1,0 +1,71 @@
+name: release
+
+# The version comes from nsh.json, never from the branch name.
+on:
+  push:
+    branches: ["release/**"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GH_TOKEN: ${{ github.token }}
+
+# No cache: a new release branch would start cold anyway.
+# No checks: ci.yml runs them on the release PR.
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+
+      # Before the build: a wrong version fails in seconds.
+      - name: Read the version
+        run: |
+          version=$(jq -er .version nsh.json)
+          if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::nsh.json: \"$version\" is not a semver version"
+            exit 1
+          fi
+          # Empty: no release yet. "true": a draft. "false": published.
+          draft=$(gh release list --limit 1000 --json tagName,isDraft \
+            --jq ".[] | select(.tagName == \"v$version\") | .isDraft")
+          if [ "$draft" = false ]; then
+            echo "::error::v$version is published. Raise the version in nsh.json."
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "DRAFT=$draft" >> "$GITHUB_ENV"
+
+      # The flake takes GTK, WebKitGTK and the C compiler from the system.
+      - name: Install GTK 4, WebKitGTK and clang
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang libclang-dev libgtk-4-dev libwebkitgtk-6.0-dev
+
+      - uses: DeterminateSystems/nix-installer-action@v23
+
+      - name: Package
+        run: nix develop --command just package-linux
+
+      # An existing draft keeps its notes.
+      - name: Draft the release
+        run: |
+          tag="v$VERSION"
+          deb="$RUNNER_TEMP/dgc_${VERSION}_amd64.deb"
+          tar="$RUNNER_TEMP/dgc-$VERSION-linux-x86_64.tar.gz"
+          mv .nsh/out/*.deb "$deb"
+          mv .nsh/out/dgc.tar.gz "$tar"
+          if [ "$DRAFT" = true ]; then
+            gh release upload "$tag" "$deb" "$tar" --clobber
+            gh release edit "$tag" --target "$GITHUB_SHA"
+          else
+            args=(--draft --target "$GITHUB_SHA" --title "DGC $tag" --generate-notes)
+            if [[ $VERSION == *-* ]]; then args+=(--prerelease); fi
+            gh release create "$tag" "$deb" "$tar" "${args[@]}"
+          fi

@@ -1,9 +1,24 @@
 {
-  "name": "DGC",
+  "name": "dgc",
   "id": "io.github.sectore.dgc",
-  "version": "0.1.0",
+  "version": "0.9.0-alpha.1",
   "build": 1,
+  "icon": "src/components/icons/logo.svg",
   "theme": "theme.json",
+  "store": {
+    "locales": {
+      "en-US": {
+        "subtitle": "Dev Garbage Collector",
+        "description": "Free disk space in your dev projects."
+      }
+    },
+    "linux": {
+      "developer": "sectore",
+      "homepage": "https://github.com/sectore/dgc",
+      "license": "MIT",
+      "categories": ["Development"]
+    }
+  },
   "window": {
     "title": "DGC",
     "defaultSize": { "width": 1100, "height": 760 },
