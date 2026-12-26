@@ -1,25 +1,23 @@
-<p align="center">
-  <img src="src/components/icons/logo.svg" width="96" alt="dgc logo"><br><br>
-  <strong>DGC</strong><br>
-  DEV GARBAGE COLLECTOR
-</p>
+# DGC - Dev Garbage Collector
 
-A native desktop app, built with [NSH](https://nsh.dev/), that frees disk space in your dev projects.
+Your `target/` and `node_modules/` folders eat your disk? DGC finds them, shows their size and moves
+what you pick to the trash.
 
-You always decide: folders to scan, which kinds of projects, what goes to the trash.
+- **Any stack:** You define what DGC finds and cleans. A few lines in [one config file](#kinds) add any kind of project.
+- **Safe:** Everything DGC cleans in your projects goes to the trash, so you can restore it. Files tracked by Git stay.
+- **Fast:** A native desktop app built with [NSH](https://nsh.dev/).
+- **Nix:** Built-in [cleanup of the Nix store](#nix-store).
 
-`nix-store --gc` support is built in.
+![DGC, light theme](screenshots/dgc-light.png)
 
-**Safety first:** DGC never permanently deletes anything from a project. You can restore it all from the trash.
-
-The one exception: `nix-store --gc` permanently deletes all unused store paths. Nix can build or download them
-again when needed, but the command never runs without your agreement.
+![DGC, dark theme](screenshots/dgc-dark.png)
 
 # Table of Contents
 
 - [Platforms](#platforms)
   - [Installation](#installation)
 - [Kinds](#kinds)
+- [Nix store](#nix-store)
 - [Settings](#settings)
 - [Development](#development)
 - [License](#license)
@@ -55,8 +53,9 @@ Want Windows support? Jump in at [#44](https://github.com/sectore/dgc/issues/44)
 
 A kind says how to recognize a project (`markers`) and what a clean removes from it (`outputs`).
 
-Kinds live in `~/.config/dgc/config.toml` (or in `$XDG_CONFIG_HOME`). DGC writes its defaults there on the
-first start and never overwrites the file. Add or change kinds as you like, then restart DGC.
+Kinds live in `~/.config/dgc/config.toml` (or in `$XDG_CONFIG_HOME`). If the file does not exist, DGC
+creates it with [these defaults](ext/dgc-native/defaults.toml). They are only a start: change, remove or add kinds as
+you like, then restart DGC. It never overwrites your file.
 
 ## Format
 
@@ -74,17 +73,22 @@ markers = [".envrc"]
 outputs = [{ path = ".direnv" }]
 ```
 
-- All four fields are required.
-- `markers`, `path`: names or globs (`*.cabal`, `result-*`). `path` is next to the marker.
-- `contains` (optional): a file the build tool writes into the output, e.g. `CACHEDIR.TAG`. Use it for common
-  names (`build`, `env`), so your own folders stay.
-- Invalid file: no kinds. The app shows the error and its line.
-- Newer defaults: delete the file and restart.
-- Hidden folders are not scanned. To scan one, add it as a scan folder.
-- Nix roots: a link output counts only if Nix lists it as a GC root into `/nix/store`. A clean moves the link,
-  never the store path.
+- Required: `id`, `name`, `markers`, `outputs`
+- `markers`, `path`: name or glob (`*.cabal`, `result-*`), both in the same folder
+- `contains`: optional, a file inside the output (`CACHEDIR.TAG`), protects your own `build` or `env` folders
+- Hidden folders: not scanned, unless added as a scan folder
+- Nix links: only GC roots into `/nix/store`, moves the link, never the store path
+- Invalid file: no kinds, error with line in the app
+- Newer defaults: delete the file, restart
 
 **AI agents:** to add a kind, append a `[[kind]]` entry. Keep the other entries.
+
+# Nix store
+
+DGC has `nix-store --gc` built in. It needs no kind in the config file.
+
+- It starts only when you press it: in the menu, or when DGC asks after a clean that moved a Nix output.
+- It deletes unused store paths permanently, not to the trash. Nix can build or download them again.
 
 # Settings
 
