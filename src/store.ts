@@ -565,6 +565,13 @@ export function createStore(saved: Settings, disk: Disk) {
   /** Whether there is a selectable row and all are selected. */
   const allSelected = computed(() => selectable().length > 0 && selectable().every(isSelected));
 
+  /** Selects or deselects the cleanable projects of `rows`; all others keep their state. Not during a trash. */
+  function select(rows: Row[], on: boolean) {
+    if (untracked(() => trashing())) return;
+    const keys = rows.flatMap(cleanableOf).map(projectKey);
+    selection.update((set) => keys.reduce((next, key) => withMember(next, key, on), set));
+  }
+
   /** Projects in the list, and those with a selected part. */
   const listed = computed(() => ({
     count: countProjects(shown(), roots()),
@@ -936,26 +943,11 @@ export function createStore(saved: Settings, disk: Disk) {
     },
     loadKinds,
     isSelected,
-    /**
-     * Selects or deselects the cleanable projects of a row. A row with none (clean) shows a check mark. Not during a
-     * trash.
-     */
-    setSelected(r: Row, on: boolean) {
-      if (untracked(() => trashing())) return;
-      const list = cleanableOf(r);
-      selection.update((set) => list.reduce((next, p) => withMember(next, projectKey(p), on), set));
-    },
+    setSelected: (r: Row, on: boolean) => select([r], on),
     selectable,
     allSelected,
-    /**
-     * Selects exactly the selectable rows in the list, or deselects all projects, hidden ones too. Not during a
-     * trash.
-     */
-    setAllSelected(on: boolean) {
-      if (untracked(() => trashing())) return;
-      const list = on ? untracked(() => selectable().flatMap(cleanableOf)) : [];
-      selection.set(new Set(list.map(projectKey)));
-    },
+    /** Selects or deselects the rows in the list. Hidden projects keep their state. */
+    setAllSelected: (on: boolean) => select(untracked(() => selectable()), on),
     trashing,
     trash,
     /** Whether a row has a project that the running trash has not done yet. */

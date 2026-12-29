@@ -816,7 +816,7 @@ test("a row's trash takes only that row; no selection change while it runs", asy
   expect([...s.selection()]).toEqual([projectKey(b)]);
 });
 
-test("setAllSelected selects exactly the rows in the list, or deselects all; allSelected follows the rows", async () => {
+test("setAllSelected changes only the rows in the list, hidden ones keep their state; allSelected follows the rows", async () => {
   const a = found("~/code/a", "rust", 10);
   const b = found("~/code/b", "node", 20);
   const s = createStore(
@@ -838,10 +838,10 @@ test("setAllSelected selects exactly the rows in the list, or deselects all; all
   expect([...s.selection()]).toEqual([projectKey(a)]);
   s.pressKind(node, false);
   s.setAllSelected(true);
-  expect([...s.selection()]).toEqual([projectKey(b)]);
+  expect([...s.selection()]).toEqual([projectKey(a), projectKey(b)]);
+  s.setAllSelected(false);
+  expect([...s.selection()]).toEqual([projectKey(a)]);
   s.pressKind(null, false);
-  s.setAllSelected(true);
-  s.pressKind(node, false);
   s.setAllSelected(false);
   expect(s.selection().size).toBe(0);
 });
