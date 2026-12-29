@@ -954,7 +954,11 @@ export function createStore(saved: Settings, disk: Disk) {
     selectable,
     listCheck,
     /** Selects or deselects the rows in the list. Hidden projects keep their state. */
-    setAllSelected: (on: boolean) => select(untracked(() => selectable()), on),
+    setAllSelected: (on: boolean) =>
+      select(
+        untracked(() => selectable()),
+        on,
+      ),
     trashing,
     trash,
     /** Whether a row has a project that the running trash has not done yet. */
