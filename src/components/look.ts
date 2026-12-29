@@ -56,13 +56,17 @@ export const HOVER_RAISED =
 /** A hairline edge at rest, for a flat button that needs one. The raised hover look has the same edge. */
 export const EDGE = "shadow-[0_0_0_1px_rgba(0,0,0,0.12)] dark:shadow-[0_0_0_1px_rgba(0,0,0,0.4)]";
 
-/** A top-to-bottom gradient, light and dark theme. Hover and press swap its stops, so it animates. */
+/**
+ * A top-to-bottom gradient, light and dark theme. Hover and press swap its stops, so it animates. With `group`, it
+ * follows the hover and press of that named group, not its own.
+ */
 type Stops = [top: string, bottom: string];
-export const fade = (light: Stops, dark: Stops) => {
+export const fade = (light: Stops, dark: Stops, group?: string) => {
+  const states = group ? [`group-hover/${group}:`, `group-active/${group}:`] : ["hover:", "active:"];
   const one = (prefix: string, [a, b]: Stops) =>
     `${prefix}from-${a} ${prefix}to-${b} ` +
-    ["hover:", "active:"].map((state) => `${prefix}${state}from-${b} ${prefix}${state}to-${a}`).join(" ");
-  return `bg-linear-to-b hover:bg-linear-to-b active:bg-linear-to-b ${one("", light)} ${one("dark:", dark)}`;
+    states.map((state) => `${prefix}${state}from-${b} ${prefix}${state}to-${a}`).join(" ");
+  return `bg-linear-to-b ${states.map((s) => `${s}bg-linear-to-b`).join(" ")} ${one("", light)} ${one("dark:", dark)}`;
 };
 /** The soft gradient at rest, with the hover and press gradient. */
 export const SOFT = `${REST_GRADIENT} ${STATE_GRADIENT}`;

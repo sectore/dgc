@@ -7,14 +7,14 @@ import { Icon } from "./icon";
 import { rowClass } from "./list-row";
 
 // A flat box in the look of the buttons: checked like primary, unchecked like secondary, a softer gradient, no drop
-// shadow. It reacts to the pointer on the box only: `Checkbox` does not pass its hover or press to the indicator.
+// shadow. It reacts to the pointer anywhere on its checkbox (`group/box`), as a press does.
 const BOX = "size-3.5 shrink-0 items-center justify-center rounded-sm border transition-all duration-150 ease-out";
 const CHECKED =
-  "border-primary bg-primary hover:bg-primary/90 active:bg-primary/80 " +
-  fade(["white/10", "white/0"], ["white/20", "black/5"]);
+  "border-primary bg-primary group-hover/box:bg-primary/90 group-active/box:bg-primary/80 " +
+  fade(["white/10", "white/0"], ["white/20", "black/5"], "box");
 const UNCHECKED =
-  "border-input bg-secondary hover:bg-secondary/80 active:bg-secondary/70 " +
-  fade(["white/20", "black/5"], ["white/10", "white/0"]);
+  "border-input bg-secondary group-hover/box:bg-secondary/80 group-active/box:bg-secondary/70 " +
+  fade(["white/20", "black/5"], ["white/10", "white/0"], "box");
 const boxClass = (checked: Check) => `${BOX} ${checked ? CHECKED : UNCHECKED}`;
 
 /**
@@ -40,7 +40,7 @@ export function Checkbox(props: {
       disabled={props.disabled !== undefined}
       accessibilityLabel={props.accessibilityLabel}
       onChange={() => props.onChange(props.checked === false)}
-      class={`min-w-0 flex-row items-center gap-2 rounded-sm focus-visible:ring-2 focus-visible:ring-ring ${props.class ?? ""}`}
+      class={`group/box min-w-0 flex-row items-center gap-2 rounded-sm focus-visible:ring-2 focus-visible:ring-ring ${props.class ?? ""}`}
       indicatorClass={`${boxClass(props.checked)} ${props.disabled ? "opacity-50" : ""}`}
       indicator={<Mark checked={props.checked} />}
     >
@@ -69,7 +69,7 @@ export function CheckRow(props: {
       checked={props.checked}
       accessibilityLabel={props.accessibilityLabel}
       onChange={({ checked }) => props.onChange(checked)}
-      class={`${rowClass(props.first)} transition-colors hover:bg-accent active:bg-accent/70 focus-visible:ring-2 focus-visible:ring-ring`}
+      class={`group/box ${rowClass(props.first)} transition-colors hover:bg-accent active:bg-accent/70 focus-visible:ring-2 focus-visible:ring-ring`}
       indicatorClass={boxClass(props.checked)}
       indicator={<Mark checked={props.checked} />}
     >

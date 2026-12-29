@@ -302,6 +302,8 @@ export function ProjectsTable(props: { store: Store }) {
               checked={s.listCheck()}
               disabled={s.selectable().length === 0 || s.trashing() ? "box" : undefined}
               accessibilityLabel="Select all"
+              // Larger than its box, up to the cell edges: a near miss selects, not sorts.
+              class="-ml-2 h-8 px-2"
               onChange={(on) => s.setAllSelected(on)}
             />
             <SortIcon cell={cell} />
