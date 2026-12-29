@@ -14,6 +14,7 @@ import githubLogo from "./icons/github-logo.svg";
 import hourglassSimpleHigh from "./icons/hourglass-simple-high.svg";
 import list from "./icons/list.svg";
 import magnifyingGlass from "./icons/magnifying-glass.svg";
+import minusBold from "./icons/minus-bold.svg";
 import plus from "./icons/plus.svg";
 import squareHalfBottom from "./icons/square-half-bottom.svg";
 import squareSplitVertical from "./icons/square-split-vertical.svg";
@@ -45,6 +46,7 @@ const ICONS = {
   "hourglass-simple-high": hourglassSimpleHigh,
   list,
   "magnifying-glass": magnifyingGlass,
+  "minus-bold": minusBold,
   plus,
   "square-half-bottom": squareHalfBottom,
   "square-split-vertical": squareSplitVertical,

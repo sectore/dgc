@@ -3,6 +3,7 @@ import {
   type Appearance,
   type FoundProject,
   type BarPart,
+  type Check,
   type ConfigPath,
   type FolderFound,
   type FolderScan,
@@ -553,17 +554,22 @@ export function createStore(saved: Settings, disk: Disk) {
   /** Whether a trash runs. */
   const trashing = computed(() => trashRun().state !== "idle");
 
-  /** Whether all of a row's cleanable projects are selected; a row with none is not. */
-  const isSelected = (r: Row) => {
-    const list = cleanableOf(r);
-    return list.length > 0 && list.every((p) => selection().has(projectKey(p)));
+  /** Whether all, some ("mixed") or none of the cleanable projects of `rows` are selected. */
+  const checkOf = (rows: Row[]): Check => {
+    const list = rows.flatMap(cleanableOf);
+    const count = selectedOf(list, selection()).length;
+    return count === 0 ? false : count === list.length || "mixed";
   };
+
+  const rowCheck = (r: Row) => checkOf([r]);
+
+  /** Whether all of a row's cleanable projects are selected; a row with none is not. */
+  const isSelected = (r: Row) => rowCheck(r) === true;
 
   /** The rows in the list that can be selected: those with something to clean. */
   const selectable = computed(() => visible().filter((r) => cleanableOf(r).length > 0));
 
-  /** Whether there is a selectable row and all are selected. */
-  const allSelected = computed(() => selectable().length > 0 && selectable().every(isSelected));
+  const listCheck = computed(() => checkOf(selectable()));
 
   /** Selects or deselects the cleanable projects of `rows`; all others keep their state. Not during a trash. */
   function select(rows: Row[], on: boolean) {
@@ -942,10 +948,11 @@ export function createStore(saved: Settings, disk: Disk) {
       kindStateMap.update((map) => ({ ...map, [id]: on }));
     },
     loadKinds,
+    rowCheck,
     isSelected,
     setSelected: (r: Row, on: boolean) => select([r], on),
     selectable,
-    allSelected,
+    listCheck,
     /** Selects or deselects the rows in the list. Hidden projects keep their state. */
     setAllSelected: (on: boolean) => select(untracked(() => selectable()), on),
     trashing,

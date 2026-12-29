@@ -816,7 +816,7 @@ test("a row's trash takes only that row; no selection change while it runs", asy
   expect([...s.selection()]).toEqual([projectKey(b)]);
 });
 
-test("setAllSelected changes only the rows in the list, hidden ones keep their state; allSelected follows the rows", async () => {
+test("setAllSelected changes only the rows in the list, hidden ones keep their state; listCheck follows the rows", async () => {
   const a = found("~/code/a", "rust", 10);
   const b = found("~/code/b", "node", 20);
   const s = createStore(
@@ -826,12 +826,13 @@ test("setAllSelected changes only the rows in the list, hidden ones keep their s
   await s.loadKinds();
   await s.scan();
   s.setAllSelected(true);
-  expect(s.allSelected()).toBe(true);
+  expect(s.listCheck()).toBe(true);
   const [first] = s.visible();
   if (!first) throw new Error("a row");
   s.setSelected(first, false);
-  expect(s.allSelected()).toBe(false);
+  expect(s.listCheck()).toBe("mixed");
   s.setAllSelected(false);
+  expect(s.listCheck()).toBe(false);
   expect(s.selection().size).toBe(0);
   s.pressKind(rust, false);
   s.setAllSelected(true);
@@ -846,6 +847,26 @@ test("setAllSelected changes only the rows in the list, hidden ones keep their s
   expect(s.selection().size).toBe(0);
 });
 
+test("a compact row and the list are mixed while only a part of the row is selected", async () => {
+  const app = found("~/code/app", "rust", 10);
+  const env = found("~/code/app/env", "node", 20);
+  const s = createStore(
+    settingsWith(folder("~/code", true)),
+    fakeDisk({ scans: { "~/code": { projects: [app, env], unreadable: [] } } }),
+  );
+  await s.loadKinds();
+  await s.scan();
+  const checks = () => [s.listCheck(), ...s.visible().map(s.rowCheck)];
+  s.pressKind(rust, false);
+  expect(checks()).toEqual([false, false]);
+  s.setAllSelected(true);
+  expect(checks()).toEqual([true, true]);
+  s.pressKind(node, false);
+  expect(checks()).toEqual([false, false]);
+  s.pressKind(null, false);
+  expect(checks()).toEqual(["mixed", "mixed"]);
+});
+
 test("a project without outputs is listed and counted, but not selectable", async () => {
   const a = found("~/code/a", "rust", 10);
   const clean = { ...found("~/code/b", "node", 0), outputs: [] };
@@ -858,7 +879,7 @@ test("a project without outputs is listed and counted, but not selectable", asyn
   expect(s.all().count).toBe(2);
   expect(s.selectable().map((r) => r.path)).toEqual(["~/code/a"]);
   s.setAllSelected(true);
-  expect(s.allSelected()).toBe(true);
+  expect(s.listCheck()).toBe(true);
   expect([...s.selection()]).toEqual([projectKey(a)]);
   const row = s.visible().find((r) => r.path === "~/code/b");
   if (!row) throw new Error("a row");

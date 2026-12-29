@@ -48,6 +48,7 @@ Parent `~/a`, nested `~/a/b`:
 | Selection  | A filter keeps the selection. A hidden project is not trashed and not counted. A row with nothing to clean is not selectable.            |
 | Totals     | All projects of the selected folders and kinds. Search and filters do not change them; only their selected part follows the list.        |
 | Select all | Selects or deselects only the rows in the list. Hidden projects keep their state.                                                         |
+| Partly     | A row or the list with only some of its visible projects selected. A press on its checkbox, or on the row, deselects them.                 |
 | Git        | A project is in git with a `.git` (folder or file) in its folder or above. A row is in git if one of its projects is.                     |
 
 | Filter      | Rule                                                                                       |

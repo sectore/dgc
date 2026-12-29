@@ -125,6 +125,9 @@ export type KindTotal = {
   count: number;
 };
 
+/** The state of a checkbox; "mixed": only a part is checked. */
+export type Check = boolean | "mixed";
+
 /** One segment of a size bar: the bytes of one kind, and how many of them the selection frees. */
 export type BarPart = {
   bytes: number;

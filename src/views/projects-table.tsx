@@ -299,7 +299,7 @@ export function ProjectsTable(props: { store: Store }) {
         cell.key === "select" ? (
           <View class="h-full w-full flex-row items-center justify-between">
             <Checkbox
-              checked={s.allSelected()}
+              checked={s.listCheck()}
               disabled={s.selectable().length === 0 || s.trashing() ? "box" : undefined}
               accessibilityLabel="Select all"
               onChange={(on) => s.setAllSelected(on)}
@@ -323,7 +323,7 @@ export function ProjectsTable(props: { store: Store }) {
         const r = rows()[row];
         const key = COLUMNS[column ?? -1]?.key;
         if (!r || s.isTrashing(r) || key === "select") return;
-        s.setSelected(r, !s.isSelected(r));
+        s.setSelected(r, s.rowCheck(r) === false);
       }}
       renderCell={(cell) => {
         const r = rows()[cell.row];
@@ -334,7 +334,7 @@ export function ProjectsTable(props: { store: Store }) {
             <Cell busy={striped} class="items-start">
               <If when={!r.empty}>
                 <Checkbox
-                  checked={s.isSelected(r)}
+                  checked={s.rowCheck(r)}
                   disabled={s.trashing() ? "box" : undefined}
                   accessibilityLabel={`Select ${r.name} (${kindText(r)})`}
                   onChange={(on) => s.setSelected(r, on)}
