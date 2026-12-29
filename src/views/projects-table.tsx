@@ -318,11 +318,10 @@ export function ProjectsTable(props: { store: Store }) {
       columnSelectable={false}
       selectOnModifierPress={false}
       rowClasses={rows().map((r) => (s.isSelected(r) && !s.isTrashing(r) ? "bg-accent" : ""))}
-      onRowPress={({ row, column }) => {
-        // A button in a cell takes its own press. The selection column is the checkbox's.
+      onRowPress={({ row }) => {
+        // A button or checkbox in a cell takes its own press.
         const r = rows()[row];
-        const key = COLUMNS[column ?? -1]?.key;
-        if (!r || s.isTrashing(r) || key === "select") return;
+        if (!r || s.isTrashing(r)) return;
         s.setSelected(r, s.rowCheck(r) === false);
       }}
       renderCell={(cell) => {
