@@ -299,9 +299,11 @@ export function ProjectsTable(props: { store: Store }) {
         cell.key === "select" ? (
           <View class="h-full w-full flex-row items-center justify-between">
             <Checkbox
-              checked={s.allSelected()}
+              checked={s.listCheck()}
               disabled={s.selectable().length === 0 || s.trashing() ? "box" : undefined}
               accessibilityLabel="Select all"
+              // Larger than its box, up to the cell edges: a near miss selects, not sorts.
+              class="-ml-2 h-8 px-2"
               onChange={(on) => s.setAllSelected(on)}
             />
             <SortIcon cell={cell} />
@@ -318,12 +320,11 @@ export function ProjectsTable(props: { store: Store }) {
       columnSelectable={false}
       selectOnModifierPress={false}
       rowClasses={rows().map((r) => (s.isSelected(r) && !s.isTrashing(r) ? "bg-accent" : ""))}
-      onRowPress={({ row, column }) => {
-        // A button in a cell takes its own press. The selection column is the checkbox's.
+      onRowPress={({ row }) => {
+        // A button or checkbox in a cell takes its own press.
         const r = rows()[row];
-        const key = COLUMNS[column ?? -1]?.key;
-        if (!r || s.isTrashing(r) || key === "select") return;
-        s.setSelected(r, !s.isSelected(r));
+        if (!r || s.isTrashing(r)) return;
+        s.setSelected(r, s.rowCheck(r) === false);
       }}
       renderCell={(cell) => {
         const r = rows()[cell.row];
@@ -334,7 +335,7 @@ export function ProjectsTable(props: { store: Store }) {
             <Cell busy={striped} class="items-start">
               <If when={!r.empty}>
                 <Checkbox
-                  checked={s.isSelected(r)}
+                  checked={s.rowCheck(r)}
                   disabled={s.trashing() ? "box" : undefined}
                   accessibilityLabel={`Select ${r.name} (${kindText(r)})`}
                   onChange={(on) => s.setSelected(r, on)}
