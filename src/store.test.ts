@@ -582,6 +582,31 @@ test("no folder change during a scan", async () => {
   expect(s.folders()).toEqual([folder("~/a", true)]);
 });
 
+test("setAllFolders changes all folders but the missing ones, not during a scan", async () => {
+  const s = createStore(
+    settingsWith(folder("~/a", true), folder("~/b", false), folder("/mnt/c", true)),
+    fakeDisk({ missing: ["/mnt/c"] }),
+  );
+  await s.checkFolders();
+  s.setAllFolders(false);
+  expect(s.folders()).toEqual([folder("~/a", false), folder("~/b", false), folder("/mnt/c", true)]);
+  s.setAllFolders(true);
+  expect(s.toScan()).toEqual(["~/a", "~/b"]);
+  const scanning = s.scan();
+  s.setAllFolders(false);
+  await scanning;
+  expect(s.toScan()).toEqual(["~/a", "~/b"]);
+});
+
+test("setAllKinds changes all kinds in the list, and keeps the saved state of others", async () => {
+  const s = createStore({ ...DEFAULT_SETTINGS, kinds: { go: false, node: false } }, fakeDisk());
+  await s.loadKinds();
+  s.setAllKinds(true);
+  expect([...s.kinds()]).toEqual([rust, node]);
+  s.setAllKinds(false);
+  expect(s.toSettings().kinds).toEqual({ go: false, rust: false, node: false });
+});
+
 test("toSettings keeps the saved state of a kind that did not load", async () => {
   const s = createStore({ ...DEFAULT_SETTINGS, kinds: { go: false } }, fakeDisk());
   await s.loadKinds();

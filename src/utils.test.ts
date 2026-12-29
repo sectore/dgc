@@ -1,6 +1,6 @@
 import { expect, test } from "nsh/test";
 import { toKindId } from "./model";
-import { barShadow, formatBytes, formatTime, kindName, projectCount, sumBytes } from "./utils";
+import { barShadow, formatBytes, formatTime, kindName, projectCount, selectedCount, sumBytes } from "./utils";
 
 test("formatBytes uses decimal units with one decimal", () => {
   expect(formatBytes(0)).toBe("0 B");
@@ -23,6 +23,13 @@ test("formatTime gives the local date, and the time if asked", () => {
 test("projectCount has a singular", () => {
   expect(projectCount(1)).toBe("1 project");
   expect(projectCount(3)).toBe("3 projects");
+});
+
+test("selectedCount names the total, and the selected ones unless all are", () => {
+  expect(selectedCount(5, 5, "folder")).toBe("5 folders");
+  expect(selectedCount(2, 5, "folder")).toBe("2 of 5 folders");
+  expect(selectedCount(1, 1, "folder")).toBe("1 folder");
+  expect(selectedCount(0, 1, "folder")).toBe("0 of 1 folder");
 });
 
 test("sumBytes adds the bytes of all items", () => {

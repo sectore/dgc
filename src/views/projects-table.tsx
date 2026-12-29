@@ -23,6 +23,15 @@ type ValueKey = (typeof VALUE_KEYS)[number];
 /** A sort by a row value, or by the selection: the keys of the rows selected at the press of the title. */
 type Sort =
   { key: ValueKey; direction: Direction } | { key: "select"; direction: Direction; picked: ReadonlySet<string> };
+/** What `emptyText` needs; `folders`, `kinds` and `toScan` are numbers of items. */
+type ListState = {
+  scanning: boolean;
+  folders: number;
+  kinds: number;
+  toScan: number;
+  lastScan: number | null;
+  hidden: Hidden | null;
+};
 
 /** What shows when no column is sorted: largest first. */
 export const DEFAULT_SORT: Sort = { key: "bytes", direction: "descending" };
@@ -99,12 +108,14 @@ function tie(a: Row, b: Row, key: Sort["key"]): number {
 const date = (ms: number | null) => (ms === null ? NONE : formatTime(ms));
 
 /**
- * Why the list is empty: a scan runs, no folder to scan, none ran yet, the filters hide all rows (all empty, or
- * not), or it found nothing (also with all its kinds deselected).
+ * Why the list is empty: a scan runs, no folder or kind is there, no folder to scan, none ran yet, the filters hide
+ * all rows (all empty, or not), or it found nothing (also with all its kinds deselected).
  */
-export function emptyText(scanning: boolean, folders: number, lastScan: number | null, hidden: Hidden | null): string {
+export function emptyText({ scanning, folders, kinds, toScan, lastScan, hidden }: ListState): string {
   if (scanning) return "Scanning…";
-  if (folders === 0) return "No folders to scan";
+  if (folders === 0) return "No folders added";
+  if (kinds === 0) return "No kinds defined";
+  if (toScan === 0) return "No folders to scan";
   if (lastScan === null) return "Not scanned yet";
   if (hidden === "empty") return "Nothing to clean";
   return hidden === "filtered" ? "No match" : "No projects found";
@@ -385,7 +396,14 @@ export function ProjectsTable(props: { store: Store }) {
       empty={
         <View class="items-center gap-2 px-2 py-6">
           <Text class="text-center text-sm uppercase text-muted-foreground">
-            {emptyText(s.progress() !== null, s.toScan().length, s.lastScan(), s.hidden())}
+            {emptyText({
+              scanning: s.progress() !== null,
+              folders: s.folders().length,
+              kinds: s.kindList().length,
+              toScan: s.toScan().length,
+              lastScan: s.lastScan(),
+              hidden: s.hidden(),
+            })}
           </Text>
           <If when={s.hidden() === "filtered"}>
             <Button label={clearLabel(s.searching(), s.filtering())} variant="ghost" flat edge onPress={s.clearAll} />

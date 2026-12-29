@@ -8,10 +8,10 @@ export function Sidebar(props: { store: Store }) {
   const s = props.store;
   return (
     <Resizable vertical label="Resize Folders and Kinds">
-      <ResizablePanel minSize={120}>
+      <ResizablePanel minSize={160}>
         <Folders store={s} />
       </ResizablePanel>
-      <ResizablePanel size={s.kindsHeight()} minSize={100} onResize={(e) => s.setKindsHeight(e.size)}>
+      <ResizablePanel size={s.kindsHeight()} minSize={140} onResize={(e) => s.setKindsHeight(e.size)}>
         <Kinds store={s} />
       </ResizablePanel>
     </Resizable>

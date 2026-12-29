@@ -22,6 +22,12 @@ export function projectCount(n: number): string {
   return n === 1 ? "1 project" : `${n} projects`;
 }
 
+/** How many of `total` are selected: "5 folders" if all, else "2 of 5 folders". `noun` is the singular. */
+export function selectedCount(selected: number, total: number, noun: string): string {
+  const nouns = total === 1 ? noun : `${noun}s`;
+  return selected === total ? `${total} ${nouns}` : `${selected} of ${total} ${nouns}`;
+}
+
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /** A time (ms since 1970) as a local date, "2026-12-01"; with `withTime`, "2026-12-01 18:30". */

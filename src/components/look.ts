@@ -6,8 +6,11 @@ export const ICON_SIZE = "size-6";
 /** A row of controls: a toggle with text, a `ButtonBar` segment, a field next to them. As high as `ICON_SIZE`. */
 export const CONTROL_HEIGHT = "h-6";
 
-/** Every text button: 28 pt high. */
+/** A text button: 28 pt high. */
 export const TEXT_HEIGHT = "h-7";
+
+/** An `xs` text button: 20 pt high, the least for its text. */
+export const TEXT_HEIGHT_XS = "h-5";
 
 /** A row button's `iconClass`: muted, `foreground` while the pointer is on the button. */
 export const MUTED_ICON = "tint-muted-foreground transition-colors group-hover:tint-foreground";
@@ -53,8 +56,8 @@ export const HOVER_RAISED =
   `${STATE_GRADIENT} hover:shadow-${SHADOW_LIGHT} active:shadow-${PRESSED_LIGHT} ` +
   `dark:hover:shadow-${SHADOW_DARK} dark:active:shadow-${PRESSED_DARK}`;
 
-/** A hairline edge at rest, for a flat button that needs one. The raised hover look has the same edge. */
-export const EDGE = "shadow-[0_0_0_1px_rgba(0,0,0,0.12)] dark:shadow-[0_0_0_1px_rgba(0,0,0,0.4)]";
+/** A hairline edge at rest, for a flat button that needs one. Light in the dark theme: black does not show there. */
+export const EDGE = "shadow-[0_0_0_1px_rgba(0,0,0,0.12)] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.12)]";
 
 /**
  * A top-to-bottom gradient, light and dark theme. Hover and press swap its stops, so it animates. With `group`, it

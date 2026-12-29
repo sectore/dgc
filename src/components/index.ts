@@ -13,6 +13,7 @@ export { PopoverToggle } from "./popover-toggle";
 export { Resizable, ResizablePanel } from "./resizable";
 export { ScanButton } from "./scan-button";
 export { Section, SectionFooter } from "./section";
+export { SelectAllButton } from "./select-all-button";
 export { SizeBar } from "./sizebar";
 export { Stripes } from "./stripes";
 export { TextAction } from "./text-action";

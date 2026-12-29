@@ -1,8 +1,17 @@
 import { createMotion, type MotionSpec, Text, View } from "nsh";
-import { Button, Icon, IconButton, ScanButton, Section, SectionFooter, TextButton } from "../components";
+import {
+  Button,
+  Icon,
+  IconButton,
+  ScanButton,
+  Section,
+  SectionFooter,
+  SelectAllButton,
+  TextButton,
+} from "../components";
 import type { ScanProgress } from "../model";
 import type { Store } from "../store";
-import { formatTime } from "../utils";
+import { formatTime, selectedCount } from "../utils";
 import { FolderList } from "./folders-list";
 
 /** The sand is high, then low (the same icon upside down), then the glass turns clockwise. */
@@ -44,7 +53,7 @@ export function Folders(props: { store: Store }) {
   };
   return (
     <Section
-      title="Folders to scan"
+      title={empty() ? "Folders to scan" : `${selectedCount(s.toScan().length, s.folders().length, "folder")} to scan`}
       icon="folder"
       action={
         <View class="flex-row items-center gap-2">
@@ -62,6 +71,17 @@ export function Folders(props: { store: Store }) {
           </If>
           <IconButton icon="plus" label="Add folder" onPress={() => void s.addFolder()} />
         </View>
+      }
+      toolbar={
+        <If when={!empty()}>
+          <SelectAllButton
+            selected={s.toScan().length}
+            total={s.foundFolders().length}
+            what="folders"
+            disabled={s.progress() !== null}
+            onChange={s.setAllFolders}
+          />
+        </If>
       }
       class="flex-1"
       scroll={!empty()}

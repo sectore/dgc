@@ -60,14 +60,16 @@ test("the selection sort keeps the rows picked at the press", () => {
   expect(desc?.key === "select" && desc.picked).toBe(now);
 });
 
-test("emptyText says scanning, no folders, not scanned yet, nothing to clean, no match, or none found", () => {
-  expect(emptyText(true, 1, null, null)).toBe("Scanning…");
-  expect(emptyText(true, 1, 1000, "filtered")).toBe("Scanning…");
-  expect(emptyText(false, 0, 1000, null)).toBe("No folders to scan");
-  expect(emptyText(false, 1, null, null)).toBe("Not scanned yet");
-  expect(emptyText(false, 1, 1000, "empty")).toBe("Nothing to clean");
-  expect(emptyText(false, 1, 1000, "filtered")).toBe("No match");
-  expect(emptyText(false, 1, 1000, null)).toBe("No projects found");
+test("emptyText gives the first reason that applies", () => {
+  const found = { scanning: false, folders: 2, kinds: 1, toScan: 1, lastScan: 1000, hidden: null };
+  expect(emptyText({ ...found, scanning: true, hidden: "filtered" })).toBe("Scanning…");
+  expect(emptyText({ ...found, folders: 0, kinds: 0, toScan: 0 })).toBe("No folders added");
+  expect(emptyText({ ...found, kinds: 0, toScan: 0 })).toBe("No kinds defined");
+  expect(emptyText({ ...found, toScan: 0 })).toBe("No folders to scan");
+  expect(emptyText({ ...found, lastScan: null })).toBe("Not scanned yet");
+  expect(emptyText({ ...found, hidden: "empty" })).toBe("Nothing to clean");
+  expect(emptyText({ ...found, hidden: "filtered" })).toBe("No match");
+  expect(emptyText(found)).toBe("No projects found");
 });
 
 test("empty rows come last in any sort", () => {

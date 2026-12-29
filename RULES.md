@@ -8,6 +8,7 @@ How the app behaves.
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Add                      | Any folder, also inside or around a listed folder. A listed folder: a toast, no add. No scan. A folder inside a scanned folder gets its state.     |
 | Select, deselect, remove | No scan. The app uses its results. A press on a row toggles its checkbox, also in the kinds list. Not while a scan runs, not for a missing folder. |
+| Select all               | All selected: deselects all. Else: selects all. Also for the kinds. Folders: not while a scan runs; a missing folder keeps its state.              |
 | Full scan                | Walks only the top selected folders. One walk sets the state of all listed folders inside it.                                                      |
 | Scan one folder          | Walks only that folder, also inside a selected parent. Replaces its projects. Other results stay.                                                  |
 | Cancel                   | All folders of the walk go back to not scanned.                                                                                                    |

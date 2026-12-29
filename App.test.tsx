@@ -41,7 +41,8 @@ test("with no folders: Add folder in the box, no Scan, no scan at start", async 
   const app = await openApp({ folders: [], scanAtStart: true });
   expect(app.texts()).toContain("ADD FOLDER");
   expect(app.count("role:button[Scan]")).toBe(0);
-  expect(app.texts()).toContain("NO FOLDERS TO SCAN");
+  expect(app.count("role:button[Select all folders]")).toBe(0);
+  expect(app.texts()).toContain("NO FOLDERS ADDED");
 });
 
 test("Scan at Startup scans when the app opens", async () => {
@@ -67,12 +68,27 @@ test("the Undo toast counts down, Undo brings the folder back", async () => {
   const listed = () => app.count(`label:Remove ${FIXTURE} from list`);
   await app.press(`label:Remove ${FIXTURE} from list`);
   expect(listed()).toBe(0);
-  expect(app.texts()).toContain("NO FOLDERS TO SCAN");
+  expect(app.texts()).toContain("NO FOLDERS ADDED");
   expect(app.texts()).toContain("5 sec");
   await app.wait(2000);
   expect(app.texts()).toContain("3 sec");
   await app.press("role:button[Undo]");
   expect(listed()).toBe(1);
+});
+
+test("select all in the boxes: selects all until all are selected, then unselects all", async () => {
+  const app = await openScanned();
+  await app.press("role:button[Unselect all kinds]");
+  expect(app.texts()).toContain("0 OF 6 PROJECT KINDS");
+  await app.press("role:checkbox[Haskell]");
+  expect(app.texts()).toContain("1 OF 6 PROJECT KINDS");
+  await app.press("role:button[Select all kinds]");
+  expect(app.texts()).toContain("6 PROJECT KINDS");
+  await app.press("role:button[Unselect all folders]");
+  expect(app.texts()).toContain("0 OF 1 FOLDER TO SCAN");
+  expect(app.texts()).toContain("NO FOLDERS TO SCAN");
+  await app.press("role:button[Select all folders]");
+  expect(app.texts()).toContain("1 FOLDER TO SCAN");
 });
 
 test("a deselected kind hides its projects", async () => {
