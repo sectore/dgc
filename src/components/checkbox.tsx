@@ -1,10 +1,8 @@
 import { Text } from "nsh";
 import { Checkbox as BaseCheckbox } from "nsh/base";
-import type { JSX } from "nsh/jsx-runtime";
 import type { Check } from "../model";
 import { fade } from "./look";
 import { Icon } from "./icon";
-import { rowClass } from "./list-row";
 
 // A flat box in the look of the buttons: checked like primary, unchecked like secondary, a softer gradient, no drop
 // shadow. It reacts to the pointer anywhere on its checkbox (`group/box`), as a press does.
@@ -49,31 +47,6 @@ export function Checkbox(props: {
           {props.label}
         </Text>
       </If>
-    </BaseCheckbox>
-  );
-}
-
-/**
- * A list row that is one checkbox: the box, then `children` as its columns. A
- * press anywhere on the row toggles it.
- */
-export function CheckRow(props: {
-  first?: boolean;
-  checked: boolean;
-  accessibilityLabel: string;
-  onChange: (checked: boolean) => void;
-  children?: JSX.Element;
-}) {
-  return (
-    <BaseCheckbox
-      checked={props.checked}
-      accessibilityLabel={props.accessibilityLabel}
-      onChange={({ checked }) => props.onChange(checked)}
-      class={`group/box ${rowClass(props.first)} transition-colors hover:bg-accent active:bg-accent/70 focus-visible:ring-2 focus-visible:ring-ring`}
-      indicatorClass={boxClass(props.checked)}
-      indicator={<Mark checked={props.checked} />}
-    >
-      {props.children}
     </BaseCheckbox>
   );
 }
