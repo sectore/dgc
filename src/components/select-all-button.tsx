@@ -1,8 +1,9 @@
+import { Text, View } from "nsh";
 import { Button } from "./button";
 
 /**
- * Selects all rows of a box, or unselects them if all are selected. Off if there are none. `what` names the rows,
- * e.g. "folders".
+ * How many rows of a box are selected ("4 of 5 selected"), then a button that selects all, or unselects them if all
+ * are selected. Off if there are no rows. `what` names the rows, e.g. "folders".
  */
 export function SelectAllButton(props: {
   selected: number;
@@ -14,16 +15,20 @@ export function SelectAllButton(props: {
   const all = () => props.total > 0 && props.selected === props.total;
   const label = () => (all() ? "Unselect all" : "Select all");
   return (
-    <Button
-      label={label()}
-      accessibilityLabel={`${label()} ${props.what}`}
-      size="xs"
-      variant="ghost"
-      flat
-      edge
-      disabled={props.disabled || props.total === 0}
-      class="self-start"
-      onPress={() => props.onChange(!all())}
-    />
+    <View class="flex-row items-center gap-2">
+      <Text class="text-xs font-normal uppercase text-card-foreground">
+        {`${props.selected} of ${props.total} selected`}
+      </Text>
+      <Button
+        label={label()}
+        accessibilityLabel={`${label()} ${props.what}`}
+        size="xs"
+        variant="ghost"
+        flat
+        edge
+        disabled={props.disabled || props.total === 0}
+        onPress={() => props.onChange(!all())}
+      />
+    </View>
   );
 }

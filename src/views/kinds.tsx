@@ -10,7 +10,6 @@ import {
   SelectAllButton,
 } from "../components";
 import type { Store } from "../store";
-import { selectedCount } from "../utils";
 import { KindList } from "./kinds-list";
 
 export function Kinds(props: { store: Store }) {
@@ -18,7 +17,7 @@ export function Kinds(props: { store: Store }) {
   const empty = () => s.kindList().length === 0;
   return (
     <Section
-      title={empty() ? "Project kinds" : selectedCount(s.kinds().size, s.kindList().length, "project kind")}
+      title="Project kinds"
       icon="stack"
       toolbar={
         <If when={!empty()}>

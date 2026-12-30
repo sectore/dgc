@@ -79,16 +79,16 @@ test("the Undo toast counts down, Undo brings the folder back", async () => {
 test("select all in the boxes: selects all until all are selected, then unselects all", async () => {
   const app = await openScanned();
   await app.press("role:button[Unselect all kinds]");
-  expect(app.texts()).toContain("0 OF 6 PROJECT KINDS");
+  expect(app.texts()).toContain("0 OF 6 SELECTED");
   await app.press("role:checkbox[Haskell]");
-  expect(app.texts()).toContain("1 OF 6 PROJECT KINDS");
+  expect(app.texts()).toContain("1 OF 6 SELECTED");
   await app.press("role:button[Select all kinds]");
-  expect(app.texts()).toContain("6 PROJECT KINDS");
+  expect(app.texts()).toContain("6 OF 6 SELECTED");
   await app.press("role:button[Unselect all folders]");
-  expect(app.texts()).toContain("0 OF 1 FOLDER TO SCAN");
+  expect(app.texts()).toContain("0 OF 1 SELECTED");
   expect(app.texts()).toContain("NO FOLDERS TO SCAN");
   await app.press("role:button[Select all folders]");
-  expect(app.texts()).toContain("1 FOLDER TO SCAN");
+  expect(app.texts()).toContain("1 OF 1 SELECTED");
 });
 
 test("a deselected kind hides its projects", async () => {

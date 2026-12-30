@@ -11,7 +11,7 @@ import {
 } from "../components";
 import type { ScanProgress } from "../model";
 import type { Store } from "../store";
-import { formatTime, selectedCount } from "../utils";
+import { formatTime } from "../utils";
 import { FolderList } from "./folders-list";
 
 /** The sand is high, then low (the same icon upside down), then the glass turns clockwise. */
@@ -53,7 +53,7 @@ export function Folders(props: { store: Store }) {
   };
   return (
     <Section
-      title={empty() ? "Folders to scan" : `${selectedCount(s.toScan().length, s.folders().length, "folder")} to scan`}
+      title="Folders to scan"
       icon="folder"
       action={
         <View class="flex-row items-center gap-2">
