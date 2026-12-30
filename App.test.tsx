@@ -25,7 +25,7 @@ async function openScanned(kinds = {}, projects = 3) {
   // Until the folders box shows the last scan: a failed check below then shows what the app has (an error, a missing
   // folder).
   await app.waitUntil(() => app.texts().some((t) => t.startsWith("LAST SCAN")));
-  expect(app.texts()).toContain(`${projects} PROJECTS`);
+  expect(app.texts()).toContain(`0 OF ${projects} SELECTED`);
   return app;
 }
 
@@ -33,7 +33,7 @@ test("before the first scan: Scan, folders not scanned, no projects", async () =
   const app = await openApp();
   expect(app.count("role:button[Scan]")).toBe(1);
   expect(app.texts()).toContain("NOT SCANNED");
-  expect(app.texts()).toContain("0 PROJECTS");
+  expect(app.texts()).toContain("PROJECTS TO CLEAN");
   expect(app.texts()).toContain("NOT SCANNED YET");
 });
 
@@ -47,7 +47,7 @@ test("with no folders: Add folder in the box, no Scan, no scan at start", async 
 
 test("Scan at Startup scans when the app opens", async () => {
   const app = await openApp({ scanAtStart: true });
-  await app.waitUntil(() => app.texts().includes("3 PROJECTS"));
+  await app.waitUntil(() => app.texts().includes("0 OF 3 SELECTED"));
 });
 
 test("a scan lists the projects", async () => {

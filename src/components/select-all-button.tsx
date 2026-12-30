@@ -1,4 +1,5 @@
 import { Text, View } from "nsh";
+import { selectedCount } from "../utils";
 import { Button } from "./button";
 
 /**
@@ -17,7 +18,7 @@ export function SelectAllButton(props: {
   return (
     <View class="flex-row items-center gap-2">
       <Text class="text-xs font-normal uppercase text-card-foreground">
-        {`${props.selected} of ${props.total} selected`}
+        {selectedCount(props.selected, props.total)}
       </Text>
       <Button
         label={label()}

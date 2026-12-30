@@ -22,6 +22,9 @@ export function projectCount(n: number): string {
   return n === 1 ? "1 project" : `${n} projects`;
 }
 
+/** "1 of 5 selected". */
+export const selectedCount = (selected: number, total: number) => `${selected} of ${total} selected`;
+
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /** A time (ms since 1970) as a local date, "2026-12-01"; with `withTime`, "2026-12-01 18:30". */

@@ -120,9 +120,12 @@ export function kindStates(kinds: Kind[], selected: ReadonlySet<KindId>, saved: 
   return states;
 }
 
-/** The projects that `list` is part of: each outermost folder (`roots`, see `outermost`) counts once, in both views. */
+/**
+ * The projects with something to clean that `list` is part of: each outermost folder (`roots`, see `outermost`)
+ * counts once, in both views.
+ */
 export const countProjects = (list: Project[], roots: ReadonlyMap<string, string>) =>
-  new Set(list.map((p) => roots.get(p.path) ?? p.path)).size;
+  new Set(list.filter(hasOutputs).map((p) => roots.get(p.path) ?? p.path)).size;
 
 export const selectedOf = (list: Project[], selection: ReadonlySet<string>) =>
   list.filter((p) => selection.has(projectKey(p)));
