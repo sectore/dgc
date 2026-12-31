@@ -39,6 +39,9 @@ export const DEFAULT_SORT: Sort = { key: "bytes", direction: "descending" };
 /** The columns that sort by a `Row` field. */
 const VALUE_KEYS = ["name", "kind", "git", "lastBuild", "bytes"] as const;
 
+/** The text of an empty row. Not on the whole row: its Copy and Open still work. */
+const DIMMED = "opacity-60";
+
 /** A value column without a value. */
 const NONE = "—";
 
@@ -182,14 +185,15 @@ function Cell(props: { busy: boolean; class?: string; children: JSX.Element }) {
  */
 function NameCell(props: { store: Store; row: Row }) {
   const s = props.store;
+  const dimmed = () => (props.row.empty ? DIMMED : "");
   return (
     <View class="w-full min-w-0 justify-center">
       <View class="flex-row items-center gap-1">
-        <Text class="min-w-0 shrink truncate text-sm font-medium text-foreground">{props.row.name}</Text>
+        <Text class={`min-w-0 shrink truncate text-sm font-medium text-foreground ${dimmed()}`}>{props.row.name}</Text>
         <If when={s.rowMark(props.row)}>{(mark) => <MarkIcon mark={mark()} />}</If>
       </View>
       <View class="flex-row items-center">
-        <Text class="min-w-0 shrink truncate text-xs text-muted-foreground">{props.row.path}</Text>
+        <Text class={`min-w-0 shrink truncate text-xs text-muted-foreground ${dimmed()}`}>{props.row.path}</Text>
         <View class={`ml-1 flex-row ${ROW_HOVER_ONLY}`}>
           <CopyButton text={s.fullPath(props.row.path)} label="Copy path" iconClass={MUTED_ICON} />
           <OpenButton label="Open" onPress={() => s.openFolder(props.row.path)} iconClass={MUTED_ICON} />
@@ -341,6 +345,7 @@ export function ProjectsTable(props: { store: Store }) {
         const r = rows()[cell.row];
         if (!r) return <View />;
         const striped = s.isTrashing(r);
+        const dimmed = r.empty ? DIMMED : "";
         if (cell.key === "select") {
           return (
             <Cell busy={striped} class="items-start">
@@ -364,7 +369,7 @@ export function ProjectsTable(props: { store: Store }) {
         }
         if (cell.key === "git") {
           return (
-            <Cell busy={striped}>
+            <Cell busy={striped} class={dimmed}>
               <If when={r.git}>
                 <View accessibilityLabel="In git">
                   <Icon name="check" tint="muted-foreground" />
@@ -375,20 +380,20 @@ export function ProjectsTable(props: { store: Store }) {
         }
         if (cell.key === "kind") {
           return (
-            <Cell busy={striped}>
+            <Cell busy={striped} class={dimmed}>
               <Text class="line-clamp-2 text-ellipsis text-sm text-muted-foreground">{kindWrap(r)}</Text>
             </Cell>
           );
         }
         if (cell.key === "bytes") {
           return (
-            <Cell busy={striped}>
+            <Cell busy={striped} class={dimmed}>
               <CleanableCell store={s} row={r} text={cell.text} trash={s.isSelected(r)} />
             </Cell>
           );
         }
         return (
-          <Cell busy={striped}>
+          <Cell busy={striped} class={dimmed}>
             <Text class="truncate text-sm text-muted-foreground">{cell.text}</Text>
           </Cell>
         );
