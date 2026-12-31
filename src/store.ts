@@ -17,6 +17,7 @@ import {
   type ListView,
   type Mark,
   NO_FILTERS,
+  type Output,
   type Project,
   projectKey,
   type Row,
@@ -33,21 +34,25 @@ export type Store = ReturnType<typeof createStore>;
 
 /**
  * What the toast shows. `removed`: the last removed folder, where it was, its scan and the projects no other
- * listed folder holds, for Undo. `listed`: a folder that was not added, as it is in the list. `gc`: the Nix GC (its
- * text is in `Gc`). `id` tells two toasts apart.
+ * listed folder holds, for Undo. `listed`: a folder that was not added, as it is in the list. `trashed`: the end of a
+ * trash. `gc`: the Nix GC (its text is in `Gc`). `id` tells two toasts apart.
  */
 export type Note =
   | { of: "removed"; id: number; folder: ScanFolder; index: number; scan: FolderScan; projects: FoundProject[] }
   | { of: "listed"; id: number; path: string }
+  | { of: "trashed"; id: number; trashed: Trashed }
   | { of: "gc"; id: number };
 
 /** The trash of selected projects. `waiting`: the keys of its projects without a result yet. */
 export type Trash = { state: "idle" } | { state: "running"; waiting: ReadonlySet<string> };
 
+/** What a trash did: the number of projects that failed, also in part, and what the moved outputs free. */
+export type Trashed = { failed: number; bytes: number; links: number };
+
 /** The Nix GC: not run yet, asked for after a trash, running with its newest output line, or ended with Nix's last line. */
 export type Gc =
   | { state: "idle" }
-  | { state: "ask" }
+  | { state: "ask"; trashed: Trashed }
   | { state: "running"; line: string }
   | { state: "ended"; ok: boolean; line: string };
 
@@ -676,7 +681,8 @@ export function createStore(saved: Settings, disk: Disk) {
   /**
    * Moves the outputs of the selected projects of `rows` to the trash, and applies each result as it comes: moved
    * outputs leave their project, with their bytes; a removed project is deselected; a failure keeps its reason and
-   * the selection. Not during a scan or another trash.
+   * the selection. A toast shows the end; if a Nix output moved and nothing failed, it also asks for the GC,
+   * which frees its store paths. Not during a scan or another trash.
    */
   async function trash(rows: Row[]) {
     const selected = untracked(() => selection());
@@ -684,20 +690,23 @@ export function createStore(saved: Settings, disk: Disk) {
     if (projects.length === 0 || untracked(() => scope()) !== null || untracked(() => trashing())) return;
     trashRun.set({ state: "running", waiting: new Set(projects.map(projectKey)) });
     endNote();
+    const outermostOf = untracked(() => roots());
     let count = 0;
-    /** Whether a Nix output moved: a GC frees its store paths. */
-    let nixMoved = false;
+    const movedOutputs: Output[] = [];
+    const failed: Project[] = [];
     const apply = (result: TrashResult) => {
       const p = projects[count++];
       if (p === undefined) return;
       const key = projectKey(p);
       trashed.update((map) => new Map(map).set(key, result));
-      const moved = p.outputs
-        .filter((_, i) => (result.state === "partial" ? result.outputs[i] === null : result.state === "removed"))
-        .map((o) => o.path);
-      found.update((map) => withMoved(map, key, moved));
-      nixMoved ||= p.outputs.some((o) => o.root.is !== "not" && moved.includes(o.path));
+      const moved = p.outputs.filter((_, i) =>
+        result.state === "partial" ? result.outputs[i] === null : result.state === "removed",
+      );
+      movedOutputs.push(...moved);
+      const paths = moved.map((o) => o.path);
+      found.update((map) => withMoved(map, key, paths));
       if (result.state === "removed") selection.update((set) => withMember(set, key, false));
+      else failed.push(p);
       trashRun.update((t) =>
         t.state === "idle" ? t : { state: "running", waiting: withMember(t.waiting, key, false) },
       );
@@ -712,11 +721,28 @@ export function createStore(saved: Settings, disk: Disk) {
       while (count < projects.length) apply({ state: "failed", reason: message(error) });
     }
     trashRun.set(NO_TRASH);
-    if (nixMoved && untracked(() => askGc()) && untracked(() => gc()).state !== "running") {
-      gc.set({ state: "ask" });
-      note.set({ of: "gc", id: ++notes });
-    }
+    showTrashed(
+      {
+        failed: countProjects(failed, outermostOf),
+        bytes: sumBytes(movedOutputs),
+        links: linkCount(movedOutputs),
+      },
+      movedOutputs.some((o) => o.root.is !== "not"),
+    );
     await checkFolders();
+  }
+
+  /**
+   * Shows the end of a trash, with the ask for the GC if `nixMoved`; not after a failure: the user checks that first.
+   * The toast of a running GC stays.
+   */
+  function showTrashed(trashed: Trashed, nixMoved: boolean) {
+    const running = untracked(() => gc()).state === "running";
+    if (running && untracked(() => note())?.of === "gc") return;
+    if (nixMoved && trashed.failed === 0 && !running && untracked(() => askGc())) {
+      gc.set({ state: "ask", trashed });
+      note.set({ of: "gc", id: ++notes });
+    } else note.set({ of: "trashed", id: ++notes, trashed });
   }
 
   /** Puts the last removed folder back, with its scan and projects. */

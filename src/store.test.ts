@@ -819,6 +819,7 @@ test("a trash applies each result as it comes and keeps a failed project selecte
   if (!first || !second) throw new Error("two rows");
   expect([first.path, first.bytes, second.path, second.bytes]).toEqual(["~/code/a", 10, "~/code/b", 0]);
   expect(s.rowMark(first)).toEqual({ of: "failed", reasons: ["a link"] });
+  expect(s.note()).toMatchObject({ of: "trashed", trashed: { failed: 1, bytes: 20, links: 0 } });
   expect([first.empty, second.empty]).toEqual([false, true]);
   expect([...s.selection()]).toEqual([projectKey(a)]);
   await s.scan();
@@ -963,9 +964,23 @@ test("a trash that moves Nix outputs asks for the GC; without a choice, only if 
     expect(s.gc().state).toBe("idle");
     await trashRow(s, "~/code/n");
     expect(s.gc().state).toBe(asks ? "ask" : "idle");
-    expect(s.note()?.of).toBe(asks ? "gc" : undefined);
+    expect(s.note()?.of).toBe(asks ? "gc" : "trashed");
     expect(s.toSettings().askGc).toBe(askGc);
+    if (asks) expect(s.gc()).toMatchObject({ trashed: { failed: 0, bytes: 0, links: 1 } });
   }
+});
+
+test("a trash with a failure does not ask for the GC", async () => {
+  const s = await nixStore(true, {
+    trash: async (projects, onResult) =>
+      projects.forEach((p) =>
+        onResult(p.path === "~/code/n" ? { state: "removed" } : { state: "failed", reason: "in Git" }),
+      ),
+  });
+  s.setAllSelected(true);
+  await s.trash(s.visible());
+  expect(s.gc().state).toBe("idle");
+  expect(s.note()).toMatchObject({ of: "trashed", trashed: { failed: 2, bytes: 0, links: 1 } });
 });
 
 test("Skip runs no GC", async () => {
