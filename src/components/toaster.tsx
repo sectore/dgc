@@ -1,6 +1,7 @@
 import { cleanup, effect, Overlay, signal, Text, untracked, View } from "nsh";
 import { Button as BaseButton, Toast, type ToastEntry, ToastManager, ToastStack } from "nsh/base";
 import { CopyButton } from "./copy-button";
+import { Icon } from "./icon";
 import { MUTED_ICON } from "./look";
 import { Stripes } from "./stripes";
 
@@ -12,8 +13,10 @@ export type Notice = {
   id: string;
   /** What happened: the first line, upper case and bold. `null`: the detail alone, one line. */
   title: string | null;
-  /** What it happened to, e.g. a path: the second line, truncated at the end. */
-  detail: string;
+  /** What it happened to, e.g. a path: the second line, truncated at the end. `null`: the title alone. */
+  detail: string | null;
+  /** Something failed: the title in the error color, after an icon. */
+  error: boolean;
   action: string;
   /** The action keeps the toast open: its text changes in place. */
   keep: boolean;
@@ -112,7 +115,7 @@ export function Toaster(props: ToasterProps) {
     <Overlay class="inset-x-0 top-10 items-center overflow-hidden px-4" style={{ pointerEvents: "box-none" }}>
       <ToastStack
         placement="topCenter"
-        class="w-[440px] max-w-full"
+        class="w-[520px] max-w-full"
         onExpandedChange={(e) => expanded.set(e.expanded)}
         onCancel={() => {
           const newest = shown()
@@ -128,11 +131,12 @@ export function Toaster(props: ToasterProps) {
             const enter = () => entered.set(true);
             requestAnimationFrame(enter);
             setTimeout(enter, FRAME);
+            const notice = () => notices().get(entry().id);
             const out = () => !entered() || entry().status === "ending";
             return (
               <Toast
                 transitionStatus={entry().status}
-                accessibilityLabel={`${notices().get(entry().id)?.title ?? ""} ${notices().get(entry().id)?.detail ?? ""}`.trim()}
+                accessibilityLabel={`${notice()?.title ?? ""} ${notice()?.detail ?? ""}`.trim()}
                 onDismissRequest={() => dismiss(entry().id)}
                 swipingClass="transition-none"
                 swipeDirection="up"
@@ -143,29 +147,38 @@ export function Toaster(props: ToasterProps) {
                   {/* `min-h-16`: room for two lines on either side, so a countdown that starts does not change the height. */}
                   <View class="min-h-16 flex-row overflow-hidden rounded-lg bg-card shadow-lg">
                     <View class="relative min-w-0 flex-1 items-center justify-center gap-0.5 px-4 py-2.5">
-                      <If when={notices().get(entry().id)?.title}>
-                        {(title) => <Text class="text-sm font-bold uppercase text-card-foreground">{title()}</Text>}
+                      <If when={notice()?.title}>
+                        {(title) => (
+                          <View class="max-w-full flex-row items-center gap-1.5">
+                            <If when={notice()?.error}>
+                              <Icon name="warning-circle-bold" tint="destructive" />
+                            </If>
+                            <Text
+                              class={`min-w-0 shrink text-sm font-bold uppercase ${notice()?.error ? "text-destructive" : "text-card-foreground"}`}
+                            >
+                              {title()}
+                            </Text>
+                          </View>
+                        )}
                       </If>
-                      <View class="max-w-full flex-row items-center gap-1">
-                        <Text class="min-w-0 shrink truncate text-sm text-card-foreground">
-                          {notices().get(entry().id)?.detail ?? ""}
-                        </Text>
-                        <If when={notices().get(entry().id)?.copy}>
-                          <CopyButton
-                            text={notices().get(entry().id)?.detail ?? ""}
-                            label="Copy"
-                            iconClass={MUTED_ICON}
-                          />
-                        </If>
-                      </View>
+                      <If when={notice()?.detail}>
+                        {(detail) => (
+                          <View class="max-w-full flex-row items-center gap-1">
+                            <Text class="min-w-0 shrink truncate text-sm text-card-foreground">{detail()}</Text>
+                            <If when={notice()?.copy}>
+                              <CopyButton text={detail()} label="Copy" iconClass={MUTED_ICON} />
+                            </If>
+                          </View>
+                        )}
+                      </If>
                       {/* A thin bar at the top edge, as an open-ended progress bar: the text keeps the focus. */}
-                      <If when={notices().get(entry().id)?.busy}>
+                      <If when={notice()?.busy}>
                         <View class="absolute inset-x-0 top-0 h-1 overflow-hidden">
                           <Stripes color="muted-foreground" class="opacity-35" />
                         </View>
                       </If>
                     </View>
-                    <If when={notices().get(entry().id)?.skip}>
+                    <If when={notice()?.skip}>
                       {(skip) => (
                         <BaseButton
                           accessibilityLabel={skip()}
@@ -173,22 +186,22 @@ export function Toaster(props: ToasterProps) {
                           class="w-20 items-center justify-center gap-0.5 bg-muted py-2.5 text-foreground transition-colors hover:bg-accent active:bg-accent/80 focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <Text class="text-sm font-bold uppercase">{skip()}</Text>
-                          <If when={notices().get(entry().id)?.countdown}>
+                          <If when={notice()?.countdown}>
                             <Text class="text-xs">{`${Math.ceil(left() / 1000)} sec`}</Text>
                           </If>
                         </BaseButton>
                       )}
                     </If>
                     <BaseButton
-                      accessibilityLabel={notices().get(entry().id)?.action ?? ""}
+                      accessibilityLabel={notice()?.action ?? ""}
                       onPress={() => {
-                        if (!notices().get(entry().id)?.keep) dismiss(entry().id);
+                        if (!notice()?.keep) dismiss(entry().id);
                         props.onAction();
                       }}
                       class="w-20 items-center justify-center gap-0.5 bg-primary py-2.5 text-primary-foreground transition-colors hover:bg-primary/90 active:bg-primary/80 focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <Text class="text-sm font-bold uppercase">{notices().get(entry().id)?.action ?? ""}</Text>
-                      <If when={notices().get(entry().id)?.countdown && !notices().get(entry().id)?.skip}>
+                      <Text class="text-sm font-bold uppercase">{notice()?.action ?? ""}</Text>
+                      <If when={notice()?.countdown && !notice()?.skip}>
                         <Text class="text-xs">{`${Math.ceil(left() / 1000)} sec`}</Text>
                       </If>
                     </BaseButton>

@@ -95,7 +95,7 @@ export function Filters(props: { store: Store }) {
         </View>
         <View class="gap-6">
           <Checkbox
-            label="Hide empty projects"
+            label="Hide clean projects"
             labelClass={label(s.filters().hideEmpty)}
             checked={s.filters().hideEmpty}
             onChange={(on) => s.setFilters({ hideEmpty: on })}

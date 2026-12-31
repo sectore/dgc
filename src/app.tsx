@@ -12,7 +12,8 @@ import { Application, Menu } from "nsh/desktop";
 import { applicationMenu, menuPlace } from "./menu";
 import { type FoundProject, type Root, toKindId, type TrashResult } from "./model";
 import { loadSettings, saveSettings } from "./settings";
-import { createStore, type Disk, type Gc, type Note } from "./store";
+import { createStore, type Disk, type Gc, type Note, type Trashed } from "./store";
+import { freedLabel, projectCount } from "./utils";
 import { type Notice, Resizable, ResizablePanel, Toaster } from "./components";
 import { Projects } from "./views/projects";
 import { Totals } from "./views/total";
@@ -20,17 +21,38 @@ import { Sidebar } from "./views/sidebar";
 import { TitleBar } from "./views/titlebar";
 import { About } from "./views/about";
 
+/** A notice without extras: it stays until its action is pressed. */
+const NOTICE = { error: false, keep: false, skip: null, timed: false, countdown: false, busy: false, copy: false };
+
+/** "4.2 GB moved to trash". */
+const trashedLabel = (t: Trashed) => `${freedLabel(t.bytes, t.links)} moved to trash`;
+
+/** The toast after a trash. After a failure it stays until pressed. */
+function trashedNotice(id: string, t: Trashed): Notice {
+  const ok = t.failed === 0;
+  return {
+    ...NOTICE,
+    id,
+    title: ok ? trashedLabel(t) : `Trash of ${projectCount(t.failed)} failed`,
+    detail: null,
+    error: !ok,
+    action: "OK",
+    timed: ok,
+    countdown: ok,
+  };
+}
+
 /** The GC toast of `gc`; `null` while no GC is asked for or ran. */
 function gcNotice(id: string, gc: Gc): Notice | null {
-  const base = { id, keep: false, skip: null, timed: false, countdown: false, busy: false, copy: false };
+  const base = { ...NOTICE, id };
   switch (gc.state) {
     case "idle":
       return null;
     case "ask":
       return {
         ...base,
-        title: "Free Nix store?",
-        detail: "Run nix-store --gc",
+        title: trashedLabel(gc.trashed),
+        detail: "Run 'nix-store --gc' to free the Nix store?",
         action: "Run",
         keep: true,
         skip: "Skip",
@@ -42,13 +64,14 @@ function gcNotice(id: string, gc: Gc): Notice | null {
     case "ended":
       return gc.ok
         ? { ...base, title: "Nix store freed", detail: gc.line, action: "OK", timed: true, countdown: true, copy: true }
-        : { ...base, title: "nix-store --gc failed", detail: gc.line, action: "OK", copy: true };
+        : { ...base, title: "Clean Nix store failed", detail: gc.line, error: true, action: "OK", copy: true };
   }
 }
 
 /**
- * The toast of a note: a removal with Undo; a folder already in the list, with OK (it only closes the toast); the
- * Nix GC: asked for after a trash (Skip or Run), then running with Hide, then its end: it stays after an error.
+ * The toast of a note: a removal with Undo; a folder already in the list, with OK (it only closes the toast); the end
+ * of a trash, with OK; the Nix GC: asked for after a trash (Skip or Run), then running with Hide, then its end: it
+ * stays after an error.
  */
 function toNotice(note: Note | null, gc: Gc): Notice | null {
   if (note === null) return null;
@@ -56,30 +79,18 @@ function toNotice(note: Note | null, gc: Gc): Notice | null {
   switch (note.of) {
     case "removed":
       return {
+        ...NOTICE,
         id,
         title: "Removed from list",
         detail: note.folder.path,
         action: "Undo",
-        keep: false,
-        skip: null,
         timed: true,
         countdown: true,
-        busy: false,
-        copy: false,
       };
     case "listed":
-      return {
-        id,
-        title: "Already in the list",
-        detail: note.path,
-        action: "OK",
-        keep: false,
-        skip: null,
-        timed: true,
-        countdown: false,
-        busy: false,
-        copy: false,
-      };
+      return { ...NOTICE, id, title: "Already in the list", detail: note.path, action: "OK", timed: true };
+    case "trashed":
+      return trashedNotice(id, note.trashed);
     case "gc":
       return gcNotice(id, gc);
   }
