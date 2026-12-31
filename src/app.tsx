@@ -21,6 +21,9 @@ import { Sidebar } from "./views/sidebar";
 import { TitleBar } from "./views/titlebar";
 import { About } from "./views/about";
 
+/** A notice without extras: it stays until its action is pressed. */
+const NOTICE = { error: false, keep: false, skip: null, timed: false, countdown: false, busy: false, copy: false };
+
 /** "4.2 GB moved to trash". */
 const trashedLabel = (t: Trashed) => `${freedLabel(t.bytes, t.links)} moved to trash`;
 
@@ -28,23 +31,20 @@ const trashedLabel = (t: Trashed) => `${freedLabel(t.bytes, t.links)} moved to t
 function trashedNotice(id: string, t: Trashed): Notice {
   const ok = t.failed === 0;
   return {
+    ...NOTICE,
     id,
     title: ok ? trashedLabel(t) : `Trash of ${projectCount(t.failed)} failed`,
     detail: null,
     error: !ok,
     action: "OK",
-    keep: false,
-    skip: null,
     timed: ok,
     countdown: ok,
-    busy: false,
-    copy: false,
   };
 }
 
 /** The GC toast of `gc`; `null` while no GC is asked for or ran. */
 function gcNotice(id: string, gc: Gc): Notice | null {
-  const base = { id, error: false, keep: false, skip: null, timed: false, countdown: false, busy: false, copy: false };
+  const base = { ...NOTICE, id };
   switch (gc.state) {
     case "idle":
       return null;
@@ -79,32 +79,16 @@ function toNotice(note: Note | null, gc: Gc): Notice | null {
   switch (note.of) {
     case "removed":
       return {
+        ...NOTICE,
         id,
         title: "Removed from list",
         detail: note.folder.path,
-        error: false,
         action: "Undo",
-        keep: false,
-        skip: null,
         timed: true,
         countdown: true,
-        busy: false,
-        copy: false,
       };
     case "listed":
-      return {
-        id,
-        title: "Already in the list",
-        detail: note.path,
-        error: false,
-        action: "OK",
-        keep: false,
-        skip: null,
-        timed: true,
-        countdown: false,
-        busy: false,
-        copy: false,
-      };
+      return { ...NOTICE, id, title: "Already in the list", detail: note.path, action: "OK", timed: true };
     case "trashed":
       return trashedNotice(id, note.trashed);
     case "gc":

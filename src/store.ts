@@ -736,13 +736,13 @@ export function createStore(saved: Settings, disk: Disk) {
    * Shows the end of a trash, with the ask for the GC if `nixMoved`; not after a failure: the user checks that first.
    * The toast of a running GC stays.
    */
-  function showTrashed(trashed: Trashed, nixMoved: boolean) {
+  function showTrashed(result: Trashed, nixMoved: boolean) {
     const running = untracked(() => gc()).state === "running";
     if (running && untracked(() => note())?.of === "gc") return;
-    if (nixMoved && trashed.failed === 0 && !running && untracked(() => askGc())) {
-      gc.set({ state: "ask", trashed });
+    if (nixMoved && result.failed === 0 && !running && untracked(() => askGc())) {
+      gc.set({ state: "ask", trashed: result });
       note.set({ of: "gc", id: ++notes });
-    } else note.set({ of: "trashed", id: ++notes, trashed });
+    } else note.set({ of: "trashed", id: ++notes, trashed: result });
   }
 
   /** Puts the last removed folder back, with its scan and projects. */
