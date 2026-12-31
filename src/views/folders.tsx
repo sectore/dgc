@@ -1,5 +1,14 @@
 import { createMotion, type MotionSpec, Text, View } from "nsh";
-import { Button, Icon, IconButton, ScanButton, Section, SectionFooter, TextButton } from "../components";
+import {
+  Button,
+  Icon,
+  IconButton,
+  ScanButton,
+  Section,
+  SectionFooter,
+  SelectAllButton,
+  TextButton,
+} from "../components";
 import type { ScanProgress } from "../model";
 import type { Store } from "../store";
 import { formatTime } from "../utils";
@@ -62,6 +71,17 @@ export function Folders(props: { store: Store }) {
           </If>
           <IconButton icon="plus" label="Add folder" onPress={() => void s.addFolder()} />
         </View>
+      }
+      toolbar={
+        <If when={!empty()}>
+          <SelectAllButton
+            selected={s.toScan().length}
+            total={s.foundFolders().length}
+            what="folders"
+            disabled={s.progress() !== null}
+            onChange={s.setAllFolders}
+          />
+        </If>
       }
       class="flex-1"
       scroll={!empty()}

@@ -25,7 +25,7 @@ async function openScanned(kinds = {}, projects = 3) {
   // Until the folders box shows the last scan: a failed check below then shows what the app has (an error, a missing
   // folder).
   await app.waitUntil(() => app.texts().some((t) => t.startsWith("LAST SCAN")));
-  expect(app.texts()).toContain(`${projects} PROJECTS`);
+  expect(app.texts()).toContain(`0 OF ${projects} SELECTED`);
   return app;
 }
 
@@ -33,7 +33,7 @@ test("before the first scan: Scan, folders not scanned, no projects", async () =
   const app = await openApp();
   expect(app.count("role:button[Scan]")).toBe(1);
   expect(app.texts()).toContain("NOT SCANNED");
-  expect(app.texts()).toContain("0 PROJECTS");
+  expect(app.texts()).toContain("PROJECTS TO CLEAN");
   expect(app.texts()).toContain("NOT SCANNED YET");
 });
 
@@ -41,12 +41,13 @@ test("with no folders: Add folder in the box, no Scan, no scan at start", async 
   const app = await openApp({ folders: [], scanAtStart: true });
   expect(app.texts()).toContain("ADD FOLDER");
   expect(app.count("role:button[Scan]")).toBe(0);
-  expect(app.texts()).toContain("NO FOLDERS TO SCAN");
+  expect(app.count("role:button[Select all folders]")).toBe(0);
+  expect(app.texts()).toContain("NO FOLDERS ADDED");
 });
 
 test("Scan at Startup scans when the app opens", async () => {
   const app = await openApp({ scanAtStart: true });
-  await app.waitUntil(() => app.texts().includes("3 PROJECTS"));
+  await app.waitUntil(() => app.texts().includes("0 OF 3 SELECTED"));
 });
 
 test("a scan lists the projects", async () => {
@@ -67,12 +68,27 @@ test("the Undo toast counts down, Undo brings the folder back", async () => {
   const listed = () => app.count(`label:Remove ${FIXTURE} from list`);
   await app.press(`label:Remove ${FIXTURE} from list`);
   expect(listed()).toBe(0);
-  expect(app.texts()).toContain("NO FOLDERS TO SCAN");
+  expect(app.texts()).toContain("NO FOLDERS ADDED");
   expect(app.texts()).toContain("5 sec");
   await app.wait(2000);
   expect(app.texts()).toContain("3 sec");
   await app.press("role:button[Undo]");
   expect(listed()).toBe(1);
+});
+
+test("select all in the boxes: selects all until all are selected, then unselects all", async () => {
+  const app = await openScanned();
+  await app.press("role:button[Unselect all kinds]");
+  expect(app.texts()).toContain("0 OF 6 SELECTED");
+  await app.press("role:checkbox[Haskell]");
+  expect(app.texts()).toContain("1 OF 6 SELECTED");
+  await app.press("role:button[Select all kinds]");
+  expect(app.texts()).toContain("6 OF 6 SELECTED");
+  await app.press("role:button[Unselect all folders]");
+  expect(app.texts()).toContain("0 OF 1 SELECTED");
+  expect(app.texts()).toContain("NO FOLDERS TO SCAN");
+  await app.press("role:button[Select all folders]");
+  expect(app.texts()).toContain("1 OF 1 SELECTED");
 });
 
 test("a deselected kind hides its projects", async () => {

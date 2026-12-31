@@ -120,9 +120,12 @@ export function kindStates(kinds: Kind[], selected: ReadonlySet<KindId>, saved: 
   return states;
 }
 
-/** The projects that `list` is part of: each outermost folder (`roots`, see `outermost`) counts once, in both views. */
+/**
+ * The projects with something to clean that `list` is part of: each outermost folder (`roots`, see `outermost`)
+ * counts once, in both views.
+ */
 export const countProjects = (list: Project[], roots: ReadonlyMap<string, string>) =>
-  new Set(list.map((p) => roots.get(p.path) ?? p.path)).size;
+  new Set(list.filter(hasOutputs).map((p) => roots.get(p.path) ?? p.path)).size;
 
 export const selectedOf = (list: Project[], selection: ReadonlySet<string>) =>
   list.filter((p) => selection.has(projectKey(p)));
@@ -503,6 +506,9 @@ export function createStore(saved: Settings, disk: Disk) {
 
   const toScan = computed(() => scannedFolders(folders(), missing()));
 
+  /** The listed folders that are not missing: those the user can select. */
+  const foundFolders = computed(() => folders().filter((f) => !missing().has(f.path)));
+
   const listedFolders = computed(() => listOrder(folders(), missing()));
 
   const results = computed(() => scanResults(found(), toScan(), activeIds()));
@@ -768,6 +774,7 @@ export function createStore(saved: Settings, disk: Disk) {
   return {
     folders,
     listedFolders,
+    foundFolders,
     note,
     /** The selected folders that are found: a scan walks these. */
     toScan,
@@ -890,6 +897,12 @@ export function createStore(saved: Settings, disk: Disk) {
       if (untracked(() => progress()) !== null) return;
       folders.update((list) => withFolderSelected(list, path, selected));
     },
+    /** Selects or deselects all folders. A missing one keeps its state. Not during a scan. */
+    setAllFolders(selected: boolean) {
+      if (untracked(() => progress()) !== null) return;
+      const gone = untracked(() => missing());
+      folders.update((list) => list.map((f) => (gone.has(f.path) ? f : { ...f, selected })));
+    },
     /**
      * Removes a folder, its scan, and the projects no other listed folder holds. Not during a scan: its result
      * would come back when the scan ends.
@@ -946,6 +959,10 @@ export function createStore(saved: Settings, disk: Disk) {
     checkFolders,
     setKind(id: KindId, on: boolean) {
       kindStateMap.update((map) => ({ ...map, [id]: on }));
+    },
+    setAllKinds(on: boolean) {
+      const states = Object.fromEntries(untracked(() => kindList()).map((k) => [k.id, on]));
+      kindStateMap.update((map) => ({ ...map, ...states }));
     },
     loadKinds,
     rowCheck,

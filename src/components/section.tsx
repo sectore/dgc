@@ -5,15 +5,18 @@ import { barShadow } from "../utils";
 
 /**
  * A box with an optional title (with an optional `icon` before it) and an action on the right. `large` makes the
- * title a headline. `class` is for layout only. With `scroll`, the header stays and the content scrolls below
- * it (give the box a bounded height). `footer` stays at the bottom, below the content (a `SectionFooter`).
+ * title a headline. `detail` is a small text after the title. `class` is for layout only. With `scroll`, the header
+ * stays and the content scrolls below it (give the box a bounded height). `toolbar` stays between the two. `footer`
+ * stays at the bottom, below the content (a `SectionFooter`).
  */
 export function Section(props: {
   title?: string;
+  detail?: string;
   icon?: IconName;
   large?: boolean;
   busy?: boolean;
   action?: JSX.Element;
+  toolbar?: JSX.Element;
   class?: string;
   scroll?: boolean;
   children?: JSX.Element;
@@ -22,12 +25,19 @@ export function Section(props: {
   return (
     <View class={`gap-2 bg-card p-4 ${props.class ?? ""}`}>
       <If when={props.title}>
-        <View class={`h-8 flex-row items-center justify-between ${props.large ? "mb-2 px-2" : ""}`}>
-          <View class="flex-row items-center gap-2">
+        <View class={`h-8 flex-row items-center justify-between gap-2 ${props.large ? "mb-2 px-2" : ""}`}>
+          <View class="min-w-0 shrink flex-row items-center gap-2">
             <If when={props.icon}>{(name) => <Icon name={name()} />}</If>
-            <Text class={`font-semibold uppercase text-card-foreground ${props.large ? "text-2xl" : "text-sm"}`}>
-              {props.title}
-            </Text>
+            <View class="min-w-0 shrink flex-row items-baseline gap-2">
+              <Text
+                class={`min-w-0 shrink truncate font-semibold uppercase text-card-foreground ${props.large ? "text-2xl" : "text-sm"}`}
+              >
+                {props.title}
+              </Text>
+              <If when={props.detail}>
+                <Text class="shrink-0 text-sm font-bold uppercase text-muted-foreground">{props.detail}</Text>
+              </If>
+            </View>
             <If when={props.busy}>
               <View class="animate-spin">
                 <Icon name="arrows-clockwise" tint="muted-foreground" />
@@ -37,6 +47,7 @@ export function Section(props: {
           {props.action}
         </View>
       </If>
+      {props.toolbar}
       <If when={props.scroll} else={props.children}>
         <Scroll class="flex-1">{props.children}</Scroll>
       </If>

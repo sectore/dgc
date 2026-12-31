@@ -1,5 +1,5 @@
 import { View } from "nsh";
-import { freedLabel, projectCount } from "../utils";
+import { freedLabel, selectedCount } from "../utils";
 import type { Store } from "../store";
 import { Button, ButtonBar, IconToggle, Section } from "../components";
 import { Filters } from "./filters";
@@ -10,10 +10,6 @@ const VIEWS = [
   { id: "compact", icon: "square-split-vertical", label: "Compact: nested projects in one row" },
   { id: "split", icon: "square-half-bottom", label: "Split: a row per project and kind" },
 ] as const;
-
-/** "7 projects", or with a selection "1 of 7 projects". */
-export const projectsTitle = (selected: number, shown: number) =>
-  selected > 0 ? `${selected} of ${projectCount(shown)}` : projectCount(shown);
 
 /** What the selection frees: "1.2 GB", or "1 link" at 0 B; nothing without a selection (the icon alone). */
 export const trashLabel = (selected: number, bytes: number, links: number) =>
@@ -30,7 +26,8 @@ export function Projects(props: { store: Store }) {
 
   return (
     <Section
-      title={projectsTitle(s.listed().selected, s.listed().count)}
+      title="Projects to clean"
+      detail={s.listed().count > 0 ? selectedCount(s.listed().selected, s.listed().count) : undefined}
       busy={s.progress() !== null}
       large
       class="flex-1 pb-0"

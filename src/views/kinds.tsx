@@ -1,14 +1,34 @@
 import { Text, View } from "nsh";
-import { CopyButton, Icon, MUTED_ICON, OpenButton, ROW_HOVER_ONLY, Section, SectionFooter } from "../components";
+import {
+  CopyButton,
+  Icon,
+  MUTED_ICON,
+  OpenButton,
+  ROW_HOVER_ONLY,
+  Section,
+  SectionFooter,
+  SelectAllButton,
+} from "../components";
 import type { Store } from "../store";
 import { KindList } from "./kinds-list";
 
 export function Kinds(props: { store: Store }) {
   const s = props.store;
+  const empty = () => s.kindList().length === 0;
   return (
     <Section
       title="Project kinds"
       icon="stack"
+      toolbar={
+        <If when={!empty()}>
+          <SelectAllButton
+            selected={s.kinds().size}
+            total={s.kindList().length}
+            what="kinds"
+            onChange={s.setAllKinds}
+          />
+        </If>
+      }
       class="flex-1"
       scroll
       footer={

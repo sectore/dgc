@@ -351,6 +351,14 @@ test("countProjects counts each outermost folder once", () => {
   expect(countProjects([], new Map())).toBe(0);
 });
 
+test("countProjects leaves out projects with nothing to clean", () => {
+  const empty = project("~/a/empty", "~/a", "rust", 0);
+  const member = project("~/a/empty/web", "~/a", "node", 5);
+  const tree = outermost([empty.path, member.path]);
+  expect(countProjects([empty], tree)).toBe(0);
+  expect(countProjects([empty, member], tree)).toBe(1);
+});
+
 test("kindTotals sums bytes, projects and selected bytes per kind", () => {
   const totals = kindTotals(results, roots, kinds, chosen);
   expect(totals.map((t) => [t.kind.id, t.bytes, t.count, t.selected])).toEqual([
@@ -580,6 +588,31 @@ test("no folder change during a scan", async () => {
   s.setFolderSelected("~/a", false);
   await scanning;
   expect(s.folders()).toEqual([folder("~/a", true)]);
+});
+
+test("setAllFolders changes all folders but the missing ones, not during a scan", async () => {
+  const s = createStore(
+    settingsWith(folder("~/a", true), folder("~/b", false), folder("/mnt/c", true)),
+    fakeDisk({ missing: ["/mnt/c"] }),
+  );
+  await s.checkFolders();
+  s.setAllFolders(false);
+  expect(s.folders()).toEqual([folder("~/a", false), folder("~/b", false), folder("/mnt/c", true)]);
+  s.setAllFolders(true);
+  expect(s.toScan()).toEqual(["~/a", "~/b"]);
+  const scanning = s.scan();
+  s.setAllFolders(false);
+  await scanning;
+  expect(s.toScan()).toEqual(["~/a", "~/b"]);
+});
+
+test("setAllKinds changes all kinds in the list, and keeps the saved state of others", async () => {
+  const s = createStore({ ...DEFAULT_SETTINGS, kinds: { go: false, node: false } }, fakeDisk());
+  await s.loadKinds();
+  s.setAllKinds(true);
+  expect([...s.kinds()]).toEqual([rust, node]);
+  s.setAllKinds(false);
+  expect(s.toSettings().kinds).toEqual({ go: false, rust: false, node: false });
 });
 
 test("toSettings keeps the saved state of a kind that did not load", async () => {
@@ -867,7 +900,7 @@ test("a compact row and the list are mixed while only a part of the row is selec
   expect(checks()).toEqual(["mixed", "mixed"]);
 });
 
-test("a project without outputs is listed and counted, but not selectable", async () => {
+test("a project without outputs is listed, but not counted and not selectable", async () => {
   const a = found("~/code/a", "rust", 10);
   const clean = { ...found("~/code/b", "node", 0), outputs: [] };
   const s = createStore(
@@ -876,7 +909,7 @@ test("a project without outputs is listed and counted, but not selectable", asyn
   );
   await s.loadKinds();
   await s.scan();
-  expect(s.all().count).toBe(2);
+  expect([s.all().count, s.listed().count]).toEqual([1, 1]);
   expect(s.selectable().map((r) => r.path)).toEqual(["~/code/a"]);
   s.setAllSelected(true);
   expect(s.listCheck()).toBe(true);
