@@ -42,11 +42,11 @@ jobs:
           echo "VERSION=$version" >> "$GITHUB_ENV"
           echo "DRAFT=$draft" >> "$GITHUB_ENV"
 
-      # The flake takes GTK, WebKitGTK and the C compiler from the system.
-      - name: Install GTK 4, WebKitGTK and clang
+      # The flake takes GTK and the C compiler from the system.
+      - name: Install GTK 4 and clang
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang libclang-dev libgtk-4-dev libwebkitgtk-6.0-dev
+          sudo apt-get install -y --no-install-recommends clang libclang-dev libgtk-4-dev
 
       - uses: DeterminateSystems/nix-installer-action@v23
 
