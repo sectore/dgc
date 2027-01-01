@@ -79,10 +79,9 @@ function Name() {
 
 /**
  * Our own title bar (with `titleBar: { style: "hidden" }`): the logo, the app name and, with `menu`, the `☰` button for the
- * main menu. The base bar moves the window, does what the system's title bar does on a double click, and sets its
- * own left and right padding to keep clear of the window buttons. So our padding goes on an inner row: padding on
- * the bar itself replaces those insets. No right padding next to the `☰` button: its own padding is the gap, about
- * the space between two window buttons. `z-10`: the content comes later and would paint over the shadow.
+ * main menu. The base bar moves the window, does what the system's title bar does on a double click, and keeps clear
+ * of the window buttons. No right padding next to the `☰` button: its own padding is the gap, about the space between
+ * two window buttons. `z-10`: the content comes later and would paint over the shadow.
  */
 export function TitleBar(props: { store: Store; menu: boolean }) {
   const s = props.store;

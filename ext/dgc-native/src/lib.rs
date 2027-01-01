@@ -37,7 +37,7 @@ pub struct Kinds;
 impl Kinds {
     /// The rules of `~/.config/dgc/config.toml`. Without that file, writes the defaults there
     /// first. Errors: the file can't be read or written, or has a problem (with its line).
-    /// Headless tests (no app data folder) get the defaults and touch no file.
+    /// Headless tests get the defaults and touch no file.
     ///
     /// # Rust
     ///
@@ -432,7 +432,7 @@ impl Nix {
 
     /// Runs `nix-store --gc` to its end. Calls `onLine` with its newest output line while it runs.
     /// Returns Nix's last line. Errors: Nix's last line, or `nix-store` not found. Headless tests
-    /// (no app data folder) never run it.
+    /// never run it.
     ///
     /// # Rust
     ///
@@ -461,9 +461,16 @@ impl Nix {
     }
 }
 
-/// Where `nix-store` is; `None` in headless tests (no app data folder), so they never run it.
+/// The data folder of the real app; `None` in headless tests: theirs is in the temp directory.
+fn real_data_dir(sys: &System) -> Option<&Path> {
+    sys.data_dir
+        .as_deref()
+        .filter(|dir| !dir.starts_with(std::env::temp_dir()))
+}
+
+/// Where `nix-store` is; `None` in headless tests, so they never run it.
 fn nix_store(sys: &System) -> Option<PathBuf> {
-    sys.data_dir.as_ref()?;
+    real_data_dir(sys)?;
     nix::gc::find(std::env::var_os("PATH").as_deref(), home(sys).as_deref())
 }
 
@@ -471,16 +478,16 @@ fn home(sys: &System) -> Option<PathBuf> {
     sys.paths.home_dir.clone()
 }
 
-/// Where `config.toml` is; `None` in headless tests (no app data folder) or without a home folder.
+/// Where `config.toml` is; `None` in headless tests or without a home folder.
 fn config_file(sys: &System) -> Option<PathBuf> {
-    sys.data_dir.as_ref()?;
+    real_data_dir(sys)?;
     platform::config_path(home(sys).as_deref())
 }
 
-/// Where Nix keeps its store and GC roots. Headless tests (no app data folder) get empty paths,
+/// Where Nix keeps its store and GC roots. Headless tests get empty paths,
 /// so they find no roots and never read the machine's.
 fn nix_paths(sys: &System) -> platform::NixPaths {
-    match sys.data_dir {
+    match real_data_dir(sys) {
         Some(_) => platform::nix_paths(),
         None => platform::NixPaths {
             store: PathBuf::new(),

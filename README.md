@@ -38,7 +38,7 @@ Remove: `sudo apt remove dgc`.
 
 #### Other distributions
 
-1. Install GTK 4 and WebKitGTK 6.0.
+1. Install GTK 4.
 2. Unpack `dgc-<version>-linux-x86_64.tar.gz`.
 3. Run `dgc/dgc`.
 
@@ -112,7 +112,7 @@ macOS and Windows: see [Platforms](#platforms) first.
 Required with and without Nix. Ubuntu:
 
 ```sh
-sudo apt install build-essential clang libclang-dev libgtk-4-dev libwebkitgtk-6.0-dev
+sudo apt install build-essential clang libclang-dev libgtk-4-dev
 ```
 
 ## With Nix
@@ -128,7 +128,7 @@ just run
 
 Also install:
 
-- [NSH 0.11.1](https://github.com/longbridge/nsh/releases/tag/v0.11.1)
+- [NSH 0.12.0](https://github.com/longbridge/nsh/releases/tag/v0.12.0)
 - [Rust](https://www.rust-lang.org/tools/install): `rustup` picks the version from `rust-toolchain.toml`
 - [just](https://just.systems/)
 - [Prettier](https://prettier.io/) and [Alejandra](https://github.com/kamadorueda/alejandra), only for `just fmt`

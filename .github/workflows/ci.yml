@@ -32,13 +32,13 @@ jobs:
       # GitHub preinstalls and we do not need (Android, .NET, Haskell) to make
       # room. The delete runs in the background during the install; `wait`
       # ends the step only when both are done.
-      # The flake takes GTK, WebKitGTK and the C compiler from the system
+      # The flake takes GTK and the C compiler from the system
       # (see flake.nix); clang/libclang build QuickJS's bindings.
-      - name: Free disk space, install GTK 4, WebKitGTK and clang
+      - name: Free disk space, install GTK 4 and clang
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup &
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang libclang-dev libgtk-4-dev libwebkitgtk-6.0-dev
+          sudo apt-get install -y --no-install-recommends clang libclang-dev libgtk-4-dev
           wait
 
       - uses: DeterminateSystems/nix-installer-action@v23

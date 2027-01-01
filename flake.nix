@@ -27,13 +27,13 @@
       toolchain = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
 
       # Prebuilt NSH release: CLI + Linux runtime (GTK host and release runner).
-      # Left unpatched on purpose: it runs with the system's glibc, GTK 4, WebKitGTK and GPU drivers.
+      # Left unpatched on purpose: it runs with the system's glibc, GTK 4 and GPU drivers.
       nsh = pkgs.stdenvNoCC.mkDerivation rec {
         pname = "nsh";
-        version = "0.11.1";
+        version = "0.12.0";
         src = pkgs.fetchurl {
           url = "https://github.com/longbridge/nsh/releases/download/v${version}/nsh-linux-x86_64.tar.gz";
-          hash = "sha256-JFhRGxmOMeLFYaXKSsNLyE0PS88zWe/2mA08IzhQh7U=";
+          hash = "sha256-Ub+sGtSgzaZZFCqnhvuQ3i8UHvJsjJNXE0jBOpppPLA=";
         };
         sourceRoot = "nsh";
         dontConfigure = true;
@@ -48,13 +48,13 @@
     in {
       formatter = pkgs.alejandra;
 
-      # Nix provides only `nsh` and Rust. GTK, WebKitGTK, pkg-config, the C compiler and the GPU
+      # Nix provides only `nsh` and Rust. GTK, pkg-config, the C compiler and the GPU
       # drivers are the system's (e.g. apt), so the binaries load the system's libraries.
       # (NoCC: Nix's stdenv adds no compiler of its own; the toolchain still brings one, see below.)
       devShells.default = pkgs.mkShellNoCC {
         packages = [nsh toolchain pkgs.alejandra pkgs.prettier pkgs.just];
         # rust-overlay's toolchain brings Nix's gcc wrapper (and glibc headers) onto PATH; it can't see
-        # /usr/lib, where the system's GTK and WebKitGTK live. Link and compile C with the system's tools instead.
+        # /usr/lib, where the system's GTK lives. Link and compile C with the system's tools instead.
         # (CC/CXX/AR are set in shellHook: the gcc wrapper's setup hook would overwrite them here.)
         CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER = "/usr/bin/cc";
         # A terminal wrapped with nixGL (or similar) can export Nix's libraries, GIO modules and Mesa drivers.
